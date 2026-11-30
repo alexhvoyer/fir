@@ -720,6 +720,9 @@ struct BrowserView: View {
                     showPageAtOnce()
                     // Its picture stays over the page until it paints, as after a grow from a card.
                     reveal(tab, showing: image)
+                } shown: {
+                    guard browser.selected === tab, let page = tab.existingWebView else { return true }
+                    return page.window != nil && !page.isHidden
                 }
             }
             search = nil
@@ -944,7 +947,18 @@ private struct TabChip: View {
 /// window in UIKit: SwiftUI's page lies under the sheet.
 @MainActor
 private enum TileZoom {
-    static func run(_ image: UIImage, from tile: CGRect, covered: @escaping () -> Void) {
+    /// The picture and the touch shield, lifted once the sheet has gone: until then the page under it still showed
+    /// the old tab, which came through the fade.
+    private static var lift: (() -> Void)?
+
+    static func sheetGone() {
+        let action = lift
+        lift = nil
+        action?()
+    }
+
+    /// `shown` says when the tab's web view is on screen; WebKit then takes a few frames to draw it.
+    static func run(_ image: UIImage, from tile: CGRect, covered: @escaping () -> Void, shown: @escaping () -> Bool) {
         guard let window = UIApplication.shared.connectedScenes
             .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return covered() }
         // The keyboard's own window lies over this one: it goes down as the page grows.
@@ -972,14 +986,20 @@ private enum TileZoom {
             var top = window.rootViewController
             while let next = top?.presentedViewController { top = next }
             top?.presentationController?.containerView?.isHidden = true
-            covered()
-            // A frame later, once the page under it shows the same picture; faded, so its bar comes in softly.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                UIView.animate(withDuration: 0.2) { box.alpha = 0 } completion: { _ in
-                    box.removeFromSuperview()
-                    shield.removeFromSuperview()
+            lift = {
+                Task {
+                    // A page shown again drew ~100 ms late on a phone, and the old one came through the fade.
+                    for _ in 0..<60 where !shown() { try? await Task.sleep(for: .milliseconds(16)) }
+                    try? await Task.sleep(for: .milliseconds(120))
+                    UIView.animate(withDuration: 0.2) { box.alpha = 0 } completion: { _ in
+                        box.removeFromSuperview()
+                        shield.removeFromSuperview()
+                    }
                 }
             }
+            covered()
+            // A sheet that never reports going still lets the page through.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { sheetGone() }
         }
     }
 
@@ -1739,6 +1759,7 @@ private struct PageView: View {
         // Presented here, beside the address capsule it grows out of: from the root the zoom found no
         // source and grew from the middle of the screen.
         .sheet(item: sheetSearch, onDismiss: {
+            TileZoom.sheetGone()
             intelligenceSearch = browser.intelligenceRequest
             browser.intelligenceRequest = nil
         }) { mode in
