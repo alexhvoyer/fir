@@ -58,8 +58,10 @@ struct BrowserView: View {
     @AppStorage(SettingsKey.tabLayout) private var tabLayout = TabLayout.deck
     /// A swipe past the last tab slid the new-tab page in; it slides back if the search is cancelled.
     @State private var swipedToNewTab = false
-    /// The blank tab + on a page is sliding in, its neighbour until it lands, wherever the current tab sits.
-    @State private var plusTab: BrowserTab?
+    /// A tab sliding in from outside the bar's order (+'s blank tab, one picked in search), its neighbour until it lands.
+    @State private var incomingTab: BrowserTab?
+    /// Done as the slide to a tab picked in search lands: drop the blank it left, save.
+    @State private var onLanding: (() -> Void)?
     /// A lift toward the deck is under way; the tab moves to the deck's end once per lift.
     @State private var lifting = false
     /// A page is growing out of its card in the deck.
@@ -250,6 +252,12 @@ struct BrowserView: View {
                 onStartPageTop: { startPageTop = $0 },
                 onNewTab: startNewTab
             )
+            // Here, not on the body: one more modifier there was too much for the type checker.
+            .onChange(of: browser.tabSwitch?.tab.id) {
+                guard let request = browser.tabSwitch else { return }
+                browser.tabSwitch = nil
+                ScreenRecess.afterEnd { slide(to: request.tab, leaving: request.blank) }
+            }
             .overlay {
                 if browser.selected.isPrivate, browser.privateLocked {
                     PrivateLockedPage(offersLeave: true)
@@ -398,6 +406,8 @@ struct BrowserView: View {
                         .frame(width: page.width, height: page.height)
                         .clipShape(.rect(cornerRadius: swipeRadius, style: .continuous))
                         .offset(x: swipeX + (swipeX > 0 ? -1 : 1) * (page.width + Self.swipeGap))
+                        // Inserted within a slide's animation, not a drag, it faded in over the deck.
+                        .transition(.identity)
                 }
                 PageImage(image: cover, view: coverView, host: browser.selected.isPrivate ? nil : browser.selected.url?.host(),
                           blank: browser.selected.url == nil, space: browser.selected.spaceID,
@@ -659,8 +669,28 @@ struct BrowserView: View {
         beginTransition()
         // A real tab, so its bar opens as it lands like a swiped-to one's; a stand-in's stayed short, then jumped.
         let tab = browser.appendBlank(in: browser.space)
-        plusTab = tab
+        incomingTab = tab
         slideHome(tab, to: -(page.width + Self.swipeGap))
+    }
+
+    /// To an open tab picked on a start page or in search, as a bar swipe brings one: swapped at once, it read
+    /// as a cut. From the right unless it comes earlier in the bar.
+    private func slide(to tab: BrowserTab, leaving blank: BrowserTab?) {
+        // Picked up to 0.3 s ago: it may have closed since.
+        guard browser.tabs.contains(where: { $0 === tab }) else { return }
+        guard pageShown, !swipedToNewTab, !reduceMotion, tab.id != browser.selectedID else {
+            browser.select(tab)
+            browser.dropBlank(blank)
+            return showPageAtOnce()
+        }
+        land()
+        transitionID += 1
+        beginTransition()
+        let order = browser.tabs(in: browser.selected.spaceID)
+        let earlier = (order.firstIndex { $0 === tab } ?? .max) < (order.firstIndex { $0.id == browser.selectedID } ?? .max)
+        incomingTab = tab
+        onLanding = { browser.dropBlank(blank) }
+        slideHome(tab, to: (earlier ? 1 : -1) * (page.width + Self.swipeGap))
     }
 
     /// Like Safari after a search: the page is already full screen under the search screen as it
@@ -710,7 +740,7 @@ struct BrowserView: View {
     /// The tab a bar swipe reveals, from the same workspace: dragging right shows the previous one,
     /// left the next one.
     private var swipeNeighbour: BrowserTab? {
-        if let plusTab { return plusTab }
+        if let incomingTab { return incomingTab }
         let siblings = browser.tabs(in: browser.selected.spaceID)
         guard let index = siblings.firstIndex(where: { $0.id == browser.selectedID }) else { return nil }
         let next = swipeX > 0 ? index - 1 : index + 1
@@ -733,9 +763,13 @@ struct BrowserView: View {
             coverView = nil
             swipeX = 0
             arriving = false
-            plusTab = nil
+            incomingTab = nil
         }
         self.landing = nil
+        if let onLanding {
+            self.onLanding = nil
+            onLanding()
+        }
     }
 
     private func swipe(_ dx: CGFloat) {
@@ -760,7 +794,7 @@ struct BrowserView: View {
             guard newTabStyle == .sheet else {
                 // A real tab from here on, as + makes: the placeholder's bar stayed short, then jumped wide.
                 let tab = browser.appendBlank(in: browser.selected.spaceID)
-                plusTab = tab
+                incomingTab = tab
                 slideHome(tab, to: -width)
                 return
             }
@@ -856,6 +890,21 @@ private struct TabChip: View {
 @MainActor
 private enum ScreenRecess {
     private static weak var cover: UIView?
+    /// The cover easing back after the sheet, until it is removed.
+    private static weak var leaving: UIView?
+    private static var whenGone: [() -> Void] = []
+
+    /// Runs `action` once the page is back in place: a slide under the cover ended before it showed.
+    static func afterEnd(_ action: @escaping () -> Void) {
+        guard cover != nil || leaving != nil else { return action() }
+        whenGone.append(action)
+    }
+
+    private static func gone() {
+        let actions = whenGone
+        whenGone = []
+        actions.forEach { $0() }
+    }
 
     static func begin() {
         guard cover == nil,
@@ -896,6 +945,7 @@ private enum ScreenRecess {
             } else {
                 cover.removeFromSuperview()
                 if self.cover === cover { self.cover = nil }
+                gone()
             }
         }
     }
@@ -903,11 +953,19 @@ private enum ScreenRecess {
     static func end() {
         guard let cover, let snapshot = cover.subviews.first else { return }
         self.cover = nil
+        leaving = cover
         UIView.animate(springDuration: 0.45, bounce: 0) {
             snapshot.transform = .identity
             snapshot.layer.cornerRadius = 0
         } completion: { _ in
             cover.removeFromSuperview()
+            gone()
+        }
+        // Within a point of its place by 0.3 s: a slide waiting for the completion stood still first.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            guard !whenGone.isEmpty, leaving === cover, self.cover == nil else { return }
+            cover.removeFromSuperview()
+            gone()
         }
     }
 }

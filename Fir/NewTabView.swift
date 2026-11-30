@@ -275,12 +275,13 @@ struct NewTabView: View {
             .padding(.top, 8)
             .shown(!showsStartPage)
             StartPage(spaceID: newTabSpace, onPullUp: expand, onOpen: { open($0) }, onOpenPin: { pin in
+                // An open one: the page under this screen slides over to it.
+                if browser.switchBack(to: browser.tab(for: pin), leaving: mode == .edit ? browser.selected : nil) { return close() }
                 browser.open(pin, replacing: mode == .edit ? browser.selected : nil)
                 onOpen()
                 close()
             }, onOpenTile: { id, url in
-                guard !browser.selectTile(id, replacing: mode == .edit ? browser.selected : nil) else {
-                    onOpen()
+                if browser.switchBack(to: browser.tab(forTile: id), leaving: mode == .edit ? browser.selected : nil) {
                     return close()
                 }
                 open(url)

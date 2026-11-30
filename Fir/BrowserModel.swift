@@ -930,6 +930,13 @@ final class BrowserModel {
     enum SearchRequest { case tab, privateTab, address }
     /// Counts links opened from other apps; the root view closes search on each so the page shows.
     private(set) var linksOpened = 0
+    /// An open tab picked on a start page or in search; the root view slides the page over to it and clears this.
+    var tabSwitch: TabSwitch?
+    struct TabSwitch {
+        let tab: BrowserTab
+        /// The blank tab it was picked on, dropped once the page shows the other.
+        let blank: BrowserTab?
+    }
 
     /// A tab closed on this iPhone, newest first; private tabs leave none.
     struct ClosedTab: Codable, Identifiable {
@@ -1267,6 +1274,24 @@ final class BrowserModel {
         if let blank, blank !== tab, blank.url == nil, blank.localPinID == nil { discard(blank) }
         save()
         return true
+    }
+
+    /// Back to the open tab a tile or pin stands for, sliding the page over to it; false when none is open.
+    func switchBack(to tab: BrowserTab?, leaving blank: BrowserTab?) -> Bool {
+        guard let tab else { return false }
+        tabSwitch = TabSwitch(tab: tab, blank: blank)
+        return true
+    }
+
+    /// Drops the blank tab an open one was picked on, as selectTile does.
+    func dropBlank(_ blank: BrowserTab?) {
+        if let blank, blank.id != selectedID, blank.url == nil, blank.localPinID == nil { discard(blank) }
+        save()
+    }
+
+    /// The open tab of a pin on this iPhone, if any.
+    func tab(for pin: LocalPin) -> BrowserTab? {
+        tabs.first { $0.localPinID == pin.id }
     }
 
     /// Ties a tab just opened from a tile to it, so the tile lights up and leads back here.

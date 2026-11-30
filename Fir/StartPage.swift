@@ -373,9 +373,12 @@ struct BlankTab: View {
                 let safe = window?.safeAreaInsets ?? .zero
                 let padding = insets ?? EdgeInsets(top: safe.top, leading: safe.left, bottom: 0, trailing: safe.right)
                 StartPage(spaceID: spaceID, onPullUp: {}, onOpen: { tab?.load($0) },
-                          onOpenPin: { browser.open($0, replacing: tab) },
+                          onOpenPin: { pin in
+                              guard !browser.switchBack(to: browser.tab(for: pin), leaving: tab) else { return }
+                              browser.open(pin, replacing: tab)
+                          },
                           onOpenTile: { id, url in
-                              guard !browser.selectTile(id, replacing: tab), let tab else { return }
+                              guard !browser.switchBack(to: browser.tab(forTile: id), leaving: tab), let tab else { return }
                               tab.load(url)
                               browser.tie(tab, toTile: id)
                           }, fillsPage: true,

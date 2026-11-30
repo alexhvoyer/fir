@@ -108,6 +108,9 @@ timing, sync.
   `document.visibilityState` into its title shows `hidden` meanwhile, and swiping back shows it without a reload
   or white flash. Hidden tabs used to run as visible, and each one slowed every return to the app by 30-45 ms.
 - `sim` Audio playing in a tab left for over a minute keeps playing.
+- `sim` **(was broken)** With an essential's tab open, pick that essential in the search sheet over another page:
+  the sheet goes, then the tab slides in opaque, from the side its place in the bar gives. It used to swap in at
+  once. From a blank start page (Start Page mode) the same slide plays and the blank tab closes.
 
 ## Tab overview: Cards
 
