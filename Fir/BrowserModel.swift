@@ -936,6 +936,8 @@ final class BrowserModel {
         let tab: BrowserTab
         /// The blank tab it was picked on, dropped once the page shows the other.
         let blank: BrowserTab?
+        /// The tile it was picked by, for the page to grow out of.
+        let from: CGRect?
     }
 
     /// A tab closed on this iPhone, newest first; private tabs leave none.
@@ -1276,10 +1278,11 @@ final class BrowserModel {
         return true
     }
 
-    /// Back to the open tab a tile or pin stands for, sliding the page over to it; false when none is open.
-    func switchBack(to tab: BrowserTab?, leaving blank: BrowserTab?) -> Bool {
+    /// Back to the open tab a tile or pin stands for, the page growing out of the tile or sliding over; false
+    /// when none is open.
+    func switchBack(to tab: BrowserTab?, leaving blank: BrowserTab?, from tile: CGRect? = nil) -> Bool {
         guard let tab else { return false }
-        tabSwitch = TabSwitch(tab: tab, blank: blank)
+        tabSwitch = TabSwitch(tab: tab, blank: blank, from: tile)
         return true
     }
 

@@ -280,8 +280,9 @@ struct NewTabView: View {
                 browser.open(pin, replacing: mode == .edit ? browser.selected : nil)
                 onOpen()
                 close()
-            }, onOpenTile: { id, url in
-                if browser.switchBack(to: browser.tab(forTile: id), leaving: mode == .edit ? browser.selected : nil) {
+            }, onOpenTile: { id, url, frame in
+                // An open one grows out of its tile.
+                if browser.switchBack(to: browser.tab(forTile: id), leaving: mode == .edit ? browser.selected : nil, from: frame) {
                     return close()
                 }
                 open(url)

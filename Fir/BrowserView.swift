@@ -62,6 +62,8 @@ struct BrowserView: View {
     @State private var incomingTab: BrowserTab?
     /// Done as the slide to a tab picked in search lands: drop the blank it left, save.
     @State private var onLanding: (() -> Void)?
+    /// The page a tab picked by its tile grows over, frozen, until the tab has grown.
+    @State private var pageBehind: (tab: BrowserTab, image: UIImage?, view: UIView?)?
     /// A lift toward the deck is under way; the tab moves to the deck's end once per lift.
     @State private var lifting = false
     /// A page is growing out of its card in the deck.
@@ -256,7 +258,13 @@ struct BrowserView: View {
             .onChange(of: browser.tabSwitch?.tab.id) {
                 guard let request = browser.tabSwitch else { return }
                 browser.tabSwitch = nil
-                ScreenRecess.afterEnd { slide(to: request.tab, leaving: request.blank) }
+                ScreenRecess.afterEnd {
+                    if let tile = request.from, !tile.isEmpty {
+                        grow(to: request.tab, leaving: request.blank, from: tile)
+                    } else {
+                        slide(to: request.tab, leaving: request.blank)
+                    }
+                }
             }
             .overlay {
                 if browser.selected.isPrivate, browser.privateLocked {
@@ -393,6 +401,13 @@ struct BrowserView: View {
             let a = anchor ?? CGPoint(x: page.midX, y: page.midY)
             let swipeRadius = min(abs(swipeX) / 2, 48)
             ZStack(alignment: .topLeading) {
+                if let behind = pageBehind {
+                    PageImage(image: behind.image, view: behind.view, host: behind.tab.isPrivate ? nil : behind.tab.url?.host(),
+                              blank: behind.tab.url == nil, space: behind.tab.spaceID, offset: behind.tab.startPageOffset,
+                              failed: behind.tab, sides: pageSides, sideFill: behind.tab.drawnSideFill, blankDrop: startPageDrop)
+                        .frame(width: page.width, height: page.height)
+                        .transition(.identity)
+                }
                 if swipeOpensNewTab {
                     NewTabPlaceholder(spaceID: browser.selected.spaceID)
                         .frame(width: page.width, height: page.height)
@@ -463,6 +478,8 @@ struct BrowserView: View {
 
     /// Freezes the page into its snapshot and hides the live view; the start of every transition.
     private func beginTransition() {
+        // A close, swipe or lift during a grow from a tile: the left page must not show under it.
+        pageBehind = nil
         guard !transitioning else { return }
         transitionID += 1
         veil = nil
@@ -505,6 +522,7 @@ struct BrowserView: View {
         follow = .zero
         heldCard = nil
         growingFromTile = false
+        pageBehind = nil
         // The overview's order moves only under the page.
         if pageShown { browser.settleOverviewOrder() }
     }
@@ -691,6 +709,19 @@ struct BrowserView: View {
         incomingTab = tab
         onLanding = { browser.dropBlank(blank) }
         slideHome(tab, to: (earlier ? 1 : -1) * (page.width + Self.swipeGap))
+    }
+
+    /// To an open tab picked by its tile: it grows out of the tile over the page it leaves, as an app opens
+    /// from its icon.
+    private func grow(to tab: BrowserTab, leaving blank: BrowserTab?, from tile: CGRect) {
+        guard pageShown, !swipedToNewTab, !reduceMotion, tab.id != browser.selectedID,
+              browser.tabs.contains(where: { $0 === tab }) else { return slide(to: tab, leaving: blank) }
+        land()
+        beginTransition()
+        pageBehind = (browser.selected, cover, coverView)
+        browser.select(tab)
+        browser.dropBlank(blank)
+        openPage(from: tile)
     }
 
     /// Like Safari after a search: the page is already full screen under the search screen as it
