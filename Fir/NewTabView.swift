@@ -249,6 +249,11 @@ struct NewTabView: View {
         }
     }
 
+    /// After a switch to an open tab: the root closes a sheet only once the page has grown over it.
+    private func closeInline() {
+        if inline { close() }
+    }
+
     /// In the bar, the keyboard carries the field back down first, as in Safari: removed at once, field and
     /// keyboard vanished in one frame.
     private func close() {
@@ -275,15 +280,15 @@ struct NewTabView: View {
             .padding(.top, 8)
             .shown(!showsStartPage)
             StartPage(spaceID: newTabSpace, onPullUp: expand, onOpen: { open($0) }, onOpenPin: { pin in
-                // An open one: the page under this screen slides over to it.
-                if browser.switchBack(to: browser.tab(for: pin), leaving: mode == .edit ? browser.selected : nil) { return close() }
+                // An open one: the page under this screen slides over to it. The root closes a sheet itself.
+                if browser.switchBack(to: browser.tab(for: pin), leaving: mode == .edit ? browser.selected : nil) { return closeInline() }
                 browser.open(pin, replacing: mode == .edit ? browser.selected : nil)
                 onOpen()
                 close()
             }, onOpenTile: { id, url, frame in
-                // An open one grows out of its tile.
+                // An open one grows out of its tile, over a sheet: the root closes the sheet once the page covers it.
                 if browser.switchBack(to: browser.tab(forTile: id), leaving: mode == .edit ? browser.selected : nil, from: frame) {
-                    return close()
+                    return closeInline()
                 }
                 open(url)
                 browser.tie(browser.selected, toTile: id)

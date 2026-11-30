@@ -255,17 +255,7 @@ struct BrowserView: View {
                 onNewTab: startNewTab
             )
             // Here, not on the body: one more modifier there was too much for the type checker.
-            .onChange(of: browser.tabSwitch?.tab.id) {
-                guard let request = browser.tabSwitch else { return }
-                browser.tabSwitch = nil
-                ScreenRecess.afterEnd {
-                    if let tile = request.from, !tile.isEmpty {
-                        grow(to: request.tab, leaving: request.blank, from: tile)
-                    } else {
-                        slide(to: request.tab, leaving: request.blank)
-                    }
-                }
-            }
+            .onChange(of: browser.tabSwitch?.tab.id) { takeTabSwitch() }
             .overlay {
                 if browser.selected.isPrivate, browser.privateLocked {
                     PrivateLockedPage(offersLeave: true)
@@ -711,6 +701,40 @@ struct BrowserView: View {
         slideHome(tab, to: (earlier ? 1 : -1) * (page.width + Self.swipeGap))
     }
 
+    /// Goes to the tab picked on a start page or in search. Picked in the search sheet, it grows out of its tile over
+    /// the sheet: the sheet leaving first, the page grew out of where it had been.
+    private func takeTabSwitch() {
+        guard let request = browser.tabSwitch else { return }
+        browser.tabSwitch = nil
+        let tab = request.tab
+        if search != nil, !inlineSearch {
+            if let tile = request.from, !tile.isEmpty, let image = tab.snapshot, !reduceMotion,
+               tab.id != browser.selectedID, browser.tabs.contains(where: { $0 === tab }) {
+                return TileZoom.run(image, from: tile) {
+                    ScreenRecess.dropNow()
+                    search = nil
+                    guard browser.tabs.contains(where: { $0 === tab }) else { return }
+                    land()
+                    browser.select(tab)
+                    browser.dropBlank(request.blank)
+                    showPageAtOnce()
+                    // Its picture stays over the page until it paints, as after a grow from a card.
+                    reveal(tab, showing: image)
+                }
+            }
+            search = nil
+            // No picture to grow (or Reduce Motion): from the sheet a grow came out of where it had been.
+            return ScreenRecess.afterEnd { slide(to: tab, leaving: request.blank) }
+        }
+        ScreenRecess.afterEnd {
+            if let tile = request.from, !tile.isEmpty {
+                grow(to: tab, leaving: request.blank, from: tile)
+            } else {
+                slide(to: tab, leaving: request.blank)
+            }
+        }
+    }
+
     /// To an open tab picked by its tile: it grows out of the tile over the page it leaves, as an app opens
     /// from its icon.
     private func grow(to tab: BrowserTab, leaving blank: BrowserTab?, from tile: CGRect) {
@@ -916,6 +940,56 @@ private struct TabChip: View {
     }
 }
 
+/// A tab's page growing out of a tile in the search sheet, over the sheet, as an app opens from Spotlight. On the
+/// window in UIKit: SwiftUI's page lies under the sheet.
+@MainActor
+private enum TileZoom {
+    static func run(_ image: UIImage, from tile: CGRect, covered: @escaping () -> Void) {
+        guard let window = UIApplication.shared.connectedScenes
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return covered() }
+        // The keyboard's own window lies over this one: it goes down as the page grows.
+        window.endEditing(true)
+        // Over the whole window, so the sheet left under it takes no second tap.
+        let shield = UIView(frame: window.bounds)
+        window.addSubview(shield)
+        let box = UIView(frame: tile)
+        box.clipsToBounds = true
+        box.backgroundColor = .black
+        box.layer.cornerCurve = .continuous
+        box.layer.cornerRadius = 14
+        let picture = UIImageView(image: image)
+        picture.frame = fill(box.bounds.size, with: image.size)
+        box.addSubview(picture)
+        window.addSubview(box)
+        UIView.animate(springDuration: 0.45, bounce: 0) {
+            box.frame = window.bounds
+            box.layer.cornerRadius = 0
+            picture.frame = fill(window.bounds.size, with: image.size)
+        }
+        // Within a point of full screen by then; the completion came ~0.4 s later.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            // The sheet slid away under the fading page even with animations off: hidden, it leaves unseen.
+            var top = window.rootViewController
+            while let next = top?.presentedViewController { top = next }
+            top?.presentationController?.containerView?.isHidden = true
+            covered()
+            // A frame later, once the page under it shows the same picture; faded, so its bar comes in softly.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                UIView.animate(withDuration: 0.2) { box.alpha = 0 } completion: { _ in
+                    box.removeFromSuperview()
+                    shield.removeFromSuperview()
+                }
+            }
+        }
+    }
+
+    /// Covers `size`, cropped from the top-left as a card's picture is.
+    private static func fill(_ size: CGSize, with image: CGSize) -> CGRect {
+        let scale = max(size.width / max(image.width, 1), size.height / max(image.height, 1))
+        return CGRect(x: 0, y: 0, width: image.width * scale, height: image.height * scale)
+    }
+}
+
 /// The screen stepping back behind the search sheet, as a snapshot scaled in UIKit. Its Core Animation
 /// spring keeps running while the main thread builds the sheet; a SwiftUI animation dropped frames there.
 @MainActor
@@ -979,6 +1053,13 @@ private enum ScreenRecess {
                 gone()
             }
         }
+    }
+
+    /// At once: a page grown over the sheet already covers the screen.
+    static func dropNow() {
+        cover?.removeFromSuperview()
+        cover = nil
+        gone()
     }
 
     static func end() {
