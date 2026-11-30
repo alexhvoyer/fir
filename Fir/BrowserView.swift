@@ -2490,6 +2490,8 @@ private struct PageView: View {
             .symbolEffect(.pulse, isActive: download.state == .running)
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(download.state == .failed ? AnyShapeStyle(.red) : AnyShapeStyle(.tint))
+            // The state changes outside any animation, which the symbol's replace effect needs.
+            .animation(.snappy, value: download.state)
             .frame(width: 40, height: 48)
             .transition(.scale.combined(with: .opacity))
             // A finished download's button lingers a moment, then melts away.

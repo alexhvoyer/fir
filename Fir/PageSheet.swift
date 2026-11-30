@@ -169,6 +169,8 @@ struct PageSheet: View {
                 }
                 .contentTransition(.symbolEffect(.replace))
                 .sensoryFeedback(.success, trigger: saved)
+                // Saved asynchronously, outside any animation, which the replace effect needs.
+                .animation(.snappy, value: saved)
                 .frame(width: 36, height: 40)
             }
             // The sheet stays open after both, so each answers with a haptic and its own symbol change.

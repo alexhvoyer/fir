@@ -8,6 +8,7 @@ struct TabSwitcherView: View {
     @Environment(AccountService.self) private var account
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isLandscape) private var landscape
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The tab whose page is layered on top; its card stays hidden so it isn't drawn twice.
     let hiddenTab: BrowserTab.ID?
     /// The later neighbour drawn over the page as it shrinks, so it isn't drawn twice either.
@@ -148,7 +149,7 @@ struct TabSwitcherView: View {
                 progress = min(progress, CGFloat(max(0, deckLayout.count - 1)))
                 return
             }
-            withAnimation(.smooth(duration: 0.35)) { progress = CGFloat(slot) }
+            withAnimation(moving(.smooth(duration: 0.35))) { progress = CGFloat(slot) }
         }
         // A workspace gone from the list (signed out, deleted) would leave an empty deck under no title.
         .onChange(of: switcherItems.map(\.id)) { _, ids in
@@ -370,6 +371,10 @@ struct TabSwitcherView: View {
         if tile.isEmpty { onOpen() } else { onOpenFrom(tile) }
     }
 
+    /// None under Reduce Motion: the deck's own moves across the screen, which it asks to drop. Drags still follow
+    /// the finger, and cards still close up a gap.
+    private func moving(_ animation: Animation) -> Animation? { reduceMotion ? nil : animation }
+
     /// Animated when the deck is on screen; instant under the page, which needs the final frame. The
     /// selected tab's folder lays out its cards, so the page has its own card to shrink onto.
     private func centerSelected(animated: Bool = true) {
@@ -377,7 +382,7 @@ struct TabSwitcherView: View {
             expandedFolder = folder.id
         }
         let layout = deckLayout
-        withAnimation(hiddenTab == nil && animated ? .spring(response: 0.4, dampingFraction: 0.9) : nil) {
+        withAnimation(hiddenTab == nil && animated ? moving(.spring(response: 0.4, dampingFraction: 0.9)) : nil) {
             progress = CGFloat(browser.selectedID.flatMap { layout.slot[$0] } ?? max(0, layout.count - 1))
         }
     }
@@ -399,7 +404,7 @@ struct TabSwitcherView: View {
 
     /// Fans a folder's stack out into its cards, starting where the stack stood.
     private func expand(_ folder: DeckFolder) {
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { expandedFolder = folder.id }
+        withAnimation(moving(.spring(response: 0.42, dampingFraction: 0.86))) { expandedFolder = folder.id }
     }
 
     /// The shown workspace's folders, in deck order, for the folders button.
@@ -415,7 +420,7 @@ struct TabSwitcherView: View {
     private func showFolder(_ id: String) {
         guard let tab = browser.spaceTabs.first(where: { browser.folder(of: $0)?.id == id }) else { return }
         let before = deckLayout.slot
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+        withAnimation(moving(.spring(response: 0.42, dampingFraction: 0.86))) {
             expandedFolder = id
             progress = CGFloat(deckLayout.slot[tab.id] ?? 0)
         }
@@ -424,7 +429,7 @@ struct TabSwitcherView: View {
     }
 
     private func collapse(_ folder: DeckFolder) {
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+        withAnimation(moving(.spring(response: 0.42, dampingFraction: 0.86))) {
             expandedFolder = nil
             let layout = deckLayout
             if let first = browser.spaceTabs.first(where: { browser.folder(of: $0)?.id == folder.id }) {
@@ -508,7 +513,7 @@ struct TabSwitcherView: View {
                 // A long drag flicked back the other way is called off; a jitter before a flick isn't.
                 let up = dy < -120, down = dy > 90
                 if deckLayout.stacks[focusedSlot] == nil, (up && predicted < 0) || (!down && predicted < -400) {
-                    closeFocused(height: height)
+                    closeFocused(height: height, velocity: value.velocity.height)
                 } else if (down && predicted > 0) || (!up && predicted > 360) {
                     openFocused()
                 } else {
@@ -544,11 +549,13 @@ struct TabSwitcherView: View {
         }
     }
 
-    private func closeFocused(height: CGFloat) {
+    private func closeFocused(height: CGFloat, velocity: CGFloat) {
         let layout = deckLayout
         guard layout.first.indices.contains(focusedSlot) else { return }
         let tab = layout.first[focusedSlot]
-        withAnimation(.easeIn(duration: 0.2)) {
+        // On at the flick's speed: an ease-in from rest stopped the card where the finger let go.
+        let distance = -height - liftOffset
+        withAnimation(moving(.interpolatingSpring(duration: 0.25, bounce: 0, initialVelocity: distance < 0 ? max(0, velocity / distance) : 0))) {
             liftOffset = -height
         } completion: {
             // One animated update: the card leaves while still off screen (resetting its lift first

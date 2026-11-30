@@ -14,6 +14,7 @@ struct SpaceSwitcher: View {
     @Binding var selection: String
     /// The fractional item index under the capsule while switching, for the pages to follow; nil at rest.
     @Binding var scrub: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Each label's width, measured.
     @State private var widths: [String: CGFloat] = [:]
     @State private var stripWidth: CGFloat = 0
@@ -161,7 +162,8 @@ struct SpaceSwitcher: View {
         let settle = settles
         // Finished once the spring stops: at logical completion the pages were still ~36 pt short, and the
         // still update jumped them, leaving one screen edge unfilled.
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.9), completionCriteria: .removed) {
+        // Under Reduce Motion the workspaces swap in place rather than slide by.
+        withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.9), completionCriteria: .removed) {
             lift = 0
             position = centers[target]
             scrub = index(of: target)

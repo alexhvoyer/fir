@@ -253,6 +253,8 @@ private struct GridCell: View {
     let onClose: () -> Void
     let onSelect: () -> Void
     @State private var dragX: CGFloat = 0
+    /// A fling's speed, so the cell flies on at it rather than stopping and starting again.
+    @State private var flingVelocity: CGFloat = 0
     /// Over its neighbours from the first move until it has slid back, not only while the finger is down.
     @State private var lifted = false
 
@@ -323,7 +325,12 @@ private struct GridCell: View {
     private func fly() {
         lifted = true
         if leaving {
-            withAnimation(.easeIn(duration: Self.flightTime)) { dragX = -flight }
+            // Flung, it keeps the finger's speed; closed by its button, it starts from rest.
+            let distance = -flight - dragX
+            withAnimation(flingVelocity < 0 && distance < 0
+                          ? .interpolatingSpring(duration: Self.flightTime, bounce: 0, initialVelocity: flingVelocity / distance)
+                          : .easeIn(duration: Self.flightTime)) { dragX = -flight }
+            flingVelocity = 0
         } else {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { dragX = 0 } completion: {
                 if !leaving { lifted = false }
@@ -343,6 +350,7 @@ private struct GridCell: View {
             return
         }
         // It flies on from where the finger let it go.
+        flingVelocity = velocity
         onClose()
     }
 }
