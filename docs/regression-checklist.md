@@ -352,6 +352,8 @@ timing, sync.
   address centered on the screen, + and tabs right. The band behind it takes the page's theme colour (dark on
   GitHub, light on Wikipedia), hides content scrolled under it, and its glass stays dark on GitHub after the deck.
   With several tabs, scrolling down slides the tab strip up under the address as the band shrinks to the pill.
+- `sim` Full-width iPad, upright too: a Zen workspace's essentials and pins stand in a column left of the deck or grid,
+  with the star/pin switch on top. A page opened from a card shrinks back onto it.
 
 - `sim` **(was crashing)** On iPad, Share from the toolbar and from the page menu opens the share sheet. It crashed the
   app: an unanchored popover.

@@ -8,6 +8,7 @@ struct TabSwitcherView: View {
     @Environment(AccountService.self) private var account
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isLandscape) private var landscape
+    @Environment(\.isPadToolbar) private var padToolbar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The tab whose page is layered on top; its card stays hidden so it isn't drawn twice.
     let hiddenTab: BrowserTab.ID?
@@ -66,8 +67,8 @@ struct TabSwitcherView: View {
             // Workspaces sit side by side, as in Safari: the switcher's drag slides them under the finger.
             SpacePager(index: scrub ?? CGFloat(selected), ids: items.map(\.id), width: geo.size.width,
                        bleed: carouselEdges.isEmpty ? 0 : max(geo.safeAreaInsets.leading, geo.safeAreaInsets.trailing)) { id in
-                // Wider than tall (an iPhone on its side, the open Duo): the pins stand in a column.
-                page(id, live: id == items[selected].id, wide: geo.size.width > geo.size.height)
+                // Wider than tall (an iPhone on its side, the open Duo) or a full iPad: the pins stand in a column.
+                page(id, live: id == items[selected].id, wide: geo.size.width > geo.size.height || padToolbar)
             }
         }
         .safeAreaInset(edge: .top, spacing: Self.barGap) { topBar }
