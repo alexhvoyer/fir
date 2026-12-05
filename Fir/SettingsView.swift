@@ -12,7 +12,7 @@ struct SettingsView: View {
     @State private var path: [Page]
     @State private var showWhatsNew = false
 
-    enum Page: Hashable { case workspaces }
+    enum Page: Hashable { case general, search, appearance, sync, workspaces, tabs, history, passwords, downloads, privacy, extensions }
 
     init(onOpenPage: @escaping () -> Void = {}, onShowOnboarding: @escaping () -> Void = {}, opensWorkspaces: Bool = false) {
         self.onOpenPage = onOpenPage
@@ -24,29 +24,25 @@ struct SettingsView: View {
         NavigationStack(path: $path) {
             List {
                 Section {
-                    link("General", icon: "gearshape", color: .gray) { GeneralSettingsView() }
-                    link("Search", icon: "magnifyingglass", color: .blue) { SearchSettingsView() }
-                    link("Appearance", icon: "circle.lefthalf.filled", color: .indigo) { AppearanceSettingsView() }
+                    link("General", icon: "gearshape", color: .gray, page: .general)
+                    link("Search", icon: "magnifyingglass", color: .blue, page: .search)
+                    link("Appearance", icon: "circle.lefthalf.filled", color: .indigo, page: .appearance)
                 }
                 Section {
-                    link("Sync", icon: "arrow.triangle.2.circlepath", color: .orange,
-                         detail: account.email ?? (account.isSignedIn ? String(localized: "Signed in") : String(localized: "Off"))) { SyncSettingsView() }
+                    link("Sync", icon: "arrow.triangle.2.circlepath", color: .orange, page: .sync,
+                         detail: account.email ?? (account.isSignedIn ? String(localized: "Signed in") : String(localized: "Off")))
                     if account.isSignedIn {
-                        link("Workspaces", icon: "square.grid.2x2.fill", color: .mint,
-                             detail: account.zenWorkspaces.map { "\($0.spaces.count)" }) { WorkspacesSettingsView() }
+                        link("Workspaces", icon: "square.grid.2x2.fill", color: .mint, page: .workspaces,
+                             detail: account.zenWorkspaces.map { "\($0.spaces.count)" })
                     }
-                    link("Tabs", icon: "square.on.square", color: .orange) {
-                        TabsSettingsView { dismiss(); onOpenPage() }
-                    }
-                    link("History", icon: "clock", color: .teal) {
-                        HistoryView { dismiss(); onOpenPage() }
-                    }
-                    link("Passwords", icon: "key.fill", color: .gray) { PasswordsView() }
-                    link("Downloads", icon: "arrow.down.circle.fill", color: .blue) { DownloadsView() }
+                    link("Tabs", icon: "square.on.square", color: .orange, page: .tabs)
+                    link("History", icon: "clock", color: .teal, page: .history)
+                    link("Passwords", icon: "key.fill", color: .gray, page: .passwords)
+                    link("Downloads", icon: "arrow.down.circle.fill", color: .blue, page: .downloads)
                 }
                 Section {
-                    link("Privacy & Security", icon: "hand.raised.fill", color: .green) { PrivacySettingsView() }
-                    link("Extensions", icon: "puzzlepiece.extension.fill", color: .purple) { ExtensionsSettingsView() }
+                    link("Privacy & Security", icon: "hand.raised.fill", color: .green, page: .privacy)
+                    link("Extensions", icon: "puzzlepiece.extension.fill", color: .purple, page: .extensions)
                 }
                 Section {
                     LabeledContent("Version", value: Bundle.main.shortVersion)
@@ -63,7 +59,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: Page.self) { _ in WorkspacesSettingsView() }
+            .navigationDestination(for: Page.self, destination: destination)
             .sheet(isPresented: $showWhatsNew) { WhatsNewView() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -71,11 +67,28 @@ struct SettingsView: View {
                 }
             }
         }
+        // The sheet's own edge swipe closed all of Settings from a subpage; there it now goes back.
+        .interactiveDismissDisabled(!path.isEmpty)
     }
 
-    private func link(_ title: LocalizedStringKey, icon: String, color: Color, detail: String? = nil,
-                      @ViewBuilder destination: () -> some View) -> some View {
-        NavigationLink(destination: destination) {
+    @ViewBuilder private func destination(_ page: Page) -> some View {
+        switch page {
+        case .general: GeneralSettingsView()
+        case .search: SearchSettingsView()
+        case .appearance: AppearanceSettingsView()
+        case .sync: SyncSettingsView()
+        case .workspaces: WorkspacesSettingsView()
+        case .tabs: TabsSettingsView { dismiss(); onOpenPage() }
+        case .history: HistoryView { dismiss(); onOpenPage() }
+        case .passwords: PasswordsView()
+        case .downloads: DownloadsView()
+        case .privacy: PrivacySettingsView()
+        case .extensions: ExtensionsSettingsView()
+        }
+    }
+
+    private func link(_ title: LocalizedStringKey, icon: String, color: Color, page: Page, detail: String? = nil) -> some View {
+        NavigationLink(value: page) {
             Label {
                 LabeledContent(title, value: detail ?? "")
             } icon: {

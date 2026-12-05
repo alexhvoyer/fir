@@ -328,6 +328,8 @@ timing, sync.
 - `sim` What's New shows once after an update (`-whatsNewSeen` one below the current list), and never on a fresh
   install.
 - `sim` Every settings page opens and closes, and each picker changes the app straight away. New Tab is under Tabs.
+- `sim` In a settings subpage, also two levels deep (Search > an engine), a swipe from the left edge goes back one page
+  and can be called off; it never closes Settings. On the main page swipe down or Close closes it.
 - `sim` Search > Search Engine Kagi: typing shows Kagi Suggestions. Add Search Engine: an address without `%s` says
   DuckDuckGo is used meanwhile; `https://html.duckduckgo.com/html/?q=%s` with `fir & tree #1` searches for exactly
   that. Going back with no address drops the new engine, also with the name field still focused and when the whole
