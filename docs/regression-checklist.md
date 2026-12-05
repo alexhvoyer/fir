@@ -312,6 +312,9 @@ timing, sync.
 - `sim` Page menu > Extensions opens a page in the sheet listing every add-on, switched-off ones too. Each opens the
   same page as in Settings, with Open for add-ons that have a settings page. Back and swipe back return; removing
   the last add-on shows No Extensions.
+- `sim` Install Obsidian Web Clipper (`web-clipper-obsidian`) and turn on Show in Page Menu on its page. The page menu
+  shows it with its own icon above Extensions; a tap closes the menu and opens its popup (after a few seconds when
+  the add-on was idle). The row stays after a relaunch, and is gone when the add-on is off or in a private tab.
 - `sim` With Dark Reader on a light page (info.cern.ch), turning off Allow on info.cern.ch on its page in the sheet
   reloads the page light; another site stays dark, and so does info.cern.ch's state after a relaunch. Settings >
   Extensions > Dark Reader lists the site under Off on These Sites; swiping it to Allow darkens the page again.

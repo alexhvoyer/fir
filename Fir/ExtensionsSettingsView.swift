@@ -96,6 +96,8 @@ private struct ExtensionDetailView: View {
             List {
                 Section {
                     Toggle("Enabled", isOn: Binding(get: { item.isEnabled }, set: { manager.setEnabled($0, for: id) }))
+                    Toggle("Show in Page Menu", isOn: Binding(get: { item.inPageMenu }, set: { manager.setInPageMenu($0, for: id) }))
+                        .disabled(!item.isEnabled)
                     // The popup, which the page sheet's menu used to offer beside the settings page.
                     if tab != nil, item.hasSettings {
                         Button("Open", systemImage: "puzzlepiece.extension") { manager.performAction(id, for: tab) }

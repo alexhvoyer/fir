@@ -15,6 +15,8 @@ final class ExtensionManager: NSObject {
         var isEnabled: Bool
         /// Sites (as SiteSettings names them) where it is switched off.
         var deniedSites: Set<String> = []
+        /// Opens from its own row in the page menu, not only from the Extensions page there.
+        var inPageMenu = false
         let context: WKWebExtensionContext
         var errors: [String] { context.errors.map(\.localizedDescription) }
         var hasSettings: Bool { context.optionsPageURL != nil }
@@ -42,7 +44,8 @@ final class ExtensionManager: NSObject {
         for entry in index {
             guard let id = entry["id"] as? String else { continue }
             try? await add(id: id, enabled: entry["enabled"] as? Bool ?? true,
-                           deniedSites: Set(entry["deniedSites"] as? [String] ?? []))
+                           deniedSites: Set(entry["deniedSites"] as? [String] ?? []),
+                           inPageMenu: entry["pageMenu"] as? Bool ?? false)
         }
     }
 
@@ -116,6 +119,12 @@ final class ExtensionManager: NSObject {
         let context = installed[index].context
         if enabled { try? controller.load(context) } else { try? controller.unload(context) }
         installed[index].isEnabled = enabled
+        saveIndex()
+    }
+
+    func setInPageMenu(_ shown: Bool, for id: String) {
+        guard let index = installed.firstIndex(where: { $0.id == id }) else { return }
+        installed[index].inPageMenu = shown
         saveIndex()
     }
 
@@ -218,7 +227,7 @@ final class ExtensionManager: NSObject {
         entry.context.performAction(for: tab?.isPrivate == false && !denied ? tab : nil)
     }
 
-    private func add(id: String, enabled: Bool, deniedSites: Set<String> = []) async throws {
+    private func add(id: String, enabled: Bool, deniedSites: Set<String> = [], inPageMenu: Bool = false) async throws {
         let folder = file(id)
         // Add-ons installed before an adaptation existed get it once, off the main thread.
         // A failure leaves it as it was installed, still loading.
@@ -241,6 +250,7 @@ final class ExtensionManager: NSObject {
             version: webExtension.version ?? "",
             isEnabled: enabled,
             deniedSites: deniedSites,
+            inPageMenu: inPageMenu,
             context: context
         ))
     }
@@ -322,7 +332,7 @@ final class ExtensionManager: NSObject {
 
     private func saveIndex() {
         UserDefaults.standard.set(installed.map {
-            ["id": $0.id, "enabled": $0.isEnabled, "deniedSites": $0.deniedSites.sorted()] as [String: Any]
+            ["id": $0.id, "enabled": $0.isEnabled, "deniedSites": $0.deniedSites.sorted(), "pageMenu": $0.inPageMenu] as [String: Any]
         }, forKey: Self.indexKey)
     }
 

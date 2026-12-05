@@ -1887,6 +1887,8 @@ private struct PageView: View {
         case .send(let device):
             guard let url = tab.pageURL else { return }
             Task { sendResult = await account.send(url, title: tab.title, to: device) ? .sent(device.displayName) : .failed }
+        case .openExtension(let id):
+            ExtensionManager.shared.performAction(id, for: tab)
         }
     }
 
