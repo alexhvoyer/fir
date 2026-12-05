@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 struct ExtensionsSettingsView: View {
     private let manager = ExtensionManager.shared
@@ -156,6 +157,20 @@ private struct ExtensionDetailView: View {
                 }
             }
             .sheetPageHeader(Text(item.name), when: tab != nil)
+        }
+    }
+}
+
+/// The add-on's own icon at the size of a menu symbol, or the puzzle piece when it has none.
+struct ExtensionIcon: View {
+    let context: WKWebExtensionContext
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 22
+
+    var body: some View {
+        if let image = context.webExtension.icon(for: CGSize(width: side, height: side)) {
+            Image(uiImage: image).resizable().scaledToFit().frame(width: side, height: side)
+        } else {
+            Image(systemName: "puzzlepiece.extension")
         }
     }
 }

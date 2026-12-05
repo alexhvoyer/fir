@@ -2427,7 +2427,10 @@ private struct PageView: View {
             // to) gets them at once, instead of later shifting the address when the page commits.
             if let url = tab.url {
                 // Only the last gives way to back and forward, which cut even "duckduckgo.com" short.
-                let actions = BarAction.decode(barActions)
+                let actions = BarAction.decode(barActions).filter { action in
+                    guard case .addon(let id) = action else { return true }
+                    return !tab.isPrivate && ExtensionManager.shared.installed.contains { $0.id == id && $0.isEnabled }
+                }
                 ForEach(barHistory(tab) > 0 ? Array(actions.suffix(1)) : actions) { action in
                     barButton(action, tab: tab, url: url)
                 }
@@ -2473,6 +2476,13 @@ private struct PageView: View {
                     Task { await startTranslation(of: tab, to: PageTranslator.target(translateTarget)) }
                 }
                 .accessibilityLabel(action.name)
+            }
+        case .addon(let id):
+            if let item = ExtensionManager.shared.installed.first(where: { $0.id == id }) {
+                Button { ExtensionManager.shared.performAction(id, for: tab) } label: {
+                    ExtensionIcon(context: item.context).frame(width: 40, height: 48)
+                }
+                .accessibilityLabel(item.name)
             }
         }
     }

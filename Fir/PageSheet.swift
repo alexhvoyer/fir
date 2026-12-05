@@ -1,7 +1,6 @@
 import MozillaAppServices
 import SwiftUI
 import Translation
-import WebKit
 
 /// The page's actions and this site's settings in one sheet, opened from the bar's menu button or a
 /// long press on the address. Built from system controls throughout.
@@ -327,19 +326,5 @@ struct PageSheet: View {
     private func finish(_ action: Action) {
         dismiss()
         onAction(action)
-    }
-}
-
-/// The add-on's own icon at the size of a menu symbol, or the puzzle piece when it has none.
-private struct ExtensionIcon: View {
-    let context: WKWebExtensionContext
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 22
-
-    var body: some View {
-        if let image = context.webExtension.icon(for: CGSize(width: side, height: side)) {
-            Image(uiImage: image).resizable().scaledToFit().frame(width: side, height: side)
-        } else {
-            Image(systemName: "puzzlepiece.extension")
-        }
     }
 }

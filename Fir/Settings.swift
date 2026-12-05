@@ -335,21 +335,48 @@ enum TabOrder: String, CaseIterable, Identifiable {
 }
 
 /// A button the address bar can show right of the address, in the order the user put them.
-enum BarAction: String, CaseIterable, Identifiable {
+enum BarAction: Hashable, Identifiable {
     case share, reload, find, translate
+    /// An add-on's popup, by the add-on's id. As wide as the other buttons, so it counts the same.
+    case addon(String)
 
-    var id: Self { self }
+    static let builtIn: [BarAction] = [.share, .reload, .find, .translate]
+
+    var id: String { rawValue }
 
     static let defaults: [BarAction] = [.share, .reload]
     /// More squeezed the address down to a few letters.
     static let limit = 3
 
-    var name: String {
+    private static let addonPrefix = "addon:"
+
+    var rawValue: String {
+        switch self {
+        case .share: "share"
+        case .reload: "reload"
+        case .find: "find"
+        case .translate: "translate"
+        case .addon(let id): Self.addonPrefix + id
+        }
+    }
+
+    init?(rawValue: String) {
+        if rawValue.hasPrefix(Self.addonPrefix) {
+            self = .addon(String(rawValue.dropFirst(Self.addonPrefix.count)))
+        } else if let action = Self.builtIn.first(where: { $0.rawValue == rawValue }) {
+            self = action
+        } else {
+            return nil
+        }
+    }
+
+    @MainActor var name: String {
         switch self {
         case .share: String(localized: "Share")
         case .reload: String(localized: "Reload")
         case .find: String(localized: "Find on Page")
         case .translate: String(localized: "Translate")
+        case .addon(let id): ExtensionManager.shared.installed.first { $0.id == id }?.name ?? String(localized: "Extension")
         }
     }
 
@@ -359,6 +386,7 @@ enum BarAction: String, CaseIterable, Identifiable {
         case .reload: "arrow.clockwise"
         case .find: "text.magnifyingglass"
         case .translate: "translate"
+        case .addon: "puzzlepiece.extension"
         }
     }
 

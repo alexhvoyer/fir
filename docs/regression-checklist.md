@@ -315,6 +315,9 @@ timing, sync.
 - `sim` Install Obsidian Web Clipper (`web-clipper-obsidian`) and turn on Show in Page Menu on its page. The page menu
   shows it with its own icon above Extensions; a tap closes the menu and opens its popup (after a few seconds when
   the add-on was idle). The row stays after a relaunch, and is gone when the add-on is off or in a private tab.
+- `sim` Settings > General > Address Bar Buttons lists enabled add-ons under Extensions. Added, one counts toward the
+  three like any button, shows its icon in the bar in the list's order, and a tap opens its popup. Removing the add-on
+  drops it from the bar; it never shows in a private tab.
 - `sim` With Dark Reader on a light page (info.cern.ch), turning off Allow on info.cern.ch on its page in the sheet
   reloads the page light; another site stays dark, and so does info.cern.ch's state after a relaunch. Settings >
   Extensions > Dark Reader lists the site under Off on These Sites; swiping it to Allow darkens the page again.

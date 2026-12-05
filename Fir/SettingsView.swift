@@ -494,12 +494,18 @@ private struct BarActionsView: View {
     @AppStorage(SettingsKey.barActions) private var stored = BarAction.encode(BarAction.defaults)
 
     var body: some View {
-        let shown = BarAction.decode(stored)
-        let more = BarAction.allCases.filter { !shown.contains($0) }
+        // A removed add-on drops out here, and out of the stored list at the next edit.
+        let installed = ExtensionManager.shared.installed
+        let shown = BarAction.decode(stored).filter { action in
+            guard case .addon(let id) = action else { return true }
+            return installed.contains { $0.id == id }
+        }
+        let more = BarAction.builtIn.filter { !shown.contains($0) }
+        let addons = installed.filter { $0.isEnabled }.map { BarAction.addon($0.id) }.filter { !shown.contains($0) }
         let full = shown.count >= BarAction.limit
         List {
             Section {
-                ForEach(shown) { Label($0.name, systemImage: $0.symbol) }
+                ForEach(shown) { BarActionLabel(action: $0) }
                     .onMove { from, to in
                         var actions = shown
                         actions.move(fromOffsets: from, toOffset: to)
@@ -519,27 +525,53 @@ private struct BarActionsView: View {
                 Section("More Buttons") {
                     // Ids apart from the Shown rows': sharing them, an added row kept this cell, without
                     // its delete and reorder controls.
-                    ForEach(more, id: \.addRowID) { action in
-                        HStack {
-                            // Borderless, so the plus alone adds, as iOS insert controls do.
-                            Button("Add \(action.name)", systemImage: "plus.circle.fill") {
-                                withAnimation { stored = BarAction.encode(shown + [action]) }
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                            // Set colours don't grey out by themselves.
-                            .foregroundStyle(.white, full ? .gray : .green)
-                            .font(.title3)
-                            .disabled(full)
-                            Label(action.name, systemImage: action.symbol)
-                        }
-                    }
+                    ForEach(more, id: \.addRowID) { addRow($0, shown: shown, full: full) }
+                }
+            }
+            if !addons.isEmpty {
+                Section {
+                    ForEach(addons, id: \.addRowID) { addRow($0, shown: shown, full: full) }
+                } header: {
+                    Text("Extensions")
+                } footer: {
+                    Text("Opens the add-on's popup. Not shown in private tabs.")
                 }
             }
         }
         .environment(\.editMode, .constant(.active))
         .navigationTitle("Address Bar Buttons")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private extension BarActionsView {
+    func addRow(_ action: BarAction, shown: [BarAction], full: Bool) -> some View {
+        HStack {
+            // Borderless, so the plus alone adds, as iOS insert controls do.
+            Button("Add \(action.name)", systemImage: "plus.circle.fill") {
+                withAnimation { stored = BarAction.encode(shown + [action]) }
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            // Set colours don't grey out by themselves.
+            .foregroundStyle(.white, full ? .gray : .green)
+            .font(.title3)
+            .disabled(full)
+            BarActionLabel(action: action)
+        }
+    }
+}
+
+/// An add-on shows its own icon and name; the rest their symbol.
+private struct BarActionLabel: View {
+    let action: BarAction
+
+    var body: some View {
+        if case .addon(let id) = action, let item = ExtensionManager.shared.installed.first(where: { $0.id == id }) {
+            Label { Text(item.name) } icon: { ExtensionIcon(context: item.context) }
+        } else {
+            Label(action.name, systemImage: action.symbol)
+        }
     }
 }
 
