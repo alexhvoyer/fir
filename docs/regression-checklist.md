@@ -330,7 +330,8 @@ timing, sync.
 - `sim` Every settings page opens and closes, and each picker changes the app straight away. New Tab is under Tabs.
 - `sim` Search > Search Engine Kagi: typing shows Kagi Suggestions. Add Search Engine: an address without `%s` says
   DuckDuckGo is used meanwhile; `https://html.duckduckgo.com/html/?q=%s` with `fir & tree #1` searches for exactly
-  that. Going back with no address drops the new engine. In Russian the footers fit.
+  that. Going back with no address drops the new engine, also with the name field still focused and when the whole
+  Settings sheet is swiped away. Delete with a field focused leaves the next engine as it was. In Russian the footers fit.
 - `sim` Quick search, sheet and Start Page bar: `wiki` and a space turn into a Wikipedia chip in place of the magnifier
   and leave the field empty ("Search Wikipedia"); `fir` then shows "fir, Search Wikipedia" and opens Wikipedia.
   Tapping the chip puts `wiki ` back as text and the search goes to the default engine; `b 52 bomber` that way

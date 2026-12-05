@@ -206,13 +206,7 @@ private struct SearchSettingsView: View {
         .navigationTitle("Search")
         // Only for an engine just added: the rows push their own editors.
         .navigationDestination(item: $editing) { id in
-            SearchSiteEditor(sites: $sites, id: id, onDelete: deleted)
-        }
-        // An added engine left without an address is dropped on the way back.
-        .onChange(of: editing) { old, new in
-            guard new == nil, let old, let site = sites.site(old), !site.isBuiltIn, site.template.isEmpty
-            else { return }
-            sites.list.removeAll { $0.id == old }
+            SearchSiteEditor(sites: $sites, id: id, isNew: true, onDelete: deleted)
         }
     }
 
@@ -241,12 +235,17 @@ private struct SearchSettingsView: View {
 private struct SearchSiteEditor: View {
     @Binding var sites: SearchSites
     let id: String
+    var isNew = false
     let onDelete: (String) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        if let index = sites.list.firstIndex(where: { $0.id == id }) {
-            let site = $sites.list[index]
+        if let current = sites.site(id) {
+            // By id: a focused field writes back after its engine is removed, and a fixed index then crashed.
+            let site = Binding { sites.site(id) ?? current } set: { new in
+                guard let index = sites.list.firstIndex(where: { $0.id == id }) else { return }
+                sites.list[index] = new
+            }
             Form {
                 Section {
                     LabeledContent("Name") {
@@ -295,7 +294,7 @@ private struct SearchSiteEditor: View {
                 if !site.wrappedValue.isBuiltIn {
                     Section {
                         Button("Delete Search Engine", role: .destructive) {
-                            sites.list.remove(at: index)
+                            sites.list.removeAll { $0.id == id }
                             onDelete(id)
                             dismiss()
                         }
@@ -304,6 +303,11 @@ private struct SearchSiteEditor: View {
             }
             .navigationTitle(site.wrappedValue.name.isEmpty ? String(localized: "New Search Engine") : site.wrappedValue.name)
             .navigationBarTitleDisplayMode(.inline)
+            // An added engine left without an address is dropped, also when the whole Settings sheet closes.
+            .onDisappear {
+                guard isNew, let site = sites.site(id), site.template.isEmpty else { return }
+                sites.list.removeAll { $0.id == id }
+            }
         }
     }
 
