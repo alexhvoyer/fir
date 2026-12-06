@@ -32,7 +32,9 @@ Tabs in a Zen workspace sync to the real account. Close tabs in tests only in Pr
 
 `scripts/ui-tests.sh` runs steps 1 to 6 and 8, the start-page search in the bar, Undo of a blank tab and quick grid
 closes with an early Undo, as `FirUITests`, on an erased simulator of its own with local test
-pages. `scripts/testflight.sh` runs it before every upload. Step 7 needs a signed-in account, so it stays a manual
+pages. `scripts/testflight.sh` runs it before every upload, then `scripts/check-strings.sh`, which stops the
+upload while any string lacks a translation: new strings reach the catalog untranslated, and testers saw them in
+English. Step 7 needs a signed-in account, so it stays a manual
 check on the signed-in simulator. Run the whole list by hand when a change touches what a test can't see: feel,
 timing, sync.
 

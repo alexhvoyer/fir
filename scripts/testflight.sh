@@ -14,6 +14,8 @@ fi
 
 # The UI smoke tests go first: a build that breaks them never reaches testers. SKIP_UI_TESTS=1 skips them.
 if [ "${SKIP_UI_TESTS:-}" != 1 ]; then ./scripts/ui-tests.sh; fi
+# Reads the UI tests' build: with them skipped, it checks an older one.
+./scripts/check-strings.sh
 
 build="$(date +%Y%m%d).$(date +%H%M)"
 xcodegen generate
