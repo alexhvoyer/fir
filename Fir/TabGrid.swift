@@ -76,7 +76,10 @@ struct TabGrid: View {
                 }
                 .scrollDisabled(!live)
                 .scrollEdgeEffectStyle(.soft, for: .bottom)
-                .onAppear { reveal(in: proxy) }
+                .onAppear {
+                    centreNeighbour(in: proxy)
+                    reveal(in: proxy)
+                }
                 // Under the page the grid keeps the selected cell in view, so the page has a cell to land on.
                 // Not in view: closing the selected tab jumped the grid to centre the next one.
                 .onChange(of: browser.selectedID) { if hiddenTab != nil, !holdsPosition { reveal(in: proxy) } }
@@ -106,6 +109,12 @@ struct TabGrid: View {
             await Task.yield()
             proxy.scrollTo(id, anchor: .center)
         }
+    }
+
+    /// A neighbour sliding in, at once: it arrives on the cell the live grid will centre, so the switch ends without a jump.
+    private func centreNeighbour(in proxy: ScrollViewProxy) {
+        guard !live, let id = browser.selectedID, tabs.contains(where: { $0.id == id }) else { return }
+        proxy.scrollTo(id, anchor: .center)
     }
 
     private struct GridSection: Identifiable {

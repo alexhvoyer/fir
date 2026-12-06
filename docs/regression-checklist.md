@@ -177,6 +177,8 @@ timing, sync.
 - `phone` **(was broken)** In the grid, scrolled to the end, close the selected tab and the last one in its row: the
   grid rises in one smooth motion. It jumped a third of a row, paused, then slid, as it centred the next selected
   cell and showed its page behind the grid.
+- `phone` **(was broken)** With more tabs than fit, swipe the bar to another workspace and back: the grid slides in
+  already on the selected cell and stays put as the switch settles. It came in at the top, then jumped to the cell.
 - `sim` Swipe a cell left past a third of its width: it slides off and closes. A shorter swipe returns it.
 - `sim` A flick back to the right keeps the tab, however far the cell went.
 - `sim` A cell dragged right follows with growing resistance and springs back; it never closes that way.
