@@ -1,0 +1,77 @@
+# system-integration Specification
+
+## Purpose
+Fir works with the rest of iOS: it can be the default browser, so links from other apps open in it; it takes searches handed over by Spotlight and Shortcuts; and it appears in the system share sheet to open a link in Fir or send it to another device. Each entry point keeps private tabs private and treats text from outside the app as untrusted.
+
+## Requirements
+
+### Requirement: Fir as the default browser
+Fir SHALL be eligible as the iOS default browser and SHALL open http and https links handed over by other apps. An arriving link SHALL open in a new tab in front, closing any open sheet. If a private tab is in front, the link SHALL open among this device's regular tabs, never in the private space.
+
+#### Scenario: Link from another app
+- **WHEN** Fir is the default browser and the user taps a web link in another app while a Fir sheet is open
+- **THEN** Fir comes forward, the sheet closes, and the link opens in a new tab in front
+
+#### Scenario: Private tab in front
+- **WHEN** a link arrives from another app while a private tab is in front
+- **THEN** it opens in a new regular tab, not a private one
+
+### Requirement: Default browser status in Settings
+Settings > General SHALL show whether Fir is the default browser ("Fir" or "Not Fir"), with a button that opens iOS Settings and, unless Fir is the default, a footer saying where to choose it. When iOS gives no answer, the row SHALL show nothing rather than "Not Fir", and Fir SHALL wait for the retry date iOS gives before asking again. A web link arriving from another app SHALL mark Fir as the default.
+
+#### Scenario: Status unknown
+- **WHEN** iOS declines to say whether Fir is the default browser
+- **THEN** the row shows the last known answer, or nothing if none is known
+
+### Requirement: Searches from Spotlight and Shortcuts
+Fir SHALL accept a query from Spotlight's search-in-app continuation and from its search intent (iOS 27 and later), and SHALL open it as a search with the user's chosen engine in a new tab. Text from these sources MUST always be searched and never opened as an address, because it comes from outside the app.
+
+Spotlight's own Websites and Suggestions sections belong to the system and carry the default browser's badge; Fir gets no Spotlight row for an arbitrary query, which would likely need indexed items.
+
+Rejected: a second, iOS 26 search intent beside the iOS 27 one, because it duplicated it and neither reached Spotlight.
+
+#### Scenario: Query that looks like an address
+- **WHEN** Spotlight or Shortcuts hands Fir the text "example.com"
+- **THEN** Fir searches for "example.com" with the chosen engine and does not load the site directly
+
+### Requirement: Share extension
+Fir SHALL appear in the system share sheet for web links and for text containing one. Its sheet SHALL show the page title and host, an Open in Fir action, and a Send to Device list of the account's devices that accept tabs. Shared text SHALL be searched for its first web link. With no web link, the sheet SHALL say it opens and sends web links only. Signed out of Fir, Send to Device SHALL ask the user to sign in to their Mozilla account in Fir.
+
+#### Scenario: Open in Fir from Safari
+- **WHEN** the user shares a page from Safari and taps Open in Fir
+- **THEN** Fir opens the link in a new tab in front
+
+#### Scenario: Link shared as text
+- **WHEN** a messenger shares a message whose text contains a link
+- **THEN** the sheet finds the link, and Open in Fir opens it
+
+#### Scenario: Send to Device
+- **WHEN** a signed-in user picks a device under Send to Device
+- **THEN** the tab is sent, a tick shows beside the device, and the sheet closes a moment later
+
+### Requirement: Share extension uses the app's sign-in
+The share extension SHALL read the app's own Mozilla sign-in from the app's keychain group, so nothing moves and nobody is signed out. It MUST NOT fetch or handle received tabs; those are delivered to the app only. The share extension and the app SHALL share one copy of Mozilla's components.
+
+Rejected: linking Mozilla's components into the app and the extension separately, because each target carried its own copy and the download grew markedly. The app lock does not cover the share extension; this is accepted.
+
+#### Scenario: Signed in in the app
+- **WHEN** the user is signed in to Fir and opens Fir's share sheet in another app
+- **THEN** the account's devices are listed without signing in again
+
+### Requirement: Open in Fir accepts web links only
+Fir's own URL scheme, used by its widget and share extension, SHALL open only http and https addresses with a host. Pages MUST NOT be able to navigate to Fir's scheme: such a navigation SHALL be cancelled, so a private tab cannot bounce a link into a regular one.
+
+#### Scenario: Page links to Fir's scheme
+- **WHEN** a page links to Fir's open URL with another address inside
+- **THEN** nothing happens: no dialog and no new tab
+
+#### Scenario: Non-web address
+- **WHEN** another app calls Fir's open URL with a file or script address inside
+- **THEN** Fir opens nothing
+
+### Requirement: Private tabs give Fir's extension no link
+When the user shares from a private tab, Fir's own share extension SHALL receive no link, so the address cannot reach a regular tab or another device. Other share targets SHALL still receive the URL.
+
+#### Scenario: Sharing a private tab
+- **WHEN** the user opens the share sheet on a private tab and picks Fir
+- **THEN** Fir's sheet shows No Link

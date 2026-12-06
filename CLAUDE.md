@@ -37,6 +37,8 @@ xcodebuild test -project Fir.xcodeproj -scheme FirTests -destination "id=<simula
   (a fix, a finding answered in code) gets a review of that delta.
 - `docs/regression-checklist.md`: the sections a change touches are run by hand; its Smoke is automated in
   `FirUITests`. A fixed bug gets a case there, and a UI test when one can see it.
+- `openspec/specs/` records how each feature behaves and which approaches were rejected. Read the matching
+  spec before changing a feature, and update it in the same change. New features go through `/openspec-propose`.
 - UI tests never run on the signed-in simulator: closing tabs there reaches the real Zen account.
 - After a verification build, leave the final build on the simulator, not a control build.
 - Code, comments and docs are in English. A comment block is at most 30 words and explains why.

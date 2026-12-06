@@ -1,0 +1,41 @@
+schema: spec-driven
+
+# Project context: constraints an agent cannot infer from the code.
+context: |
+  Fir is an iOS browser (SwiftUI + WebKit) that syncs with the Zen desktop browser through Mozilla's sync stack.
+  Write every artifact in English.
+  Build UI, transitions and effects from system SwiftUI components (sheets with detents, zoom transitions, Form, Menu, system glass). Custom drawing only when nothing native exists, and the proposal must say why.
+  Zen appears only as a compatibility fact, next to the "independent app, not affiliated with Zen or Mozilla" disclaimer. Never reuse Zen's name, logo, rings or colours in branding.
+  Changes that touch navigation, the address bar, locks, autofill, private tabs, external links or page data shown outside the app must keep the rules in the security-and-privacy spec.
+  Verification of UI behaviour is on the simulator and a phone (docs/regression-checklist.md), not only unit tests.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
