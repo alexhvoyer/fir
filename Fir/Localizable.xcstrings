@@ -3290,42 +3290,42 @@
         }
       }
     },
-    "Cards shows one tab at a time to swipe through. Grid shows a workspace's tabs side by side." : {
+    "Cards shows one tab at a time to swipe through. Grid shows a workspace's tabs side by side. Recently Used puts the tab you viewed last at the end; swiping the address bar still goes in the order they were opened." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Karten“ zeigt einen Tab nach dem anderen zum Durchwischen. „Raster“ zeigt die Tabs eines Arbeitsbereichs nebeneinander."
+            "value" : "„Karten“ zeigt einen Tab nach dem anderen zum Durchwischen. „Raster“ zeigt die Tabs eines Arbeitsbereichs nebeneinander. „Zuletzt verwendet“ stellt den zuletzt angesehenen Tab ans Ende; Wischen über die Adressleiste folgt weiter der Reihenfolge, in der sie geöffnet wurden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tarjetas muestra una pestaña cada vez para pasarlas con el dedo. Cuadrícula muestra las pestañas de un espacio de trabajo una al lado de otra."
+            "value" : "Tarjetas muestra una pestaña cada vez para pasarlas con el dedo. Cuadrícula muestra las pestañas de un espacio de trabajo una al lado de otra. Uso reciente pone al final la pestaña que viste por última vez; deslizar la barra de direcciones sigue el orden en que se abrieron."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cartes affiche un onglet à la fois, à faire défiler d’un geste. Grille affiche les onglets d’un espace de travail côte à côte."
+            "value" : "Cartes affiche un onglet à la fois, à faire défiler d’un geste. Grille affiche les onglets d’un espace de travail côte à côte. Utilisation récente place à la fin l’onglet consulté en dernier ; balayer la barre d’adresse suit toujours l’ordre d’ouverture."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schede mostra un pannello alla volta da scorrere. Griglia mostra affiancati i pannelli di uno spazio di lavoro."
+            "value" : "Schede mostra un pannello alla volta da scorrere. Griglia mostra affiancati i pannelli di uno spazio di lavoro. Uso recente mette in fondo l'ultimo pannello visto; scorrere la barra degli indirizzi segue comunque l'ordine di apertura."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cartões mostra uma aba por vez para deslizar. Grade mostra as abas de um espaço de trabalho lado a lado."
+            "value" : "Cartões mostra uma aba por vez para deslizar. Grade mostra as abas de um espaço de trabalho lado a lado. Uso Recente coloca no fim a aba vista por último; deslizar a barra de endereço continua seguindo a ordem em que foram abertas."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Карточки показывают по одной вкладке, их листают свайпом. Сетка показывает вкладки пространства рядом друг с другом."
+            "value" : "Карточки показывают по одной вкладке, их листают свайпом. Сетка показывает вкладки пространства рядом друг с другом. «По использованию» ставит последнюю просмотренную вкладку в конец; свайп по адресной строке всё равно идёт в порядке открытия."
           }
         }
       }
@@ -11536,6 +11536,46 @@
         }
       }
     },
+    "Opened" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apertura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouverture"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apertura"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abertura"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По открытию"
+          }
+        }
+      }
+    },
     "Opening the top pages" : {
       "localizations" : {
         "de" : {
@@ -11572,6 +11612,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открываю первые страницы"
+          }
+        }
+      }
+    },
+    "Opens the add-on's popup. Not shown in private tabs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das Pop-up des Add-ons. In privaten Tabs nicht angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la ventana emergente del complemento. No se muestra en pestañas privadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre la fenêtre du module. Non affiché dans les onglets privés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apre la finestra del componente aggiuntivo. Non visibile nei pannelli privati."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre a janela da extensão. Não aparece nas abas privadas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывает окно дополнения. В частных вкладках не показывается."
+          }
+        }
+      }
+    },
+    "Order Tabs By" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabs sortieren nach"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordenar pestañas por"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trier les onglets par"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordina pannelli per"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordenar Abas Por"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порядок вкладок"
           }
         }
       }
@@ -13252,6 +13372,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Недавно закрытые"
+          }
+        }
+      }
+    },
+    "Recently Used" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt verwendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uso reciente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisation récente"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uso recente"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uso Recente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По использованию"
           }
         }
       }
@@ -15172,6 +15332,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показать вкладки"
+          }
+        }
+      }
+    },
+    "Show in Page Menu" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Seitenmenü zeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en el menú de la página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans le menu de la page"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra nel menu pagina"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar no Menu da Página"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать в меню страницы"
           }
         }
       }
