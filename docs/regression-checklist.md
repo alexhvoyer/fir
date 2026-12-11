@@ -124,8 +124,12 @@ timing, sync.
 - `sim` **(was broken)** Tap another workspace in the switcher (or swipe to Private) and press + at once: the new tab
   opens in that workspace, not the one being left. Same in Grid.
 - `sim` Essentials and pinned tiles are pale until opened. Tap one: a tab opens and the tile goes full. Switch away,
-  tap it again: the same tab comes back, even after it navigated elsewhere, and no new tab is added. Close that tab:
+  tap it again: the same tab comes back, even after it moved within its site, and no new tab is added. Close that tab:
   the tile is pale again. A relaunch keeps the tie. In a private tab's start page an essential opens privately.
+- `sim` **(was broken)** In a tab opened from an essential or a pin, tap a link to another site, a link that redirects
+  to one, and type another site's address: each opens a new tab, and the tile still leads back to its own site.
+  A link within the site stays in the tab; in an ordinary tab all of them stay. Local test: pin a page on
+  `127.0.0.1`, link to `localhost`. The tied tab used to follow, and the tile then led to the other site.
 - `sim` **(was broken)** Open Duo screen, grid overview with a folder above the selected card: opening a card
   grows only that card; a card from the folder above used to rise and slide across the page. A pale essential's
   new tab grows out of its tile, not out of the corner; in Cards no deck card slides over it. Lifted mid-grow,

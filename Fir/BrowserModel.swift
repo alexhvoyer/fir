@@ -307,6 +307,15 @@ final class BrowserTab: NSObject, Identifiable {
 
     var url: URL? { pageURL ?? pendingURL ?? requestedURL }
 
+    /// A tile or pin leads back to this tab, so it keeps to its site: a page on another site opens beside it.
+    func keepsToSite(leaving target: URL) -> Bool {
+        let tileKept = tileID.map { model?.zenTileIDs?.contains($0) ?? true } ?? false
+        guard !isPrivate, tileKept || zenEssentialID != nil || !fromZenFolder && zenPinID != nil || localPinID != nil,
+              ["http", "https"].contains(target.scheme?.lowercased()),
+              let here = url?.registrableDomain, let there = target.registrableDomain else { return false }
+        return here != there
+    }
+
     /// Scheme, host and port, with default ports filled in.
     nonisolated static func sameOrigin(_ a: URL?, _ b: URL?) -> Bool {
         guard let a, let b, let scheme = a.scheme?.lowercased(), scheme == b.scheme?.lowercased() else { return false }
@@ -354,15 +363,21 @@ final class BrowserTab: NSObject, Identifiable {
 
     func retryFailedLoad() {
         guard let failure = loadFailure, let url = failure.url else { return }
+        // Another site retries in a new tab, so this tile's tab shows its own page again.
+        let handedOff = keepsToSite(leaving: url)
         load(url)
         // Kept until the retry commits or fails: cleared at once, the blank page flashed between tries.
-        loadFailure = failure
+        loadFailure = handedOff ? nil : failure
     }
 
     func dismissLoadFailure() { loadFailure = nil }
 
     func load(_ url: URL) {
         guard Self.isLoadable(url) else { return }
+        if keepsToSite(leaving: url), let model {
+            model.open(url, in: spaceID)
+            return
+        }
         stopUpgrade()
         loadFailure = nil
         requestedURL = url
@@ -665,6 +680,16 @@ extension BrowserTab: WKNavigationDelegate {
         }
         // No target frame is a new window: its own web view gets its own decision, so this tab is left alone.
         let isMainFrame = navigationAction.targetFrame?.isMainFrame == true
+        // Only a tapped link opens beside, once per tap, so a script can't spawn tabs. Its redirect counts, also
+        // after an HTTPS upgrade, which WebKit reports as .other.
+        let tapped = navigationAction.navigationType == .linkActivated || upgradedFrom != nil
+        if isMainFrame, tapped, inFront, Date.now.timeIntervalSince(lastTap) < 1,
+           let url = navigationAction.request.url, keepsToSite(leaving: url), let model {
+            lastTap = .distantPast
+            stopUpgrade()
+            model.open(url, in: spaceID)
+            return (.cancel, preferences)
+        }
         // Another page was asked for, so the wait for an upgraded one is over.
         if isMainFrame, navigationAction.navigationType != .other {
             stopUpgrade()
@@ -1098,6 +1123,9 @@ final class BrowserModel {
 
     /// Zen's folders per workspace, as last synced.
     private(set) var zenFolders: [String: [ZenWorkspaces.Folder]] = [:]
+
+    /// Zen's essentials and loose pins as last synced; nil before any Zen data, when every tie still counts.
+    @ObservationIgnored var zenTileIDs: Set<String>?
 
     /// Folders of this iPhone's own tabs; Zen never sees them until one is moved into a workspace.
     private(set) var localFolders: [LocalFolder] = []
@@ -1999,5 +2027,17 @@ extension BrowserTab {
     /// ordinary tab whose menu offers them again.
     func isTile(in zen: ZenWorkspaces?) -> Bool {
         tileID.map { zen?.tileIDs.contains($0) == true } ?? false
+    }
+}
+
+extension URL {
+    /// Roughly the registrable domain, without the Public Suffix List: the last two labels, three under a
+    /// country's co or com level. Pages on hosts like github.io count as one site.
+    var registrableDomain: String? {
+        guard let host = host()?.lowercased().trimmingCharacters(in: ["."]), !host.isEmpty else { return nil }
+        let labels = host.split(separator: ".")
+        guard !host.contains(":"), labels.count > 2, let top = labels.last, !top.allSatisfy(\.isNumber) else { return host }
+        let shared: Set<Substring> = ["co", "com", "net", "org", "gov", "edu", "ac", "ne", "or", "go"]
+        return labels.suffix(top.count == 2 && shared.contains(labels[labels.count - 2]) ? 3 : 2).joined(separator: ".")
     }
 }

@@ -29,11 +29,14 @@ final class PageServer: @unchecked Sendable {
             let request = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             let path = request.split(separator: " ").dropFirst().first.map(String.init) ?? "/"
             let name = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            // localhost is another site than 127.0.0.1, for tests of what a pinned tab does with links.
+            let link = name.hasPrefix("site-")
+                ? "<p><a href=\"http://localhost:\(PageServer.shared.port)/\(name)-elsewhere\">Other site</a></p>" : ""
             // Long enough to scroll, so the bar can collapse as on a real page.
             let body = """
                 <!doctype html><html><head><meta name="viewport" content="width=device-width">
                 <title>Page \(name)</title></head>
-                <body><h1>Fir test page \(name)</h1>\(String(repeating: "<p>Line of text.</p>", count: 80))</body></html>
+                <body><h1>Fir test page \(name)</h1>\(link)\(String(repeating: "<p>Line of text.</p>", count: 80))</body></html>
                 """
             let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
                 + "Content-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n" + body

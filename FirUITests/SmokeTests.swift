@@ -211,6 +211,25 @@ final class SmokeTests: XCTestCase {
         XCTAssertEqual(cell("Page o").frame.minX, home, accuracy: 2, "in its own place, not where the swipe left it")
     }
 
+    /// A pinned tab keeps to its site, so the pin leads back to it: a link to another site opens a new tab.
+    func testPinnedTabOpensOtherSiteBeside() {
+        launch(layout: "grid")
+        open("site-s")
+        app.buttons["Page Menu"].tap()
+        app.buttons["Pin"].firstMatch.tap()
+
+        app.webViews.links["Other site"].tap()
+        XCTAssert(page("site-s-elsewhere").waitForExistence(timeout: Self.pageLoad), "the other site loads")
+        showTabs()
+        XCTAssert(cell("Page site-s-elsewhere").waitForExistence(timeout: 5), "in a new tab")
+        XCTAssert(cell("Page site-s").exists, "the pinned tab keeps its page")
+
+        // Unpinned, so later tests share no pinned tab.
+        cell("Page site-s").tap()
+        app.buttons["Page Menu"].tap()
+        app.buttons["Unpin"].firstMatch.tap()
+    }
+
     /// Settings opens from the tab overview and closes.
     func testSettingsOpenAndClose() {
         launch(layout: "grid")

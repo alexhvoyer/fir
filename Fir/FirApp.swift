@@ -93,6 +93,10 @@ struct FirApp: App {
                 .onChange(of: account.zenWorkspaces?.foldersBySpace, initial: true) {
                     browser.mirror(account.zenWorkspaces)
                 }
+                // Kept through a launch without Zen data, so a tile's tab doesn't lose its site rule meanwhile.
+                .onChange(of: account.zenWorkspaces?.tileIDs, initial: true) {
+                    if let ids = account.zenWorkspaces?.tileIDs { browser.zenTileIDs = ids }
+                }
                 // Tabs sent from Zen open here, the last one in front.
                 .onChange(of: account.receivedTabs, initial: true) {
                     guard !account.receivedTabs.isEmpty else { return }

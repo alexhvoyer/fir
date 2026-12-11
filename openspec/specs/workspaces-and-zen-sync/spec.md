@@ -155,6 +155,26 @@ Rejected for now: Zen's tile-only tabs (no card, the page shrinking into the til
 - **WHEN** the user closes the tab tied to an essential
 - **THEN** its card goes away and the essential is pale again
 
+### Requirement: A tile's tab keeps to its site
+Fir SHALL open another site in a new tab of the same workspace when the user taps a link to it, or types its address, in a tab that an essential, a Zen pinned tab or a pin of this iPhone leads back to, so the tile always returns to its own site. Pages of the same site (same registrable domain) open in place. A link clicked by a script with no tap, and a page loaded by a script, stay in the tab, so a page cannot spawn tabs.
+
+Without the Public Suffix List, hosts under a shared suffix such as github.io count as one site. A sign-in link to another site opens beside too, so the tied tab shows the result only after a reload. Once Zen no longer has the tile, its tab is ordinary again.
+
+Rejected: untying the tab once it leaves the site, and loading the tile's address back into its tab on the next tap; the owner chose opening other sites beside the tab, as Arc does.
+
+#### Scenario: Link to another site
+- **WHEN** the user taps a link to x.com in the tab opened from the dtf.ru essential
+- **THEN** x.com opens in a new tab in that workspace
+- **AND** the essential still leads back to the tab on dtf.ru
+
+#### Scenario: Same site
+- **WHEN** the user taps a link to another dtf.ru page in that tab
+- **THEN** it opens in the same tab
+
+#### Scenario: Redirect off the site
+- **WHEN** a tapped link to a dtf.ru page redirects to another site
+- **THEN** that site opens in a new tab and the tied tab stays on its page
+
 ### Requirement: Tabs from another device
 Fir SHALL open a tab picked from another device's list as an ordinary tab in the current workspace; closing its page shrinks it onto its card in that workspace, as in Safari.
 
