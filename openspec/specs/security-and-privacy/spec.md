@@ -18,6 +18,10 @@ Rejected: showing the web view's raw URL as it changes, because a page could sho
 - **WHEN** a restored tab fails to load and the session is saved
 - **THEN** the tab keeps its address
 
+#### Scenario: A page's new window before its first commit
+- **WHEN** a page opens a new window (a link with a blank target, as in Google's AI overview sources) and its page has not committed yet
+- **THEN** the bar shows a spinner and "Loading…", not the address asked for and not the search prompt of a new tab
+
 ### Requirement: The app lock covers everything
 When Lock Fir is on, Fir SHALL show its lock at launch and on every return, in its own window above all sheets and covers, and SHALL dismiss the keyboard before showing it. The cover SHALL appear at once when Fir leaves the foreground, so the app switcher never shows a page.
 

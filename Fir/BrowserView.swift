@@ -2368,7 +2368,8 @@ private struct PageView: View {
             } else {
                 // A blank tab's mark sits in the icon slot, where the search field has it.
                 if tab.isPrivate, tab.url != nil { PrivateMark() }
-                Text(tab.url?.host() ?? String(localized: "Search or enter address"))
+                // A page's new window shows no address before its first commit, so it says it is loading.
+                Text(tab.url?.host() ?? (tab.openerID == nil ? String(localized: "Search or enter address") : String(localized: "Loading…")))
                     // A blank tab's prompt at full size, as the search field draws it: it shrank a little and jumped at the swap.
                     .minimumScaleFactor(tab.url == nil ? 1 : 0.8)
                     // A blank tab's prompt in the search field's placeholder colour: the bar's grey was a shade off.
@@ -2387,7 +2388,9 @@ private struct PageView: View {
                 // A blank tab has no page for the menu; the search icon stands in, so opening search swaps
                 // nothing. A long press opens the menu.
                 Group {
-                    if tab.isPrivate { PrivateMark() } else { Image(systemName: "magnifyingglass").foregroundStyle(.secondary) }
+                    if tab.isPrivate { PrivateMark() } else if tab.openerID != nil { ProgressView() } else {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    }
                 }
                     .frame(width: 44, height: 48)
                     .contentShape(.rect)

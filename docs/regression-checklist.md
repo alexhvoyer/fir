@@ -253,6 +253,8 @@ timing, sync.
 
 - `sim` **(was broken)** "Continue with Google" (a page's window opened empty, then sent to Google) shows Google's page
   in a new tab. It used to bring up the search sheet, and sign-in waited until that was closed.
+- `sim` **(was confusing)** A source in Google's AI overview opens in a new tab whose bar shows a spinner and
+  "Loading…" until the page commits, then its address. It used to look like an empty new tab.
 - `sim` **(was broken)** Offline, Try Again keeps the error page up while it retries. It used to flash a blank page on
   every tap. Back online, Try Again loads the page.
 - `phone` With Fir as the default browser, a link from another app opens in a new tab in front of any open sheet.
