@@ -382,6 +382,7 @@ final class BrowserTab: NSObject, Identifiable {
         loadFailure = nil
         requestedURL = url
         pendingURL = nil
+        unloadedHistory = nil
         webView.load(URLRequest(url: url))
     }
 
@@ -395,7 +396,53 @@ final class BrowserTab: NSObject, Identifiable {
         // Kept until the load commits: a failed or slow one otherwise left the tab with no address at all.
         requestedURL = pendingURL
         self.pendingURL = nil
-        webView.load(URLRequest(url: pendingURL))
+        if let history = unloadedHistory {
+            unloadedHistory = nil
+            webView.interactionState = history
+        } else {
+            webView.load(URLRequest(url: pendingURL))
+        }
+    }
+
+    /// Back and Forward of a tab unloaded by the user, until it is opened again; never written to disk.
+    @ObservationIgnored private var unloadedHistory: Any?
+
+    /// Holds a page that can load again from its address. Private tabs never unload: a new view would leave their store.
+    /// Without a picture the card would go blank and the tab would read as never opened.
+    /// `pendingURL` is observed and `loadedWebView` is not: reading it first lets menus see an unload.
+    var canUnload: Bool {
+        !isPrivate && pendingURL == nil && loadedWebView != nil && snapshot != nil && url.map(Self.isLoadable) == true
+    }
+
+    /// Drops the page from memory and keeps the card: id, title, address and picture stay.
+    func unload() {
+        guard canUnload, let view = loadedWebView, let address = url else { return }
+        // A page that never committed has no history to restore, only its address to load.
+        unloadedHistory = view.backForwardList.currentItem == nil ? nil : view.interactionState
+        observations.forEach { $0.invalidate() }
+        observations = []
+        stopUpgrade()
+        idleSnapshot?.cancel()
+        idleSnapshot = nil
+        view.stopLoading()
+        view.navigationDelegate = nil
+        view.uiDelegate = nil
+        view.scrollView.refreshControl = nil
+        view.scrollView.panGestureRecognizer.removeTarget(self, action: #selector(panChanged(_:)))
+        view.removeFromSuperview()
+        loadedWebView = nil
+        pageImages.removeAllObjects()
+        pendingURL = address
+        needsReload = false
+        hasPainted = false
+        isLoading = false
+        estimatedProgress = 0
+        canGoBack = false
+        canGoForward = false
+        isTouching = false
+        isTranslated = false
+        isReaderable = false
+        ExtensionManager.shared.tabChanged(self, .loading)
     }
 
     /// What transitions animate in place of the live page: a copy of what is on screen right now, made
@@ -454,7 +501,8 @@ final class BrowserTab: NSObject, Identifiable {
     func refreshSnapshot() {
         idleSnapshot?.cancel()
         idleSnapshot = nil
-        guard webView.bounds.width > 0, url != nil else { return }
+        // An unloaded tab keeps its last picture; asking `webView` here would make a new, blank one.
+        guard let webView = loadedWebView, webView.bounds.width > 0, url != nil else { return }
         let config = WKSnapshotConfiguration()
         config.rect = webView.bounds
         config.afterScreenUpdates = false
@@ -809,7 +857,7 @@ extension BrowserTab: WKNavigationDelegate {
         if !hasPainted {
             Task {
                 try? await Task.sleep(for: .milliseconds(150))
-                hasPainted = true
+                if loadedWebView === webView { hasPainted = true }
             }
         }
         webView.scrollView.refreshControl?.endRefreshing()
@@ -1467,6 +1515,20 @@ final class BrowserModel {
     func closeAll(in space: String?) {
         for tab in tabs(in: space) { close(tab) }
         undo = nil
+    }
+
+    /// The workspace's tabs, other than the one in front, that hold a page Unload Other Tabs would drop.
+    func unloadable(in space: String?) -> [BrowserTab] {
+        tabs(in: space).filter { $0.id != selectedID && $0.canUnload }
+    }
+
+    /// Frees the memory of a workspace's background tabs; their cards stay and reload when opened.
+    func unloadOthers(in space: String?) {
+        let others = unloadable(in: space)
+        guard !others.isEmpty else { return }
+        stopMediaCapture(of: others)
+        for tab in others { tab.unload() }
+        save()
     }
 
     /// Puts the last closed tab back where it was, history included, and drops it from Recently Closed.

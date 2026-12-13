@@ -228,6 +228,10 @@ timing, sync.
   Visited; with all three off Edit still shows. Settings > Tabs has the same switches and they stay in step.
 - `sim` Typing a bookmarked page's name in the search sheet lists it with Bookmarks beside its host; not with a
   keyword chip.
+- `sim` Visit three pages in one tab, open another tab and pick Unload Other Tabs in the tabs-button menu. The deck
+  keeps every card's picture and title; the item is gone from the menu until another tab loads a page. Open the
+  unloaded tab: its page loads again and Back leads to the two pages before. In Private the item never shows.
+- `phone` Unload Other Tabs with ten or more opened tabs in a workspace: Xcode's memory gauge drops.
 - `phone` Settings > Sync > Device Name: a new name shows in Zen's Send Tab to Device within a minute; an emptied
   field comes back with the current name; offline, the old name returns on reopening Sync.
 

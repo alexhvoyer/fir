@@ -521,7 +521,8 @@ extension BrowserTab: WKWebExtensionTab {
     }
 
     func reload(fromOrigin: Bool, for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
-        if fromOrigin { webView.reloadFromOrigin() } else { webView.reload() }
+        // An unloaded tab has nothing to reload; asking `webView` would make an empty one.
+        if existingWebView == nil { loadIfNeeded() } else if fromOrigin { webView.reloadFromOrigin() } else { webView.reload() }
         completionHandler(nil)
     }
 }

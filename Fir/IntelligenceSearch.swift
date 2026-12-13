@@ -134,14 +134,16 @@ final class IntelligenceSearch {
         let quickSession = Self.quickSession(for: request.question)
         // Loads the model while the results come in: its first request otherwise waits for that too.
         quickSession.prewarm(promptPrefix: Prompt(Self.quickPromptPrefix(request.question)))
-        let links = await Self.waitForLinks(in: request.tab.webView)
+        // Held for the whole run: unloaded meanwhile, the tab would hand a fresh, empty view to the second read.
+        let page = request.tab.webView
+        let links = await Self.waitForLinks(in: page)
         guard !Task.isCancelled else { return }
         guard !links.isEmpty else {
             phase = .failed(String(localized: "Fir couldn't read the results. If the search asks you to prove you're human, answer it there and try again."))
             return
         }
         phase = .reading
-        let snippets = await Self.resultSnippets(in: request.tab.webView)
+        let snippets = await Self.resultSnippets(in: page)
         async let quick: Void = answerQuickly(request.question, from: snippets, in: quickSession)
         await readPages(Array(links.prefix(Self.linksToTry)), images: !request.tab.isPrivate)
         await quick

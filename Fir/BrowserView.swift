@@ -2575,6 +2575,9 @@ private struct PageView: View {
             }
             Divider()
             let count = browser.tabs(in: browser.selected.spaceID).count
+            if !current.isPrivate, !browser.unloadable(in: current.spaceID).isEmpty {
+                Button("Unload Other Tabs", systemImage: "moon.zzz") { browser.unloadOthers(in: browser.selected.spaceID) }
+            }
             if count > 1 {
                 Button("Close All \(count) Tabs", systemImage: "xmark.square", role: .destructive) {
                     browser.closeAll(in: browser.selected.spaceID)
