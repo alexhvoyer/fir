@@ -156,7 +156,7 @@ struct TabSwitcherView: View {
         .onChange(of: switcherItems.map(\.id)) { _, ids in
             guard !ids.contains(selectionID) else { return }
             device = nil
-            browser.space = nil
+            browser.space = browser.defaultSpace
         }
         // A page shrinks back onto its card, so the deck must show that tab's workspace then.
         .onChange(of: hiddenTab) {
@@ -581,14 +581,17 @@ struct TabSwitcherView: View {
     private var switcherItems: [SpaceSwitcher.Item] {
         let incognito = SpaceSwitcher.Item(id: BrowserModel.privateSpace, title: String(localized: "Private"))
         let local = SpaceSwitcher.Item(id: Self.localSpace, title: String(localized: "\(browser.tabs(in: nil).count) Tabs"))
-        let zen = (account.zenWorkspaces?.spaces ?? []).map {
+        var zen = (account.zenWorkspaces?.spaces ?? []).map {
             SpaceSwitcher.Item(id: $0.id, title: [$0.icon, $0.name].compactMap { $0 }.joined(separator: " "))
         }
+        // The default workspace stands first and takes the place of this iPhone's own tabs.
+        let home = browser.defaultSpace
+        if let index = zen.firstIndex(where: { $0.id == home }) { zen.insert(zen.remove(at: index), at: 0) }
         // Zen's ordinary tabs sync per device with no workspace, so each device gets its own entry.
         let devices = account.recentClients.map {
             SpaceSwitcher.Item(id: Self.devicePrefix + $0.clientId, title: ($0.deviceType == .mobile ? "📱 " : "💻 ") + NewTabView.shortName($0.clientName))
         }
-        var items = [incognito, local] + zen + devices
+        var items = [incognito] + (home == nil ? [local] : []) + zen + devices
         // A workspace Zen no longer lists (sync off, signed out, deleted there) keeps its tabs reachable.
         let orphans = Set(browser.tabs.compactMap(\.spaceID)).subtracting(items.map(\.id)).sorted()
         items += orphans.map { SpaceSwitcher.Item(id: $0, title: String(localized: "Other Tabs")) }

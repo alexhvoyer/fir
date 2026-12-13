@@ -238,6 +238,14 @@ timing, sync.
 - `sim` Open tabs again, then use the chevron on the workspace title in the deck: Close All clears it the same way.
   A workspace without folders shows its pinned list afterwards, and an essential opened there is pale again.
 - `sim` Close All among this iPhone's own tabs and in Private still leaves one blank tab.
+- `sim` With a pinned tab and a local folder among this iPhone's tabs, pick a test workspace in Settings > Workspaces >
+  Default Workspace. Cancel keeps None; Move Tabs turns them into loose cards there. The switcher shows Private, that
+  workspace, then the rest, with no "N Tabs" item.
+- `sim` With a default set and a private tab in front, run `xcrun simctl openurl booted
+  'firbrowser://open?url=https%3A%2F%2Fexample.org'`: the page opens as a regular tab of the default workspace. The
+  same with another workspace's tab in front.
+- `sim` Pick None again: the "N Tabs" item is back with the earlier pins on its start page, and the moved tabs stay
+  in the workspace.
 - `phone` Settings > Sync > Device Name: a new name shows in Zen's Send Tab to Device within a minute; an emptied
   field comes back with the current name; offline, the old name returns on reopening Sync.
 

@@ -441,6 +441,7 @@ enum SettingsKey {
     static let syncHistory = "syncHistory"
     static let syncBookmarks = "syncBookmarks"
     static let syncWorkspaces = "syncWorkspaces"
+    static let defaultWorkspace = "defaultWorkspace"
     static let syncPasswords = "syncPasswords"
     static let offerPasswords = "offerPasswords"
     static let hiddenDevices = "hiddenDevices"

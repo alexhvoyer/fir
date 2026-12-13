@@ -388,7 +388,7 @@ extension ExtensionManager: WKWebExtensionControllerDelegate {
             completionHandler(Self.showPage(url, of: extensionContext), nil)
             return
         }
-        browser?.open(configuration.url, in: nil)
+        browser?.open(configuration.url, in: browser?.defaultSpace)
         completionHandler(browser?.selected, nil)
     }
 
@@ -458,7 +458,7 @@ private final class ExtensionPageController: UIViewController, WKNavigationDeleg
     private func leave(to url: URL) {
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
         dismiss(animated: true)
-        ExtensionManager.shared.browser?.open(url, in: nil)
+        ExtensionManager.shared.browser?.open(url, in: ExtensionManager.shared.browser?.defaultSpace)
     }
 }
 

@@ -1085,6 +1085,7 @@ final class BrowserModel {
         space = selected.spaceID
         for tab in blanks { discard(tab) }
         adoptLegacyPins()
+        adoptLocalTabs()
     }
 
     /// Pinned before pins outlived their tabs.
@@ -1097,6 +1098,8 @@ final class BrowserModel {
     /// Writes off the main thread: on it, the file write cost a frame of the deck transition.
     func save() {
         guard !restorePending else { return }
+        // Reopened, restored by Undo or archived before the default was set: none may stay in the hidden section.
+        moveLocalTabs()
         pruneLocalFolders()
         let session = SessionStore.Session(
             tabs: tabs.filter { !$0.isPrivate }.map {
@@ -1175,8 +1178,45 @@ final class BrowserModel {
     /// Zen's essentials and loose pins as last synced; nil before any Zen data, when every tie still counts.
     @ObservationIgnored var zenTileIDs: Set<String>?
 
-    /// The workspaces Zen last reported; empty before any Zen data.
-    @ObservationIgnored var zenSpaceIDs: Set<String> = []
+    /// The workspaces Zen last reported; empty before any Zen data. Observed, as the switcher and Settings follow
+    /// whether the default workspace is in effect.
+    var zenSpaceIDs: Set<String> = [] {
+        didSet { if zenSpaceIDs != oldValue { adoptLocalTabs() } }
+    }
+
+    /// The Zen workspace chosen to stand for this iPhone's own tabs. Kept while Zen doesn't list it, so a sync
+    /// that drops out and comes back doesn't lose it.
+    var defaultWorkspace = UserDefaults.standard.string(forKey: SettingsKey.defaultWorkspace) {
+        didSet {
+            UserDefaults.standard.set(defaultWorkspace, forKey: SettingsKey.defaultWorkspace)
+            adoptLocalTabs()
+        }
+    }
+
+    /// The default workspace while Zen lists it: where tabs with no workspace of their own go. Nil means this
+    /// iPhone's own tabs.
+    var defaultSpace: String? {
+        defaultWorkspace.flatMap { zenSpaceIDs.contains($0) ? $0 : nil }
+    }
+
+    private func adoptLocalTabs() {
+        if moveLocalTabs() { save() }
+    }
+
+    /// This iPhone's own tabs become ordinary cards of the default workspace; their local folders and pin ties
+    /// go, the pins list stays for when the default is cleared. True if any moved.
+    @discardableResult private func moveLocalTabs() -> Bool {
+        guard let home = defaultSpace else { return false }
+        if space == nil { space = home }
+        let local = tabs.filter { $0.spaceID == nil }
+        for tab in local {
+            tab.move(to: home)
+            tab.localFolderID = nil
+            tab.localPinID = nil
+            tab.isPinned = false
+        }
+        return !local.isEmpty
+    }
 
     /// Folders of this iPhone's own tabs; Zen never sees them until one is moved into a workspace.
     private(set) var localFolders: [LocalFolder] = []
@@ -1411,10 +1451,11 @@ final class BrowserModel {
         save()
     }
 
-    /// A link from another app, with Fir as the default browser: a new tab in front, never private.
+    /// A link from another app, with Fir as the default browser: a new tab in front, never private. A default
+    /// workspace takes it whatever is in front.
     func openLink(_ url: URL) {
         searchRequested = nil
-        open(url, in: selected.isPrivate ? nil : selected.spaceID)
+        open(url, in: defaultSpace ?? (selected.isPrivate ? nil : selected.spaceID))
         linksOpened += 1
     }
 
@@ -1482,7 +1523,7 @@ final class BrowserModel {
         // A workspace keeps one regular tab, as Safari's tab groups do: closing its last one must not bring up
         // another workspace's tab, or a private one.
         if tabs.isEmpty || (!clearing && !tab.isPrivate && !tabs.contains { $0.spaceID == tab.spaceID }) {
-            let space = tab.isPrivate ? nil : tab.spaceID
+            let space = tab.isPrivate ? defaultSpace : tab.spaceID
             tabs.append(BrowserTab(url: nil, spaceID: space, dataStore: dataStore(for: space)))
             placeholder = tabs.last?.id
         }
@@ -1533,7 +1574,7 @@ final class BrowserModel {
         // A tab from elsewhere goes in front: one of this workspace's would load. `space` stays, so the deck stays.
         if selected.spaceID == space {
             let elsewhere = tabs.last { !$0.isPrivate && $0.spaceID != space && (!$0.fromZenFolder || $0.wasOpened) }
-            selectedID = (elsewhere ?? appendBlank(in: nil)).id
+            selectedID = (elsewhere ?? appendBlank(in: defaultSpace)).id
         }
         for tab in leaving { close(tab, clearing: true) }
         undo = nil
@@ -1625,7 +1666,7 @@ final class BrowserModel {
         if let tab = tabs.last(where: { !$0.isPrivate }) {
             select(tab)
         } else {
-            open(nil, in: nil)
+            open(nil, in: defaultSpace)
         }
     }
 

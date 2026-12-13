@@ -381,7 +381,7 @@ struct BrowserView: View {
         if request == .privateTab {
             browser.space = BrowserModel.privateSpace
         } else if browser.space == BrowserModel.privateSpace {
-            browser.space = browser.selected.isPrivate ? nil : browser.selected.spaceID
+            browser.space = browser.selected.isPrivate ? browser.defaultSpace : browser.selected.spaceID
         }
         // The sheet stands in while a search is open, a transition runs, or restore would drop the blank tab.
         if request == .newTab, search == nil, !transitioning, !browser.restorePending { return startNewTab() }
@@ -2636,8 +2636,8 @@ private struct PageView: View {
         if isPrivate {
             browser.space = BrowserModel.privateSpace
         } else if current.isPrivate {
-            // A regular new tab from a private page goes to this iPhone's tabs.
-            browser.space = nil
+            // A regular new tab from a private page goes to the default workspace, else this iPhone's tabs.
+            browser.space = browser.defaultSpace
         }
         onNewTab()
     }

@@ -111,7 +111,7 @@ struct FirApp: App {
                     guard !account.receivedTabs.isEmpty else { return }
                     let urls = account.receivedTabs
                     account.receivedTabs = []
-                    for url in urls.dropLast() { browser.openInBackground(url, in: browser.selected.isPrivate ? nil : browser.selected.spaceID) }
+                    for url in urls.dropLast() { browser.openInBackground(url, in: browser.defaultSpace ?? (browser.selected.isPrivate ? nil : browser.selected.spaceID)) }
                     if let last = urls.last { browser.openLink(last) }
                 }
                 // The page in front continues on the Mac, as in Safari.

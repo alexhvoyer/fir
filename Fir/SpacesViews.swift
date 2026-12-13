@@ -820,13 +820,32 @@ struct FolderMenuItems: View {
 /// Zen's workspaces, in Zen's order: add, rename, reorder and delete, all reaching Zen on every computer.
 struct WorkspacesSettingsView: View {
     @Environment(AccountService.self) private var account
+    @Environment(BrowserModel.self) private var browser
     @State private var editing: WorkspaceEditor.Target?
     @State private var deleting: ZenWorkspaces.Space?
     @State private var failed = false
+    /// A default picked while this iPhone has tabs of its own, waiting for the move to be confirmed.
+    @State private var moving: ZenWorkspaces.Space?
 
     var body: some View {
         List {
             if let zen = account.zenWorkspaces {
+                Section {
+                    Picker("Default Workspace", selection: Binding(
+                        get: { browser.defaultSpace },
+                        set: { id in
+                            let space = zen.spaces.first { $0.id == id }
+                            if let space, !browser.tabs(in: nil).isEmpty { moving = space } else { browser.defaultWorkspace = id }
+                        }
+                    )) {
+                        Text("None").tag(String?.none)
+                        ForEach(zen.spaces) { space in
+                            Text([space.icon, space.name].compactMap { $0 }.joined(separator: " ")).tag(Optional(space.id))
+                        }
+                    }
+                } footer: {
+                    Text("Links from other apps and tabs sent from Zen open in this workspace, even with a private tab in front. It takes the place of this iPhone's own tabs; their pins come back when you pick None.")
+                }
                 Section {
                     ForEach(zen.spaces) { space in
                         Button { editing = .rename(space) } label: {
@@ -885,6 +904,14 @@ struct WorkspacesSettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Zen asks you to confirm on your computer, then closes the workspace's tabs there.")
+        }
+        .confirmationDialog(moving.map { String(localized: "Move \(browser.tabs(in: nil).count) Tabs to \($0.name)?") } ?? "",
+                            isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }),
+                            titleVisibility: .visible, presenting: moving) { space in
+            Button("Move Tabs") { browser.defaultWorkspace = space.id }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This iPhone's own tabs become tabs of the workspace. Picking None later doesn't move them back.")
         }
         .alert("Couldn't Reach Zen", isPresented: $failed) {
             Button("OK") {}

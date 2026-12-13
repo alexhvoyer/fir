@@ -4816,6 +4816,46 @@
         }
       }
     },
+    "Default Workspace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard-Arbeitsbereich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espacio de trabajo predeterminado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace de travail par défaut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spazio di lavoro predefinito"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espaço de Trabalho Padrão"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пространство по умолчанию"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "de" : {
@@ -8976,6 +9016,46 @@
         }
       }
     },
+    "Links from other apps and tabs sent from Zen open in this workspace, even with a private tab in front. It takes the place of this iPhone's own tabs; their pins come back when you pick None." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links aus anderen Apps und von Zen gesendete Tabs öffnen sich in diesem Arbeitsbereich, auch wenn ein privater Tab vorne ist. Er ersetzt die eigenen Tabs dieses iPhone; deren Pins kehren zurück, wenn du „Keiner“ wählst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los enlaces de otras apps y las pestañas enviadas desde Zen se abren en este espacio de trabajo, incluso con una pestaña privada delante. Sustituye a las pestañas propias de este iPhone; sus fijadas vuelven al elegir Ninguno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les liens d’autres apps et les onglets envoyés depuis Zen s’ouvrent dans cet espace de travail, même avec un onglet privé au premier plan. Il remplace les onglets propres à cet iPhone ; leurs épingles reviennent si vous choisissez Aucun."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I link da altre app e i pannelli inviati da Zen si aprono in questo spazio di lavoro, anche con un pannello privato in primo piano. Prende il posto dei pannelli di questo iPhone; i loro fissati tornano scegliendo Nessuno."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links de outros apps e abas enviadas do Zen abrem neste espaço de trabalho, mesmo com uma aba privada na frente. Ele substitui as abas deste iPhone; as fixadas delas voltam ao escolher Nenhum."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылки из других приложений и вкладки, отправленные из Zen, открываются в этом пространстве, даже если впереди приватная вкладка. Оно заменяет собственные вкладки этого iPhone; их закрепления вернутся, если выбрать «Нет»."
+          }
+        }
+      }
+    },
     "Lists in Adblock Plus format, added by address. Each compiles on its own, so one that fails leaves the others working. Rules Safari's engine can't run, like uBlock scriptlets, are skipped." : {
       "localizations" : {
         "de" : {
@@ -9453,6 +9533,212 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Больше 150 000 правил — это предел движка блокировки Safari."
+          }
+        }
+      }
+    },
+    "Move %lld Tabs to %@?" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tab nach %@ verschieben?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tabs nach %@ verschieben?"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Move %lld Tab to %@?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Move %lld Tabs to %@?"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Mover %lld de pestañas a %@?"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Mover %lld pestaña a %@?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Mover %lld pestañas a %@?"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Déplacer %lld d’onglets vers %@ ?"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Déplacer %lld onglet vers %@ ?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Déplacer %lld onglets vers %@ ?"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Spostare %lld di pannelli in %@?"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Spostare %lld pannello in %@?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Spostare %lld pannelli in %@?"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mover %lld de Abas para %@?"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mover %lld Aba para %@?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mover %lld Abas para %@?"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Перенести %lld вкладки в «%@»?"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Перенести %lld вкладок в «%@»?"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Перенести %lld вкладку в «%@»?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Перенести %lld вкладки в «%@»?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Move Tabs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabs verschieben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover pestañas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer les onglets"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta pannelli"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover Abas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перенести вкладки"
           }
         }
       }
@@ -10533,6 +10819,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Без имени пользователя"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keiner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguno"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет"
           }
         }
       }
@@ -17974,6 +18300,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Эта форма будет отправлена по незащищённому соединению. Её содержимое могут увидеть другие в сети."
+          }
+        }
+      }
+    },
+    "This iPhone's own tabs become tabs of the workspace. Picking None later doesn't move them back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die eigenen Tabs dieses iPhone werden Tabs des Arbeitsbereichs. Wenn du später „Keiner“ wählst, wandern sie nicht zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las pestañas propias de este iPhone pasan a ser del espacio de trabajo. Elegir Ninguno después no las devuelve."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les onglets propres à cet iPhone deviennent des onglets de l’espace de travail. Choisir Aucun plus tard ne les ramène pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I pannelli di questo iPhone diventano pannelli dello spazio di lavoro. Scegliere Nessuno in seguito non li riporta indietro."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As abas deste iPhone passam a ser abas do espaço de trabalho. Escolher Nenhum depois não as traz de volta."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Собственные вкладки этого iPhone станут вкладками пространства. Если потом выбрать «Нет», они не вернутся обратно."
           }
         }
       }
