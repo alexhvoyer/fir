@@ -6,6 +6,7 @@ import WidgetKit
 struct FirWidgets: WidgetBundle {
     var body: some Widget {
         SearchWidget()
+        SearchControl()
         NewTabControl()
         NewPrivateTabControl()
         DownloadLiveActivity()

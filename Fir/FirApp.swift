@@ -72,9 +72,15 @@ struct FirApp: App {
                 .tint(accent.color)
                 .task { await account.start() }
                 .onAppear {
-                    QuickAction.requests.handler = { browser.searchRequested = $0 == .newPrivateTab ? .privateTab : .tab }
+                    QuickAction.requests.handler = { browser.searchRequested = $0 == .newPrivateTab ? .privateTab : .newTab }
                     SystemSearch.requests.handler = { browser.openLink($0) }
-                    NewTabRequest.requests.handler = { browser.searchRequested = $0 ? .privateTab : .tab }
+                    NewTabRequest.requests.handler = {
+                        switch $0 {
+                        case .search: browser.searchRequested = .tab
+                        case .tab: browser.searchRequested = .newTab
+                        case .privateTab: browser.searchRequested = .privateTab
+                        }
+                    }
                 }
                 // "Search in app" from Spotlight, with what was typed there.
                 .onContinueUserActivity(CSQueryContinuationActionType) { activity in

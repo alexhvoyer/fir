@@ -934,8 +934,8 @@ final class BrowserModel {
     @ObservationIgnored private var unlockingPrivate = false
     /// Shared by all private tabs, like Safari; dropped with the last one so the next starts clean.
     @ObservationIgnored private var privateStore: WKWebsiteDataStore?
-    /// Set from outside the view tree (the widget's link, a quick action on the icon); the root view
-    /// opens new-tab search and clears it.
+    /// Set from outside the view tree (the widget's link, a quick action, a control); the root view
+    /// opens a new tab or its search and clears it.
     var searchRequested: SearchRequest?
     /// Set as the search sheet leaves; its question's sheet can only rise once that one has gone.
     var intelligenceRequest: IntelligenceSearchRequest?
@@ -951,8 +951,8 @@ final class BrowserModel {
         let preview: LinkPreviewController
         let tab: BrowserTab
     }
-    /// `address` edits the current tab's address, as Command-L does in Safari.
-    enum SearchRequest { case tab, privateTab, address }
+    /// `address` edits the current tab's address, as Command-L does in Safari; `newTab` follows the New Tab style.
+    enum SearchRequest { case tab, privateTab, address, newTab }
     /// Counts links opened from other apps; the root view closes search on each so the page shows.
     private(set) var linksOpened = 0
     /// An open tab picked on a start page or in search; the root view slides the page over to it and clears this.
@@ -1003,7 +1003,7 @@ final class BrowserModel {
 
     /// A launch while the phone was locked couldn't read the saved files. Saving waits, or it would overwrite
     /// them with a blank session; they load at the first unlock.
-    @ObservationIgnored private var restorePending = false
+    @ObservationIgnored private(set) var restorePending = false
     @ObservationIgnored private var archivePending = false
 
     func restoreIfPending() {

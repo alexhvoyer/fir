@@ -263,7 +263,10 @@ timing, sync.
 - `phone` Share on a page offers Add to Home Screen. Private tabs share only the URL.
 - `sim` Long-press a link: the preview opens, and tapping it opens a glance.
 - `sim` Spotlight text and Shortcuts input are always searched, never opened as an address.
-- `sim` Home Screen quick actions: New Tab and New Private Tab.
+- `sim` Home Screen quick actions: New Tab follows the New Tab style like its control; New Private Tab opens private search.
+- `sim` Control Center lists Search, New Tab and New Private Tab. Search opens the search sheet in both New Tab
+  styles; New Tab opens the start page in Start Page style and the search sheet in Search Sheet style.
+- `phone` The same controls on the Lock Screen, with a control placed before an update still working.
 - `sim` Share sheet in Safari: Fir shows the page title and host. Open in Fir opens the link in a new tab in front.
 - `sim` Share sheet signed out: Send to Device asks to sign in to Fir. Signed in: the account's devices are listed.
 - `phone` Send to Device from the share sheet: the tab opens on the chosen device and the sheet closes with a tick.

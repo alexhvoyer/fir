@@ -66,7 +66,7 @@ Rejected: a "..." Hide menu on each row heading, and removing the Settings > Tab
 - **THEN** the rows disappear, Edit still shows, and Settings > Tabs shows the same three switches off
 
 ### Requirement: Address edited in the bar in Start Page style
-In Start Page style, wherever the address bar sits at the bottom of the screen, tapping the address SHALL put the search field in the bar's place with no sheet, the keyboard rising at once, and Cancel where the tabs button was. Where the bar sits at the top (iPhone on its side, iPad) Fir SHALL use the search sheet, and turning the phone with the field in the bar SHALL move the search into the sheet, never both at once. Search Sheet style SHALL keep the sheet for editing too. New-tab requests from outside the bar (Command-T, Home Screen quick actions) SHALL open the search sheet.
+In Start Page style, wherever the address bar sits at the bottom of the screen, tapping the address SHALL put the search field in the bar's place with no sheet, the keyboard rising at once, and Cancel where the tabs button was. Where the bar sits at the top (iPhone on its side, iPad) Fir SHALL use the search sheet, and turning the phone with the field in the bar SHALL move the search into the sheet, never both at once. Search Sheet style SHALL keep the sheet for editing too. New-tab requests from outside the bar (Command-T, the New Private Tab quick action, the Search and New Private Tab controls) SHALL open the search sheet; the New Tab control and quick action follow the New Tab style instead.
 
 Rejected: making Search Sheet style edit in the bar as well, because the owner wants both styles kept distinct.
 Rejected: drawing the field inside the page view, because that view ignores the keyboard and the field sat under it.

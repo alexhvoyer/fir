@@ -61,7 +61,7 @@ targets:
         UIApplicationShortcutItems:
           - UIApplicationShortcutItemType: NewTab
             UIApplicationShortcutItemTitle: New Tab
-            UIApplicationShortcutItemIconSymbolName: plus
+            UIApplicationShortcutItemIconSymbolName: plus.square.on.square
           - UIApplicationShortcutItemType: NewPrivateTab
             UIApplicationShortcutItemTitle: New Private Tab
             UIApplicationShortcutItemIconSymbolName: eyes

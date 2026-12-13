@@ -363,7 +363,7 @@ struct BrowserView: View {
         sheetsDismissed += 1
     }
 
-    /// New-tab search asked for from outside, in Private or else the current tab's workspace; a search
+    /// A new tab asked for from outside, in Private or else the current tab's workspace; a search
     /// already open switches over.
     private func openSearch(_ request: BrowserModel.SearchRequest) {
         FrameMeter.mark("open search")
@@ -383,6 +383,8 @@ struct BrowserView: View {
     // MARK: - Transition layer
 
     /// The page as an image, cropped and scaled onto its card for the deck transitions, or sliding next
+        // The sheet stands in while a search is open, a transition runs, or restore would drop the blank tab.
+        if request == .newTab, search == nil, !transitioning, !browser.restorePending { return startNewTab() }
     /// to the neighbouring tab for a swipe.
     @ViewBuilder private var transitionLayer: some View {
         if transitioning {
