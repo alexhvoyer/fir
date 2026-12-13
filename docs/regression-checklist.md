@@ -232,6 +232,12 @@ timing, sync.
   keeps every card's picture and title; the item is gone from the menu until another tab loads a page. Open the
   unloaded tab: its page loads again and Back leads to the two pages before. In Private the item never shows.
 - `phone` Unload Other Tabs with ten or more opened tabs in a workspace: Xcode's memory gauge drops.
+- `sim` In a test Zen workspace with a folder, open a folder tab and one more tab, then pick Close All 2 Tabs in the
+  tabs-button menu. The page shrinks onto its card, then the cards leave: no blank tab, the folder tab is back to an
+  unopened card, the deck stays on that workspace and its title has no chevron. Unopened folder tabs are not counted.
+- `sim` Open tabs again, then use the chevron on the workspace title in the deck: Close All clears it the same way.
+  A workspace without folders shows its pinned list afterwards, and an essential opened there is pale again.
+- `sim` Close All among this iPhone's own tabs and in Private still leaves one blank tab.
 - `phone` Settings > Sync > Device Name: a new name shows in Zen's Send Tab to Device within a minute; an emptied
   field comes back with the current name; offline, the old name returns on reopening Sync.
 

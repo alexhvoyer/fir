@@ -103,6 +103,9 @@ struct FirApp: App {
                 .onChange(of: account.zenWorkspaces?.tileIDs, initial: true) {
                     if let ids = account.zenWorkspaces?.tileIDs { browser.zenTileIDs = ids }
                 }
+                .onChange(of: account.zenWorkspaces?.spaces.map(\.id), initial: true) {
+                    browser.zenSpaceIDs = Set(account.zenWorkspaces?.spaces.map(\.id) ?? [])
+                }
                 // Tabs sent from Zen open here, the last one in front.
                 .onChange(of: account.receivedTabs, initial: true) {
                     guard !account.receivedTabs.isEmpty else { return }

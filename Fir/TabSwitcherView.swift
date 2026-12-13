@@ -215,7 +215,8 @@ struct TabSwitcherView: View {
                 VStack(spacing: 0) {
                     if let zen, let current {
                         ZenSpaceHeader(space: current, essentials: zen.essentials(in: current), onOpen: open, onOpenTile: openTile,
-                                       barButtonsWidth: topBarButtonsWidth, pinsInRow: !wide)
+                                       barButtonsWidth: topBarButtonsWidth, pinsInRow: !wide,
+                                       closeAll: (browser.closable(in: space).count, { clear(space) }))
                     }
                     HStack(alignment: .top, spacing: 12) {
                         if pinsColumn, let zen, let current {
@@ -444,6 +445,14 @@ struct TabSwitcherView: View {
     private func zenSpace(of tab: BrowserTab) -> ZenWorkspaces.Space? {
         guard !tab.isPrivate else { return nil }
         return account.zenWorkspaces?.spaces.first { $0.id == tab.spaceID }
+    }
+
+    /// Close All from the workspace title: the cards leave as a closed card does.
+    private func clear(_ space: String?) {
+        withAnimation(.smooth(duration: 0.35)) {
+            browser.closeAll(in: space)
+            progress = max(0, min(progress.rounded(), CGFloat(deckLayout.count - 1)))
+        }
     }
 
     private var tabMenu: TabMenu {

@@ -44,6 +44,8 @@ struct BrowserView: View {
     @State private var veil: PageVeil?
     /// Whether a transition is running; the live page is hidden then, even without a snapshot.
     @State private var transitioning = false
+    /// The Zen workspace Close All clears once the page has closed into the deck.
+    @State private var clearingSpace: String?
     /// The tab a committed swipe is sliding in, until it is in front.
     @State private var landing: BrowserTab?
     @State private var screen: CGRect = .zero
@@ -249,6 +251,7 @@ struct BrowserView: View {
                 onSwipe: swipe,
                 onSwipeEnd: endSwipe,
                 onShowTabs: closePage,
+                onCloseAll: closeAllFromPage,
                 onSearchOpen: showPageAtOnce,
                 onSearchLeave: unrecede,
                 onStartPageTop: { startPageTop = $0 },
@@ -475,6 +478,8 @@ struct BrowserView: View {
     private func beginTransition() {
         // A close, swipe or lift during a grow from a tile: the left page must not show under it.
         pageBehind = nil
+        // Called off by another transition, as the page it was waiting for never closed.
+        clearingSpace = nil
         guard !transitioning else { return }
         transitionID += 1
         veil = nil
@@ -768,6 +773,15 @@ struct BrowserView: View {
         pageShown = true
     }
 
+    /// A Zen workspace is cleared once its page has shrunk onto its card: cleared first, the page had no card to land on.
+    private func closeAllFromPage() {
+        guard let space = browser.selected.spaceID, browser.zenSpaceIDs.contains(space) else {
+            return browser.closeAll(in: browser.selected.spaceID)
+        }
+        closePage()
+        clearingSpace = space
+    }
+
     private func closePage() {
         FrameMeter.mark("close page")
         beginTransition()
@@ -788,6 +802,10 @@ struct BrowserView: View {
                 guard id == transitionID else { return }
                 pageShown = false
                 endTransition()
+                if let space = clearingSpace {
+                    clearingSpace = nil
+                    withAnimation(.smooth(duration: 0.35)) { browser.closeAll(in: space) }
+                }
             }
         }
     }
@@ -1503,6 +1521,7 @@ private struct PageView: View {
     let onSwipe: (CGFloat) -> Void
     let onSwipeEnd: (CGFloat, CGFloat) -> Void
     let onShowTabs: () -> Void
+    let onCloseAll: () -> Void
     /// The search sheet opened or switched to a page.
     let onSearchOpen: () -> Void
     /// The search sheet started to go, before SwiftUI clears its binding.
@@ -2577,14 +2596,12 @@ private struct PageView: View {
                 }
             }
             Divider()
-            let count = browser.tabs(in: browser.selected.spaceID).count
+            let count = browser.closable(in: browser.selected.spaceID).count
             if !current.isPrivate, !browser.unloadable(in: current.spaceID).isEmpty {
                 Button("Unload Other Tabs", systemImage: "moon.zzz") { browser.unloadOthers(in: browser.selected.spaceID) }
             }
             if count > 1 {
-                Button("Close All \(count) Tabs", systemImage: "xmark.square", role: .destructive) {
-                    browser.closeAll(in: browser.selected.spaceID)
-                }
+                Button("Close All \(count) Tabs", systemImage: "xmark.square", role: .destructive) { onCloseAll() }
             }
             // A Zen folder's tab only unloads, its card staying in the folder.
             Button(current.fromZenFolder ? "Unload Tab" : "Close Tab", systemImage: current.fromZenFolder ? "moon.zzz" : "xmark",

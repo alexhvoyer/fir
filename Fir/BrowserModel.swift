@@ -1175,6 +1175,9 @@ final class BrowserModel {
     /// Zen's essentials and loose pins as last synced; nil before any Zen data, when every tie still counts.
     @ObservationIgnored var zenTileIDs: Set<String>?
 
+    /// The workspaces Zen last reported; empty before any Zen data.
+    @ObservationIgnored var zenSpaceIDs: Set<String> = []
+
     /// Folders of this iPhone's own tabs; Zen never sees them until one is moved into a workspace.
     private(set) var localFolders: [LocalFolder] = []
 
@@ -1265,7 +1268,7 @@ final class BrowserModel {
 
     /// Closing a folder's tab unloads it, as in Zen: a fresh unloaded one takes its place. Closed from its
     /// page the neighbour comes to the front; in the deck the card stays, so the deck doesn't move.
-    private func unload(_ tab: BrowserTab, to zenTab: ZenWorkspaces.Tab, url: URL, inPlace: Bool) {
+    private func unload(_ tab: BrowserTab, to zenTab: ZenWorkspaces.Tab, url: URL, inPlace: Bool, announced: Bool = true) {
         guard let space = tab.spaceID, let position = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         let siblings = neighbours(in: space, inPlace: inPlace)
         let index = siblings.firstIndex { $0.id == tab.id } ?? 0
@@ -1280,7 +1283,7 @@ final class BrowserModel {
         }
         SessionStore.deleteSnapshot(for: tab.id)
         save()
-        unloaded = Unloaded(folder: zenFolder(of: fresh)?.name)
+        if announced { unloaded = Unloaded(folder: zenFolder(of: fresh)?.name) }
     }
 
     /// Says a folder's tab was unloaded, not closed: its card stays in the folder, so "closed" would mislead.
@@ -1462,10 +1465,11 @@ final class BrowserModel {
 
     /// Selects the neighbour in the same workspace that slides into the closed tab's slot, so the
     /// deck stays put. The deck keeps showing that workspace even when it empties.
-    func close(_ tab: BrowserTab, inPlace: Bool = false) {
+    /// `clearing`: part of Close All emptying a Zen workspace, so no new tab is left and no unload is announced.
+    func close(_ tab: BrowserTab, inPlace: Bool = false, clearing: Bool = false) {
         if let folder = zenFolder(of: tab), let zenTab = folder.tabs.first(where: { $0.id == tab.zenPinID }),
            let url = zenTab.url {
-            unload(tab, to: zenTab, url: url, inPlace: inPlace)
+            unload(tab, to: zenTab, url: url, inPlace: inPlace, announced: !clearing)
             return
         }
         remember(tab)
@@ -1477,7 +1481,7 @@ final class BrowserModel {
         var placeholder: BrowserTab.ID?
         // A workspace keeps one regular tab, as Safari's tab groups do: closing its last one must not bring up
         // another workspace's tab, or a private one.
-        if tabs.isEmpty || (!tab.isPrivate && !tabs.contains { $0.spaceID == tab.spaceID }) {
+        if tabs.isEmpty || (!clearing && !tab.isPrivate && !tabs.contains { $0.spaceID == tab.spaceID }) {
             let space = tab.isPrivate ? nil : tab.spaceID
             tabs.append(BrowserTab(url: nil, spaceID: space, dataStore: dataStore(for: space)))
             placeholder = tabs.last?.id
@@ -1511,10 +1515,29 @@ final class BrowserModel {
         HTTPSOnly.forgetTemporary()
     }
 
-    /// Closes every tab of a workspace, leaving one new tab in it.
+    /// What Close All changes in a workspace: its tabs, less Zen folder tabs never opened.
+    func closable(in space: String?) -> [BrowserTab] {
+        tabs(in: space).filter { !$0.fromZenFolder || $0.wasOpened }
+    }
+
+    /// Closes every tab of a workspace. A Zen workspace goes back to its unopened state, as in Zen; the others keep one new tab.
     func closeAll(in space: String?) {
-        for tab in tabs(in: space) { close(tab) }
+        // Only a workspace Zen still reports has an unopened state to show.
+        guard let space, zenSpaceIDs.contains(space) else {
+            for tab in tabs(in: space) { close(tab) }
+            undo = nil
+            return
+        }
+        let leaving = closable(in: space)
+        guard !leaving.isEmpty else { return }
+        // A tab from elsewhere goes in front: one of this workspace's would load. `space` stays, so the deck stays.
+        if selected.spaceID == space {
+            let elsewhere = tabs.last { !$0.isPrivate && $0.spaceID != space && (!$0.fromZenFolder || $0.wasOpened) }
+            selectedID = (elsewhere ?? appendBlank(in: nil)).id
+        }
+        for tab in leaving { close(tab, clearing: true) }
         undo = nil
+        save()
     }
 
     /// The workspace's tabs, other than the one in front, that hold a page Unload Other Tabs would drop.

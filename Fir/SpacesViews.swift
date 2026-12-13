@@ -399,6 +399,8 @@ struct ZenSpaceHeader: View {
     var barButtonsWidth: CGFloat?
     /// Off where the pins stand in a column beside the deck instead.
     var pinsInRow = true
+    /// Close All for the title's menu: how many tabs it changes, and the action.
+    var closeAll: (count: Int, action: () -> Void)?
     @Environment(\.isLandscape) private var landscape
 
     /// Past any side safe area, for the space's tint: the pager's mask trims it. Reaching the sides through
@@ -408,7 +410,7 @@ struct ZenSpaceHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: ZenSpaceTitle.spacing(barButtonsWidth)) {
             // On its side it rose off the screen anyway: hidden, not removed, so the deck keeps its height.
-            ZenSpaceTitle(space: space, barButtonsWidth: barButtonsWidth)
+            ZenSpaceTitle(space: space, barButtonsWidth: barButtonsWidth, closeAll: closeAll)
                 .opacity(landscape ? 0 : 1)
                 .accessibilityHidden(landscape)
             // On a wide screen the pins stand in a column beside the deck instead.
@@ -509,14 +511,34 @@ struct ZenSpaceTitle: View {
     let space: ZenWorkspaces.Space
     /// What the top bar's buttons take on the right of the row the title shares; nil when they are elsewhere.
     let barButtonsWidth: CGFloat?
+    /// With tabs to close, the title opens a menu, as a folder's name does.
+    var closeAll: (count: Int, action: () -> Void)?
 
     var body: some View {
-        Text([space.icon, space.name].compactMap { $0 }.joined(separator: " "))
+        title
             .font(.brandHeading(.title2))
             .lineLimit(1)
             // Centred on the top bar's buttons, whose row it shares, and clear of them.
             .frame(minHeight: barButtonsWidth == nil ? nil : TabSwitcherView.barHeight, alignment: .leading)
             .padding(.trailing, barButtonsWidth ?? 64)
+    }
+
+    @ViewBuilder private var title: some View {
+        let name = Text([space.icon, space.name].compactMap { $0 }.joined(separator: " "))
+        if let closeAll, closeAll.count > 0 {
+            Menu {
+                Button("Close All \(closeAll.count) Tabs", systemImage: "xmark.square", role: .destructive, action: closeAll.action)
+            } label: {
+                HStack(spacing: 6) {
+                    name
+                    Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                .contentShape(.rect)
+            }
+            .foregroundStyle(.primary)
+        } else {
+            name
+        }
     }
 
     /// How far the title's block rises above the top bar's bottom: into its row, or beside the Duo's empty bar.
