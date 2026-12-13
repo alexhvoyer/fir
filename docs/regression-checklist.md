@@ -380,6 +380,8 @@ timing, sync.
   With several tabs, scrolling down slides the tab strip up under the address as the band shrinks to the pill.
 - `sim` Full-width iPad, upright too: a Zen workspace's essentials and pins stand in a column left of the deck or grid,
   with the star/pin switch on top. A page opened from a card shrinks back onto it.
+- `sim` **(was broken)** Relaunch with one tab in front, then tap another in the tab strip: its picture shows until the
+  page paints. It showed white for about 2.5 s.
 
 - `sim` **(was crashing)** On iPad, Share from the toolbar and from the page menu opens the share sheet. It crashed the
   app: an unanchored popover.

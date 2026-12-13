@@ -331,7 +331,10 @@ struct BrowserView: View {
         // A restored tab's snapshot is held over it until it paints; another tab must not show under it.
         .onChange(of: browser.selectedID) {
             veil = nil
-            if pageShown, !transitioning { browser.settleOverviewOrder() }
+            guard pageShown, !transitioning else { return }
+            browser.settleOverviewOrder()
+            // Picked without a transition (iPad tab strip, a key command): its picture stands in until it paints.
+            if !browser.selected.hasPainted, let image = browser.selected.snapshot { reveal(browser.selected, showing: image) }
         }
         // Like Safari: closing the last tab in the deck goes on into the new tab left in its place.
         .onChange(of: browser.undo?.placeholder) { _, placeholder in
