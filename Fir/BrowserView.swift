@@ -377,14 +377,14 @@ struct BrowserView: View {
         } else if browser.space == BrowserModel.privateSpace {
             browser.space = browser.selected.isPrivate ? nil : browser.selected.spaceID
         }
+        // The sheet stands in while a search is open, a transition runs, or restore would drop the blank tab.
+        if request == .newTab, search == nil, !transitioning, !browser.restorePending { return startNewTab() }
         search = .newTab(space: browser.space)
     }
 
     // MARK: - Transition layer
 
     /// The page as an image, cropped and scaled onto its card for the deck transitions, or sliding next
-        // The sheet stands in while a search is open, a transition runs, or restore would drop the blank tab.
-        if request == .newTab, search == nil, !transitioning, !browser.restorePending { return startNewTab() }
     /// to the neighbouring tab for a swipe.
     @ViewBuilder private var transitionLayer: some View {
         if transitioning {
