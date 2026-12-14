@@ -421,6 +421,7 @@ enum SettingsKey {
     static let keyboardAtLaunch = "keyboardAtLaunch"
     static let fullWidthPages = "fullWidthPages"
     static let swipeAnywhere = "swipeAnywhere"
+    static let pullDownActions = "pullDownActions"
     static let newTabStyle = "newTabStyle"
     static let tabLayout = "tabLayout"
     static let tabOrder = "tabOrder"

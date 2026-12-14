@@ -104,6 +104,30 @@ timing, sync.
 - `sim` Lift the page with the bar into the tab overview. Fling it back down to call it off.
 - `sim` A second swipe during the first one's landing still counts.
 - `sim` Edge swipe goes back and forward in history, using WebKit's own gesture.
+- `sim` Pull a page down from its top: a row of three actions shows above it, Reload picked. Let go straight down to reload; pull,
+  move left and let go for a new tab (sheet or start page, as in Settings > Tabs); move right for Close Tab, and
+  the neighbour shows. The pick ticks on each change (`phone` for the haptic).
+- `sim` Pull, then push the page back up before letting go: nothing happens. A flick from the middle up into the
+  top bounce shows no row.
+- `sim` On a private page, pull left: the new tab is private. On a Zen folder tab the right action is moon.zzz,
+  and letting go there unloads the tab, which stays in its folder.
+- `sim` A pull that starts a few points from the left edge and moves right still closes the tab, with no back swipe.
+- `sim` With Settings > Tabs > Pull-Down Actions off, an already open tab shows the system spinner on a pull and
+  reloads; turned back on, the same tab shows the row.
+- `sim` **(was broken)** On dtf.ru, whose header is fixed, the header moves down with the page and the row sits in the
+  strip above it, never over the header (it used to cover the header).
+- `sim` **(was broken)** Pull left for a new tab: the page returns and the row leaves before the new tab or sheet shows
+  (it stayed under the search sheet). Letting go pops the picked button; a straight pull turns the arrow once and the
+  page returns within half a second (it used to hold until the load ended).
+- `sim` **(was broken)** Pull right to close: the neighbour shows at once and the closed page flies up and fades, as a
+  card swiped up in the overview. The deck never shows under it (it did when the live page flew).
+- `sim` The capsule is clear glass, untinted: visible on a light strip (dtf.ru) and on a dark page, where the symbols turn light.
+- `sim` Short of the threshold the pick is only a bolder symbol; past it a glass capsule grows in under it, with no colour
+  (`phone`: one firm tap). Pushing back above the threshold takes the capsule away.
+- `sim` Pull right on a private page: the live page flies up, not a picture of it, so the private cover holds until
+  the tab is gone.
+- `phone` Pinching at the top of a page zooms it and never shows the row.
+- `phone` Thresholds and the feel of the pick are judged on the phone.
 - `phone` **(was broken)** Right after the bar settles collapsed, flick a page with a fixed header (dtf.ru) to the
   top: the bar expands while the page moves, and the header stays through the bounce.
 - `sim` **(was broken)** A tab left for over a minute stops counting as visible: a page writing

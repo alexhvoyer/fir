@@ -77,6 +77,7 @@ struct TabsSettingsView: View {
     @AppStorage(SettingsKey.tabOrder) private var tabOrder = TabOrder.created
     @AppStorage(SettingsKey.newTabStyle) private var newTabStyle = NewTabStyle.sheet
     @AppStorage(SettingsKey.cornerButton) private var cornerButton = CornerButton.tabs
+    @AppStorage(SettingsKey.pullDownActions) private var pullDownActions = true
 
     var body: some View {
         List {
@@ -100,6 +101,12 @@ struct TabsSettingsView: View {
                 }
             } footer: {
                 Text("New Tab puts + in its place. Swipe up on the address bar for your tabs, or touch and hold + for the tab menu.")
+            }
+            Section {
+                Toggle("Pull-Down Actions", isOn: $pullDownActions)
+                    .onChange(of: pullDownActions) { browser.tabs.forEach { $0.applyPullSetting() } }
+            } footer: {
+                Text("Pull a page down from the top, then move sideways before letting go: left opens a new tab, right closes the tab, straight down reloads. Off, pulling down only reloads.")
             }
             Section {
                 Picker("Tab Overview", selection: $tabLayout) {

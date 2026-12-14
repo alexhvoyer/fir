@@ -60,6 +60,25 @@ final class BrowserTab: NSObject, Identifiable {
     private(set) var scrolledToEnd = false
     /// A finger is on the page; the bar settles only once it lifts and the scroll stops.
     private(set) var isTouching = false
+    /// What letting go of a page pulled down from its top does.
+    enum PullAction: Int { case newTab = -1, reload = 0, close = 1 }
+    struct Pull: Equatable {
+        var distance: CGFloat
+        var pick: PullAction
+        var armed: Bool { distance >= BrowserTab.pullThreshold }
+    }
+    static let pullThreshold: CGFloat = 60
+    static var pullActionsEnabled: Bool { UserDefaults.standard.bool(forKey: SettingsKey.pullDownActions, default: true) }
+    /// The page is pulled down from its top, for the pull-down actions.
+    private(set) var pull: Pull?
+    /// A pull let go past the threshold, with how far the page was down; the page view performs it and clears it.
+    struct PullRelease: Equatable {
+        var action: PullAction
+        var distance: CGFloat
+    }
+    var pullRelease: PullRelease?
+    /// Where the finger was when a pan began with the page at its top; nil for any other pan.
+    @ObservationIgnored private var pullStart: CGPoint?
     /// Where a blank tab's start page last came to rest, for its card and transitions.
     var startPageOffset: CGFloat = 0
     /// Where it is now, mid-glide too; not observed, as it changes every frame of a scroll.
@@ -102,6 +121,15 @@ final class BrowserTab: NSObject, Identifiable {
         config.snapshotWidth = NSNumber(value: Double(webView.bounds.width / 2))
         if let image = try? await webView.takeSnapshot(configuration: config) { pageImages.setObject(image, forKey: item) }
     }
+    /// The page as it looks now, for a closing page to fly off with. Kept in memory only.
+    func pageSnapshot() async -> UIImage? {
+        guard let webView = loadedWebView, webView.bounds.width > 0 else { return nil }
+        let config = WKSnapshotConfiguration()
+        config.afterScreenUpdates = false
+        guard let image = try? await webView.takeSnapshot(configuration: config), !Self.isBlank(image) else { return nil }
+        return image
+    }
+
     /// When the tab was last in front, for archiving and clearing unused tabs.
     @ObservationIgnored var lastViewed = Date.now
     /// Kept at the front of the deck and never archived, as Zen's pinned tabs are.
@@ -238,9 +266,7 @@ final class BrowserTab: NSObject, Identifiable {
     private func observe() {
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        let refresh = UIRefreshControl()
-        refresh.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
-        webView.scrollView.refreshControl = refresh
+        applyPullSetting()
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.cancelsTouchesInView = false
         tap.delegate = self
@@ -303,6 +329,77 @@ final class BrowserTab: NSObject, Identifiable {
         if pan.state == .began, !hasPainted { hasPainted = true }
         let touching = pan.state == .began || pan.state == .changed
         if touching != isTouching { isTouching = touching }
+        trackPull(pan)
+    }
+
+    /// The pull-down actions replace the system pull to refresh while their setting is on.
+    func applyPullSetting() {
+        guard let scroll = existingWebView?.scrollView else { return }
+        let actions = Self.pullActionsEnabled
+        if actions {
+            // Short pages bounce too, as they did with the refresh control.
+            scroll.alwaysBounceVertical = true
+            scroll.refreshControl = nil
+        } else if scroll.refreshControl == nil {
+            let refresh = UIRefreshControl()
+            refresh.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
+            scroll.refreshControl = refresh
+        }
+    }
+
+    /// The pan's own location locks to the vertical axis; the touch still moves sideways.
+    /// Window points, since the page view moves the web view.
+    private func finger(_ pan: UIPanGestureRecognizer) -> CGPoint {
+        pan.numberOfTouches > 0 ? pan.location(ofTouch: 0, in: nil) : pan.location(in: nil)
+    }
+
+    private func trackPull(_ pan: UIPanGestureRecognizer) {
+        guard let scroll = pan.view as? UIScrollView else { return }
+        let top = -scroll.adjustedContentInset.top
+        switch pan.state {
+        case .began:
+            // A release no page view took is stale by the next pull.
+            if pullRelease != nil { pullRelease = nil }
+            // Scrolling up into the top bounce is no pull: it must start there.
+            pullStart = Self.pullActionsEnabled && pan.numberOfTouches == 1 && scroll.contentOffset.y <= top + 1 ? finger(pan) : nil
+        case .changed:
+            guard let pullStart else { return }
+            // A pinch, or a second finger, is no pull: touch 0 would jump between fingers.
+            guard pan.numberOfTouches == 1, !scroll.isZooming else {
+                self.pullStart = nil
+                if pull != nil { pull = nil }
+                return
+            }
+            let point = finger(pan)
+            let dy = point.y - pullStart.y
+            guard dy > 0 else {
+                if pull != nil { pull = nil }
+                return
+            }
+            // The page view moves the whole page instead, fixed headers too: they stay put in a bounce.
+            scroll.contentOffset.y = top
+            // Rubber-banded like a scroll view's bounce.
+            let height = max(scroll.bounds.height, 1)
+            let distance = (1 - 1 / (dy * 0.55 / height + 1)) * height
+            // One step per 60 pt sideways, with 12 pt to spare so a wobble doesn't flip it.
+            let step: CGFloat = 60
+            let dx = point.x - pullStart.x
+            var pick = pull?.pick ?? .reload
+            if abs(dx - CGFloat(pick.rawValue) * step) > step / 2 + 12 {
+                pick = PullAction(rawValue: Int(max(-1, min(1, (dx / step).rounded())))) ?? .reload
+            }
+            let new = Pull(distance: distance, pick: pick)
+            if new != pull { pull = new }
+        default:
+            // A tab switched away mid-pull must not act when it comes back.
+            if pan.state == .ended, inFront, let pull, pull.armed {
+                pullRelease = PullRelease(action: pull.pick, distance: pull.distance)
+            }
+            // Stops the bounce the scroll view starts from the finger's speed.
+            if pull != nil { scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: top), animated: false) }
+            pullStart = nil
+            if pull != nil { pull = nil }
+        }
     }
 
     var url: URL? { pageURL ?? pendingURL ?? requestedURL }
@@ -440,6 +537,8 @@ final class BrowserTab: NSObject, Identifiable {
         canGoBack = false
         canGoForward = false
         isTouching = false
+        pull = nil
+        pullRelease = nil
         isTranslated = false
         isReaderable = false
         ExtensionManager.shared.tabChanged(self, .loading)
@@ -1609,6 +1708,8 @@ final class BrowserModel {
         let blank = tabs.first { $0.id == undo.placeholder && $0.url == nil }
         if let blank { tabs.removeAll { $0.id == blank.id } }
         tabs.insert(tab, at: min(undo.index, tabs.count))
+        // The pull setting may have changed while it was closed.
+        tab.applyPullSetting()
         if tab.isPrivate { privateStore = tab.webView.configuration.websiteDataStore }
         if undo.wasSelected || (blank != nil && selectedID == blank?.id) { select(tab) }
         // Only what `remember` added: a blank tab has no address, and nil matched an empty list's nil.

@@ -13263,6 +13263,86 @@
         }
       }
     },
+    "Pull a page down from the top, then move sideways before letting go: left opens a new tab, right closes the tab, straight down reloads. Off, pulling down only reloads." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehe eine Seite oben herunter und bewege den Finger vor dem Loslassen zur Seite: links öffnet einen neuen Tab, rechts schließt den Tab, gerade nach unten lädt neu. Aus lädt Herunterziehen nur neu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza una página hacia abajo desde arriba y mueve el dedo de lado antes de soltar: a la izquierda abre una pestaña nueva, a la derecha cierra la pestaña, recto hacia abajo recarga. Desactivado, deslizar hacia abajo solo recarga."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirez une page vers le bas depuis le haut, puis déplacez le doigt sur le côté avant de relâcher : à gauche ouvre un nouvel onglet, à droite ferme l’onglet, tout droit recharge. Désactivé, tirer vers le bas ne fait que recharger."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina una pagina giù dall’alto, poi sposta il dito di lato prima di rilasciare: a sinistra apre un nuovo pannello, a destra chiude il pannello, dritto giù ricarica. Disattivato, trascinare giù ricarica soltanto."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puxe uma página para baixo a partir do topo e mova o dedo para o lado antes de soltar: à esquerda abre uma nova aba, à direita fecha a aba, direto para baixo recarrega. Desativado, puxar para baixo só recarrega."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Потяните страницу вниз от самого верха и, не отпуская, сдвиньте палец в сторону: влево открывает новую вкладку, вправо закрывает вкладку, прямо вниз перезагружает. Если выключено, потягивание вниз только перезагружает."
+          }
+        }
+      }
+    },
+    "Pull-Down Actions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen beim Herunterziehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acciones al deslizar hacia abajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions en tirant vers le bas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azioni trascinando giù"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ações ao puxar para baixo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Действия при потягивании вниз"
+          }
+        }
+      }
+    },
     "Purple" : {
       "localizations" : {
         "de" : {

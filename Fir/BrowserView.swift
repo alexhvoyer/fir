@@ -930,6 +930,138 @@ extension EnvironmentValues {
     @Entry var isWideScreen = false
 }
 
+/// How far a page pulled down from its top is moved: while the finger is on it, then as it settles.
+@MainActor private func pullDrop(_ tab: BrowserTab, settle: PullSettle?) -> CGFloat {
+    // Another tab selected mid-settle stays in place.
+    tab.pull?.distance ?? tab.pullRelease?.distance ?? (settle?.tabID == tab.id ? settle?.drop : nil) ?? 0
+}
+
+/// A pull let go: its button pops, then the page springs back or flies off.
+struct PullSettle: Equatable {
+    /// Tells one pull's settle from the next, so a late one doesn't end a newer settle.
+    let id = UUID()
+    var tabID: UUID
+    var action: BrowserTab.PullAction
+    var drop: CGFloat
+    /// The action has been taken; its button pops.
+    var applied = false
+}
+
+/// A closed page's picture flying up off the screen while the next tab shows under it.
+struct ClosingPage: Equatable {
+    let id = UUID()
+    var image: UIImage
+    var drop: CGFloat
+}
+
+/// Moves the whole page down while it is pulled, fixed headers too, which a bounce leaves in place.
+/// Its own modifier, so only it updates every frame of a pull.
+private struct PullDropModifier: ViewModifier {
+    let tab: BrowserTab
+    let settle: PullSettle?
+
+    func body(content: Content) -> some View {
+        let drop = pullDrop(tab, settle: settle)
+        content.modifier(FlyUp(drop: drop))
+            // A pull called off springs back; the finger drives every other change.
+            .animation(.snappy(duration: 0.3), value: tab.pull == nil)
+    }
+}
+
+/// Down while pulled; closing, upward, shrinking and fading as a card swiped up in the deck does.
+private struct FlyUp: ViewModifier {
+    let drop: CGFloat
+
+    func body(content: Content) -> some View {
+        let up = min(0, drop)
+        // Fades over most of a page's height, so the page is seen leaving; a deck card's 320 pt was a blink.
+        content.scaleEffect(1 + up / 1800).opacity(1 + up / 900).offset(y: drop)
+    }
+}
+
+/// The strip a pulled page opens above itself, in the page's top colour.
+private struct PullGapView: View {
+    let tab: BrowserTab
+    let settle: PullSettle?
+
+    var body: some View {
+        tab.toolbarFill
+            .frame(height: max(0, pullDrop(tab, settle: settle)))
+            .animation(.snappy(duration: 0.3), value: tab.pull == nil)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .allowsHitTesting(false)
+    }
+}
+
+/// A row of actions revealed above a page pulled down from its top, as Mail reveals its search field.
+/// Drawn by hand: the system refresh control offers only one action.
+private struct PullActionsView: View {
+    let tab: BrowserTab
+    let settle: PullSettle?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @Namespace private var pickSpace
+
+    var body: some View {
+        let drop = max(0, pullDrop(tab, settle: settle))
+        let progress = min(1, max(0, drop / BrowserTab.pullThreshold))
+        let pick = tab.pull?.pick ?? tab.pullRelease?.action ?? (settle?.tabID == tab.id ? settle?.action : nil)
+        // Past the threshold, letting go acts; once let go, it has.
+        row(pick: pick, armed: tab.pull?.armed ?? (pick != nil))
+        .scaleEffect(0.8 + 0.2 * progress)
+        .opacity(min(1, max(0, (progress - 0.25) / 0.6)))
+        // Centred in the strip and cut by it, so the row comes out from under the page.
+        .frame(maxWidth: .infinity)
+        .frame(height: drop)
+        .clipped()
+        .environment(\.colorScheme, tab.toolbarScheme ?? colorScheme)
+        .animation(.snappy(duration: 0.3), value: tab.pull == nil)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .haptic(.selection, trigger: tab.pull?.pick) { old, new in old != nil && new != nil }
+        // As the system pull to refresh does at its trigger point.
+        .haptic(.impact(weight: .medium), trigger: tab.pull?.armed ?? false) { old, new in !old && new }
+        .allowsHitTesting(false)
+        .accessibilityHidden(drop <= 0)
+    }
+
+    private func row(pick: BrowserTab.PullAction?, armed: Bool) -> some View {
+        HStack(spacing: 28) {
+            segment(.newTab, pick: pick, armed: armed, symbol: "plus", name: "New Tab")
+            segment(.reload, pick: pick, armed: armed, symbol: "arrow.clockwise", name: "Reload")
+            // A Zen folder's tab only unloads, as in the tabs menu.
+            segment(.close, pick: pick, armed: armed, symbol: tab.fromZenFolder ? "moon.zzz" : "xmark",
+                    name: tab.fromZenFolder ? "Unload Tab" : "Close Tab")
+        }
+        .animation(reduceMotion ? nil : .snappy, value: pick)
+        .animation(.snappy(duration: 0.2), value: armed)
+    }
+
+
+    private func segment(_ action: BrowserTab.PullAction, pick: BrowserTab.PullAction?, armed: Bool,
+                         symbol: String, name: LocalizedStringKey) -> some View {
+        let picked = pick == action
+        let applied = picked && settle?.tabID == tab.id && settle?.applied == true
+        return Image(systemName: symbol)
+            .font(.system(size: 19, weight: picked ? .semibold : .regular))
+            .symbolEffect(.rotate.clockwise.byLayer, options: .nonRepeating, value: action == .reload && applied)
+            .foregroundStyle(picked ? .primary : .secondary)
+            .frame(width: 64, height: 40)
+            .background {
+                // A glass drop, as under a picker's selected segment, only while letting go would act.
+                if picked && armed {
+                    Color.clear.glassEffect(.regular, in: .capsule)
+                        .matchedGeometryEffect(id: "pick", in: pickSpace)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            // Pops when let go, so the choice reads as taken.
+            .scaleEffect(applied ? 1.2 : 1)
+            .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.5), value: applied)
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+}
+
 /// One tab in the landscape strip; the selected one carries its close button, as in Safari.
 private struct TabChip: View {
     let tab: BrowserTab
@@ -1542,6 +1674,11 @@ private struct PageView: View {
     @State private var canPaste = false
     /// Settled state: the page's insets and the landscape strip follow it, not the live progress.
     @State private var collapsed = false
+    /// A pull let go, while its button pops and its page returns.
+    @State private var pullSettle: PullSettle?
+    @State private var closingPage: ClosingPage?
+    /// How far a closing page flies up.
+    @State private var pageHeight: CGFloat = 900
     /// 0 is the full bar, 1 the pill. Follows the scroll while it moves, then settles at either end.
     @State private var collapse: CGFloat = 0
     @State private var settleTimer = SettleTimer()
@@ -1646,12 +1783,15 @@ private struct PageView: View {
                 // Full screen like Safari, with the status bar and the bar declared obscured: fixed
                 // headers sit below the status bar, fixed bottom menus above the bar, and content
                 // scrolls under both. The bottom inset shrinks only while the bar is collapsed.
+                if !liveHidden { PullGapView(tab: tab, settle: pullSettle) }
                 // Swapped for its snapshot in one frame: caught in a drag's animation, the two cross-faded.
                 WebHost(browser: browser, inFront: inFront, insets: pageInsets(insets), viewport: viewportInsets(insets))
                     // Clear of side cutouts, as Safari lays out: the iPhone Duo's camera column and the
                     // notch side in landscape. Top and bottom stay obscured insets, under which content scrolls.
                     .padding(.leading, insets.leading)
                     .padding(.trailing, trailing)
+                    .modifier(PullDropModifier(tab: tab, settle: pullSettle))
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
                     .opacity(liveHidden ? 0 : 1)
                     .animation(nil, value: liveHidden)
                 if tab.url == nil, tab.openerID == nil {
@@ -1669,9 +1809,24 @@ private struct PageView: View {
                         .opacity(liveHidden ? 0 : 1)
                         .animation(nil, value: liveHidden)
                 }
+                if !liveHidden {
+                    PullActionsView(tab: tab, settle: pullSettle)
+                        .padding(.top, pageInsets(insets).top)
+                        .padding(.leading, insets.leading)
+                        .padding(.trailing, trailing)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
                 // Pinned to the page's corner: centred, it sat half the camera column to the right.
                 transitionLayer
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                // Above the page, which the close hides while the next tab takes its place.
+                if let closingPage {
+                    Image(uiImage: closingPage.image).resizable()
+                        .modifier(FlyUp(drop: closingPage.drop))
+                        .padding(.leading, insets.leading)
+                        .padding(.trailing, trailing)
+                        .allowsHitTesting(false)
+                }
                 if landscape {
                     if padToolbar {
                         // A toolbar in the page's colour, as Safari's on iPad: content scrolled under the bar showed through.
@@ -1743,6 +1898,13 @@ private struct PageView: View {
         .onChange(of: tab.pageURL) { if tab.isLoading { withAnimation(.snappy) { expand() } } }
         .onChange(of: browser.selectedID) { expand() }
         .onChange(of: tab.isLoading) { if !tab.isLoading { browser.save() } }
+        // As the bar's New Tab button and the tabs menu's Close Tab do.
+        .onChange(of: tab.pullRelease) { _, release in
+            guard let release else { return }
+            pullSettle = PullSettle(tabID: tab.id, action: release.action, drop: release.distance)
+            tab.pullRelease = nil
+            settlePull(release.action)
+        }
         // An address change without a page load (a site's own navigation) gets no didFinish to check on.
         .task(id: tab.pageURL) {
             guard (try? await Task.sleep(for: .seconds(1.2))) != nil, !tab.isLoading else { return }
@@ -2753,6 +2915,57 @@ private struct PageView: View {
                     onLiftEnd(value.translation, value.predictedEndTranslation)
                 }
             }
+    }
+
+    /// Reload springs back after 450 ms. New Tab waits for the page to return, so the sheet's screen
+    /// snapshot has no row.
+    private func settlePull(_ action: BrowserTab.PullAction) {
+        let tab = browser.selected
+        let settleID = pullSettle?.id
+        pullSettle?.applied = true
+        if action == .reload { tab.reload() }
+        Task {
+            // A private page flies live: its picture would outlast the private cover once the close leaves the private space.
+            async let image = action == .close && !tab.isPrivate ? tab.pageSnapshot() : nil
+            // The pop shows first; the bar's progress line tracks the reload itself.
+            try? await Task.sleep(for: .milliseconds(action == .reload ? 450 : 200))
+            guard pullSettle?.id == settleID else { return }
+            if action == .close {
+                // Starts slowly, so the closing page is seen lifting off; a spring covered most of the way at once.
+                let fly = Animation.easeIn(duration: 0.25)
+                let image = await image
+                // A newer pull, let go or still under the finger, wins; the page then follows it.
+                guard pullSettle?.id == settleID else { return }
+                guard tab.pull == nil else { pullSettle = nil; return }
+                guard let image, browser.selected === tab else {
+                    // No picture: the live page flies, and the deck under it shows until the close.
+                    withAnimation(fly, completionCriteria: .logicallyComplete) { pullSettle?.drop = -pageHeight } completion: {
+                        if pullSettle?.id == settleID, browser.selected === tab { browser.close(tab) }
+                        if pullSettle?.id == settleID { pullSettle = nil }
+                    }
+                    return
+                }
+                // The next tab takes the page at once; the closed one's picture flies off above it.
+                let closing = ClosingPage(image: image, drop: pullSettle?.drop ?? 0)
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) {
+                    closingPage = closing
+                    pullSettle = nil
+                    // As the tabs menu's Close Tab does.
+                    browser.close(tab)
+                }
+                withAnimation(fly, completionCriteria: .logicallyComplete) { closingPage?.drop = -pageHeight } completion: {
+                    if closingPage?.id == closing.id { closingPage = nil }
+                }
+                return
+            }
+            withAnimation(.snappy(duration: 0.3), completionCriteria: .logicallyComplete) { pullSettle?.drop = 0 } completion: {
+                if pullSettle?.id == settleID { pullSettle = nil }
+                // As the bar's New Tab button does, once the row has gone.
+                if action == .newTab { onNewTab() }
+            }
+        }
     }
 
     /// Counts as a toggle: in landscape the page's top inset follows the bar and shifts the scroll
