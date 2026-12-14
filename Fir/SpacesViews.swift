@@ -843,6 +843,15 @@ struct WorkspacesSettingsView: View {
                             Text([space.icon, space.name].compactMap { $0 }.joined(separator: " ")).tag(Optional(space.id))
                         }
                     }
+                    // On the row, so the question grows out of it; on the list it popped in at full size.
+                    .confirmationDialog(moving.map { String(localized: "Move \(browser.tabs(in: nil).count) Tabs to \($0.name)?") } ?? "",
+                                        isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }),
+                                        titleVisibility: .visible, presenting: moving) { space in
+                        Button("Move Tabs") { browser.defaultWorkspace = space.id }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { _ in
+                        Text("This iPhone's own tabs become tabs of the workspace. Picking None later doesn't move them back.")
+                    }
                 } footer: {
                     Text("Links from other apps and tabs sent from Zen open in this workspace, even with a private tab in front. It takes the place of this iPhone's own tabs; their pins come back when you pick None.")
                 }
@@ -904,14 +913,6 @@ struct WorkspacesSettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Zen asks you to confirm on your computer, then closes the workspace's tabs there.")
-        }
-        .confirmationDialog(moving.map { String(localized: "Move \(browser.tabs(in: nil).count) Tabs to \($0.name)?") } ?? "",
-                            isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }),
-                            titleVisibility: .visible, presenting: moving) { space in
-            Button("Move Tabs") { browser.defaultWorkspace = space.id }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("This iPhone's own tabs become tabs of the workspace. Picking None later doesn't move them back.")
         }
         .alert("Couldn't Reach Zen", isPresented: $failed) {
             Button("OK") {}
