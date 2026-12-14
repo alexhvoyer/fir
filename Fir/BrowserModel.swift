@@ -9,7 +9,13 @@ final class BrowserTab: NSObject, Identifiable {
     let id: UUID
     /// Made on first use for restored and Zen folder tabs: one per tab at launch held the first frame up
     /// for about 120 ms with twenty tabs.
-    @ObservationIgnored private var loadedWebView: WKWebView?
+    @ObservationIgnored private var loadedWebView: WKWebView? {
+        didSet { if holdsPage != (loadedWebView != nil) { holdsPage = loadedWebView != nil } }
+    }
+    /// Observed in place of the web view, which many views read: only cards marking an unloaded tab follow it.
+    private(set) var holdsPage = false
+    /// Opening it loads the page again: unloaded, restored and not opened since, or a folder tab never opened.
+    var reloadsWhenOpened: Bool { url != nil && !holdsPage }
 
     var webView: WKWebView {
         if let loadedWebView { return loadedWebView }
@@ -150,6 +156,7 @@ final class BrowserTab: NSObject, Identifiable {
         restoredTitle = nil
         requestedURL = url
         loadedWebView = Self.makeWebView(dataStore: dataStore)
+        holdsPage = true
         super.init()
         observe()
         if let url { webView.load(URLRequest(url: url)) }
@@ -163,6 +170,7 @@ final class BrowserTab: NSObject, Identifiable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         ContentBlocker.shared.attach(webView, addRules: false)
         loadedWebView = Self.configure(webView)
+        holdsPage = true
         super.init()
         observe()
     }

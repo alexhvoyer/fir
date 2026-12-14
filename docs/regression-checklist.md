@@ -256,6 +256,8 @@ timing, sync.
   keeps every card's picture and title; the item is gone from the menu until another tab loads a page. Open the
   unloaded tab: its page loads again and Back leads to the two pages before. In Private the item never shows.
 - `phone` Unload Other Tabs with ten or more opened tabs in a workspace: Xcode's memory gauge drops.
+- `sim` After Unload Other Tabs, and after a relaunch, every card but the one in front shows a moon after its title,
+  in the deck and in the grid. Opening a card takes its moon away; a blank new tab never has one.
 - `sim` In a test Zen workspace with a folder, open a folder tab and one more tab, then pick Close All 2 Tabs in the
   tabs-button menu. The page shrinks onto its card, then the cards leave: no blank tab, the folder tab is back to an
   unopened card, the deck stays on that workspace and its title has no chevron. Unopened folder tabs are not counted.

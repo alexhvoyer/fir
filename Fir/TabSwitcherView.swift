@@ -739,6 +739,10 @@ private struct TabCard: View {
                         if tab.isPinned, !tab.fromZenFolder {
                             Image(systemName: "pin.fill").font(.caption).foregroundStyle(.secondary)
                         }
+                        if tab.reloadsWhenOpened {
+                            Image(systemName: "moon.zzz").font(.caption).foregroundStyle(.secondary)
+                                .accessibilityLabel("Not Loaded")
+                        }
                         if tabMenu != nil {
                             Image(systemName: "chevron.down")
                                 .font(.caption.weight(.semibold))

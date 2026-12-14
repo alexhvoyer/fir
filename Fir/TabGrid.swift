@@ -310,6 +310,10 @@ private struct GridCell: View {
                 if tab.isPinned, !tab.fromZenFolder {
                     Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary)
                 }
+                if tab.reloadsWhenOpened {
+                    Image(systemName: "moon.zzz").font(.caption2).foregroundStyle(.secondary)
+                        .accessibilityLabel("Not Loaded")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // The title goes first: sliding over the next cell, the two titles ran into each other.
