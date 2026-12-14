@@ -3,7 +3,7 @@ import SwiftUI
 /// The list shown once after an update. It has its own number: raise `list` and rewrite `items` only
 /// when an update has something to tell, so most builds pass quietly.
 enum WhatsNew {
-    static let list = 5
+    static let list = 6
 
     struct Item: Identifiable {
         let symbol: String
@@ -14,16 +14,18 @@ enum WhatsNew {
 
     @MainActor static var items: [Item] {
         [
-            Item(symbol: "square.and.arrow.up", title: String(localized: "Share to Fir"),
-                 detail: String(localized: "Open links in Fir or send them to a device from any app.")),
-            Item(symbol: "puzzlepiece.extension", title: String(localized: "Extensions per site"),
-                 detail: String(localized: "Turn one off for a site from the page menu.")),
-            Item(symbol: "plus", title: String(localized: "A + for new tabs"),
-                 detail: String(localized: "Put it in place of the tab count in Settings > Tabs.")),
-            Item(symbol: "iphone", title: String(localized: "Better on iPhone Duo"),
-                 detail: String(localized: "Pages fill the camera column; the open screen gets a wider grid.")),
-            Item(symbol: "pencil", title: String(localized: "Your device's name"),
-                 detail: String(localized: "Rename this iPhone for Send Tab in Settings > Sync.")),
+            Item(symbol: "arrow.down", title: String(localized: "Pull down for actions"),
+                 detail: String(localized: "Pull a page down and slide to New Tab, Reload or Close Tab.")),
+            Item(symbol: "moon.zzz", title: String(localized: "Unload other tabs"),
+                 detail: String(localized: "Free memory from the tabs button; a moon marks unloaded tabs.")),
+            Item(symbol: "square.grid.2x2", title: String(localized: "A default workspace"),
+                 detail: String(localized: "Links from other apps open in the Zen workspace you pick.")),
+            Item(symbol: "xmark.square", title: String(localized: "Clear a workspace"),
+                 detail: String(localized: "Close All empties a Zen workspace and keeps its pins.")),
+            Item(symbol: "puzzlepiece.extension", title: String(localized: "Extensions at hand"),
+                 detail: String(localized: "Put one in the page menu or as an address bar button.")),
+            Item(symbol: "ipad", title: String(localized: "Pins column on iPad"),
+                 detail: String(localized: "Essentials and pins stand beside the deck when upright too.")),
         ]
     }
 

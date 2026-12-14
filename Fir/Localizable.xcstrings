@@ -1043,42 +1043,42 @@
     "99+" : {
       "shouldTranslate" : false
     },
-    "A + for new tabs" : {
+    "A default workspace" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein + für neue Tabs"
+            "value" : "Ein Standard-Arbeitsbereich"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un + para pestañas nuevas"
+            "value" : "Un espacio predeterminado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un + pour les nouveaux onglets"
+            "value" : "Un espace par défaut"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un + per nuovi pannelli"
+            "value" : "Uno spazio predefinito"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um + para novas abas"
+            "value" : "Um espaço padrão"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "+ для новых вкладок"
+            "value" : "Пространство по умолчанию"
           }
         }
       }
@@ -2770,46 +2770,6 @@
         }
       }
     },
-    "Better on iPhone Duo" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Besser auf dem iPhone Duo"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mejor en iPhone Duo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mieux sur iPhone Duo"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meglio su iPhone Duo"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Melhor no iPhone Duo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Лучше на iPhone Duo"
-          }
-        }
-      }
-    },
     "Block Ads & Trackers" : {
       "localizations" : {
         "de" : {
@@ -3650,6 +3610,46 @@
         }
       }
     },
+    "Clear a workspace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arbeitsbereich leeren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaciar un espacio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vider un espace"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svuota uno spazio"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar um espaço"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистка пространства"
+          }
+        }
+      }
+    },
     "Clear all website data?" : {
       "localizations" : {
         "de" : {
@@ -3892,6 +3892,46 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Close All empties a Zen workspace and keeps its pins." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle schließen leert einen Zen-Arbeitsbereich, Angeheftete bleiben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar todas vacía un espacio de Zen y conserva sus fijadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout fermer vide un espace Zen et garde ses épinglés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi tutti svuota uno spazio Zen e tiene i fissati."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fechar Todas esvazia um espaço do Zen e mantém as fixadas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Закрыть все» очищает пространство Zen, закреплённые остаются."
           }
         }
       }
@@ -5896,6 +5936,46 @@
         }
       }
     },
+    "Essentials and pins stand beside the deck when upright too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essentials und Angeheftete stehen auch hochkant neben den Tabs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essentials y fijadas quedan junto a las pestañas también en vertical."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essentials et épinglés restent à côté des onglets, aussi en portrait."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essentials e fissati stanno accanto ai pannelli anche in verticale."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essentials e fixadas ficam ao lado das abas também na vertical."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Основное и закреплённые стоят сбоку от вкладок и в портретной ориентации."
+          }
+        }
+      }
+    },
     "Exchange messages with other apps" : {
       "localizations" : {
         "de" : {
@@ -6216,42 +6296,42 @@
         }
       }
     },
-    "Extensions per site" : {
+    "Extensions at hand" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erweiterungen pro Website"
+            "value" : "Erweiterungen griffbereit"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extensiones por sitio"
+            "value" : "Extensiones a mano"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extensions par site"
+            "value" : "Extensions à portée de main"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estensioni per sito"
+            "value" : "Estensioni a portata di mano"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extensões por site"
+            "value" : "Extensões à mão"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Расширения по сайтам"
+            "value" : "Расширения под рукой"
           }
         }
       }
@@ -7292,6 +7372,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вперёд"
+          }
+        }
+      }
+    },
+    "Free memory from the tabs button; a moon marks unloaded tabs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib über die Tab-Taste Speicher frei; ein Mond markiert entladene Tabs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libera memoria desde el botón de pestañas; una luna marca las suspendidas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libérez de la mémoire depuis le bouton des onglets ; une lune marque les onglets déchargés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libera memoria dal pulsante dei pannelli; una luna segna quelli scaricati."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libere memória pelo botão de abas; uma lua marca as descarregadas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Освободите память через кнопку вкладок; луна отмечает выгруженные."
           }
         }
       }
@@ -9052,6 +9172,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ссылки из других приложений и вкладки, отправленные из Zen, открываются в этом пространстве, даже если впереди приватная вкладка. Оно заменяет собственные вкладки этого iPhone; их закрепления вернутся, если выбрать «Нет»."
+          }
+        }
+      }
+    },
+    "Links from other apps open in the Zen workspace you pick." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links aus anderen Apps öffnen im gewählten Zen-Arbeitsbereich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los enlaces de otras apps se abren en el espacio de Zen que elijas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les liens d’autres apps s’ouvrent dans l’espace Zen choisi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I link da altre app si aprono nello spazio Zen che scegli."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links de outros apps abrem no espaço do Zen que você escolher."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылки из других приложений открываются в выбранном пространстве Zen."
           }
         }
       }
@@ -11903,46 +12063,6 @@
         }
       }
     },
-    "Open links in Fir or send them to a device from any app." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffne Links in Fir oder sende sie aus jeder App an ein Gerät."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre enlaces en Fir o envíalos a un dispositivo desde cualquier app."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez des liens dans Fir ou envoyez-les à un appareil depuis n’importe quelle app."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri i link in Fir o inviali a un dispositivo da qualsiasi app."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra links no Fir ou envie para um dispositivo de qualquer app."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открывайте ссылки в Fir или отправляйте на устройство из любого приложения."
-          }
-        }
-      }
-    },
     "Open this page in another app?" : {
       "localizations" : {
         "de" : {
@@ -12379,46 +12499,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Страницы занимают и колонку камеры. Её кнопки висят поверх страницы и прячутся при прокрутке."
-          }
-        }
-      }
-    },
-    "Pages fill the camera column; the open screen gets a wider grid." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seiten füllen die Kameraspalte; aufgeklappt ist das Raster breiter."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las páginas ocupan la columna de la cámara; abierto, la cuadrícula es más ancha."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les pages occupent la colonne de la caméra ; ouvert, la grille est plus large."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le pagine riempiono la colonna della fotocamera; da aperto la griglia è più ampia."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As páginas ocupam a coluna da câmera; aberto, a grade fica mais larga."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Страницы заходят под колонку камеры, а в раскрытом виде сетка шире."
           }
         }
       }
@@ -12983,6 +13063,46 @@
         }
       }
     },
+    "Pins column on iPad" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angeheftete als Spalte auf dem iPad"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Columna de fijadas en iPad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colonne d’épinglés sur iPad"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colonna dei fissati su iPad"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coluna de fixadas no iPad"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Колонка закреплённых на iPad"
+          }
+        }
+      }
+    },
     "Privacy" : {
       "localizations" : {
         "de" : {
@@ -13303,6 +13423,46 @@
         }
       }
     },
+    "Pull a page down and slide to New Tab, Reload or Close Tab." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zieh die Seite herunter und wisch zu Neuer Tab, Neu laden oder Tab schließen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tira de la página hacia abajo y desliza a Nueva pestaña, Recargar o Cerrar pestaña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tirez la page vers le bas et glissez vers Nouvel onglet, Recharger ou Fermer l’onglet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina la pagina giù e scorri su Nuovo pannello, Ricarica o Chiudi pannello."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puxe a página para baixo e deslize até Nova Aba, Recarregar ou Fechar Aba."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Потяните страницу вниз и выберите новую вкладку, обновление или закрытие."
+          }
+        }
+      }
+    },
     "Pull a page down from the top, then move sideways before letting go: left opens a new tab, right closes the tab, straight down reloads. Off, pulling down only reloads." : {
       "localizations" : {
         "de" : {
@@ -13339,6 +13499,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Потяните страницу вниз от самого верха и, не отпуская, сдвиньте палец в сторону: влево открывает новую вкладку, вправо закрывает вкладку, прямо вниз перезагружает. Если выключено, потягивание вниз только перезагружает."
+          }
+        }
+      }
+    },
+    "Pull down for actions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen beim Herunterziehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acciones al tirar hacia abajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions en tirant vers le bas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azioni trascinando giù"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ações ao puxar para baixo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Действия жестом вниз"
           }
         }
       }
@@ -13423,42 +13623,42 @@
         }
       }
     },
-    "Put it in place of the tab count in Settings > Tabs." : {
+    "Put one in the page menu or as an address bar button." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setze es in Einstellungen > Tabs statt der Tab-Anzahl."
+            "value" : "Leg eine ins Seitenmenü oder als Taste in die Adressleiste."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ponlo en lugar del contador de pestañas en Ajustes > Pestañas."
+            "value" : "Ponlas en el menú de la página o como botón de la barra."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mettez-le à la place du nombre d’onglets dans Réglages > Onglets."
+            "value" : "Placez-en une dans le menu de la page ou en bouton de la barre."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mettilo al posto del numero di pannelli in Impostazioni > Pannelli."
+            "value" : "Mettine una nel menu pagina o come pulsante della barra."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Coloque-o no lugar da contagem de abas em Ajustes > Abas."
+            "value" : "Coloque uma no menu da página ou como botão da barra."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поставьте его вместо счётчика вкладок в Настройки > Вкладки."
+            "value" : "Добавьте в меню страницы или кнопкой в адресную строку."
           }
         }
       }
@@ -14339,46 +14539,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удаляет cookie, кэш и хранилища сайтов. Вы выйдете из аккаунтов на сайтах."
-          }
-        }
-      }
-    },
-    "Rename this iPhone for Send Tab in Settings > Sync." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Benenne dieses iPhone für „Tab senden“ in Einstellungen > Sync um."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambia el nombre de este iPhone para Enviar pestaña en Ajustes > Sincronización."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renommez cet iPhone pour Envoyer l’onglet dans Réglages > Synchronisation."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rinomina questo iPhone per Invia pannello in Impostazioni > Sincronizzazione."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Renomeie este iPhone para Enviar Aba em Ajustes > Sincronização."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переименуйте этот iPhone для отправки вкладок в Настройки > Синхронизация."
           }
         }
       }
@@ -15539,46 +15699,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поделиться"
-          }
-        }
-      }
-    },
-    "Share to Fir" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit Fir teilen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compartir con Fir"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Partager vers Fir"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Condividi con Fir"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Compartilhar com o Fir"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отправка в Fir"
           }
         }
       }
@@ -19144,46 +19264,6 @@
         }
       }
     },
-    "Turn one off for a site from the page menu." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schalte eine im Seitenmenü für eine Website aus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactiva una en un sitio desde el menú de la página."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactivez-en une sur un site depuis le menu de la page."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disattivane una su un sito dal menu della pagina."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desative uma em um site pelo menu da página."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выключайте расширение на отдельном сайте из меню страницы."
-          }
-        }
-      }
-    },
     "Turning notes into an answer" : {
       "localizations" : {
         "de" : {
@@ -19581,6 +19661,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выгрузить вкладку"
+          }
+        }
+      }
+    },
+    "Unload other tabs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Tabs entladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suspender otras pestañas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décharger les autres onglets"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scarica gli altri pannelli"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarregar outras abas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выгрузка других вкладок"
           }
         }
       }
@@ -21101,46 +21221,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Соединение с %@ не зашифровано. Не вводите здесь пароли и номера карт."
-          }
-        }
-      }
-    },
-    "Your device's name" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Name deines Geräts"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El nombre de tu dispositivo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le nom de votre appareil"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il nome del dispositivo"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O nome do seu dispositivo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Имя устройства"
           }
         }
       }
