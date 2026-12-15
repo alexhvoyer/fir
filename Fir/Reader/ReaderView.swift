@@ -82,7 +82,7 @@ struct ReaderView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("readerTextSize") private var textSize = 19.0
-    @AppStorage(SettingsKey.accent) private var accent = Accent.system
+    @AppStorage(SettingsKey.accent) private var accent = Accent.pine
     /// The buttons step aside while reading down, as Safari's bar does, and come back on scrolling up.
     @State private var buttonsHidden = false
 
@@ -122,7 +122,7 @@ struct ReaderView: View {
 
     private var page: String {
         let dark = colorScheme == .dark
-        // The chosen accent, resolved for this theme; system blue unless the user picked another.
+        // The chosen accent, resolved for this theme; blue when the user picked System.
         let link = UIColor(accent.color ?? .blue).resolvedColor(with: UITraitCollection(userInterfaceStyle: dark ? .dark : .light))
         let linkCSS = link.hexString
         let meta = [article.siteName, article.byline].compactMap { $0?.isEmpty == false ? $0 : nil }

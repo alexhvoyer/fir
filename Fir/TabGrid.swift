@@ -75,7 +75,7 @@ struct TabGrid: View {
                     .padding(.vertical, 20)
                 }
                 .scrollDisabled(!live)
-                .scrollEdgeEffectStyle(.soft, for: .bottom)
+                .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
                 .onAppear {
                     centreNeighbour(in: proxy)
                     reveal(in: proxy)
@@ -191,7 +191,7 @@ struct TabGrid: View {
 
     private func tabCell(_ tab: BrowserTab, width: CGFloat, height: CGFloat, screen: CGFloat) -> some View {
         GridCell(tab: tab, width: width, height: height, hidden: tab.id == hiddenTab,
-                 selected: tab.id == browser.selectedID, live: live, tabMenu: tabMenu, space: space(tab),
+                 live: live, tabMenu: tabMenu, space: space(tab),
                  leaving: closing.contains(tab.id), flight: screen,
                  onFrame: { onCardFrame(tab.id, $0) }, onClose: { close(tab) }) {
             browser.select(tab)
@@ -251,7 +251,6 @@ private struct GridCell: View {
     let width: CGFloat
     let height: CGFloat
     let hidden: Bool
-    let selected: Bool
     let live: Bool
     let tabMenu: TabMenu?
     let space: ZenWorkspaces.Space?
@@ -274,13 +273,8 @@ private struct GridCell: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            // No selected outline, as in the deck (owner's choice).
             GridPicture(tab: tab, width: width, height: height, hidden: hidden, live: live, onFrame: onFrame)
-                .overlay {
-                    if selected, !hidden {
-                        RoundedRectangle(cornerRadius: TabGrid.radius, style: .continuous)
-                            .strokeBorder(.tint, lineWidth: 3)
-                    }
-                }
                 .overlay(alignment: .topTrailing) {
                     // A Zen folder's tab only unloads here, as its swipe does in the deck; closing is in the menu.
                     if tabMenu != nil, !hidden, !tab.fromZenFolder || tab.wasOpened {

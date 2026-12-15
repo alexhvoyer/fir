@@ -50,7 +50,8 @@ struct PageSheet: View {
             Form {
                 Section { actions }
                 Section {
-                    translation
+                    // The translate glyph draws two tones by default; the other row icons are one.
+                    translation.symbolRenderingMode(.monochrome)
                     Stepper(value: Binding(get: { site.zoom }, set: setZoom), in: 0.5...3, step: 0.1) {
                         LabeledContent("Page Zoom", value: site.zoom.formatted(.percent.precision(.fractionLength(0))))
                     }

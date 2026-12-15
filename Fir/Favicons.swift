@@ -13,6 +13,13 @@ final class Favicons {
     @Observable
     final class Icon {
         fileprivate(set) var image: UIImage?
+        /// Dark marks on a clear background, such as a black logo: on a dark screen they need a light plate.
+        private(set) var needsPlate = false
+
+        fileprivate func set(_ image: UIImage) {
+            needsPlate = Favicons.isDarkOnClear(image)
+            self.image = image
+        }
     }
 
     @ObservationIgnored private var boxes: [String: Icon] = [:]
@@ -38,11 +45,11 @@ final class Favicons {
         if let image = await Task.detached(priority: .userInitiated, operation: {
             UIImage(contentsOfFile: file.path)?.preparingForDisplay()
         }).value {
-            box.image = image
+            box.set(image)
             return
         }
         if let image = await Task.detached(priority: .utility, operation: { await Self.fetchFromSite(host) }).value {
-            box.image = image
+            box.set(image)
         }
     }
 
@@ -51,8 +58,37 @@ final class Favicons {
         guard adoptedFromPage.insert(host).inserted else { return }
         let candidates = Self.ranked(links)
         if let image = await Task.detached(priority: .utility, operation: { await Self.firstImage(candidates, host: host) }).value {
-            icon(host).image = image
+            icon(host).set(image)
         }
+    }
+
+    /// Samples the icon at 16x16: a fifth or more clear pixels, and the rest dark on average.
+    nonisolated static func isDarkOnClear(_ image: UIImage) -> Bool {
+        guard let cgImage = image.cgImage else { return false }
+        let side = 16
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                                          bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { return false }
+        var clear = 0, opaque = 0
+        var luminance = 0.0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let alpha = Double(pixels[index + 3]) / 255
+            guard alpha >= 0.5 else { clear += 1; continue }
+            // Premultiplied: divide the alpha back out before weighing the colour.
+            let red = Double(pixels[index]) / 255 / alpha
+            let green = Double(pixels[index + 1]) / 255 / alpha
+            let blue = Double(pixels[index + 2]) / 255 / alpha
+            luminance += 0.2126 * red + 0.7152 * green + 0.0722 * blue
+            opaque += 1
+        }
+        guard opaque > 0 else { return false }
+        return Double(clear) / Double(side * side) >= 0.2 && luminance / Double(opaque) < 0.3
     }
 
     private nonisolated static func file(_ host: String) -> URL {

@@ -166,7 +166,7 @@ struct StartPage: View {
             if showsBookmarks, !favorites.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Bookmarks").font(.brandHeading(.title3))
+                        Text("Bookmarks").font(.title3.bold())
                         Spacer()
                         Button("Show All") { showsAllBookmarks = true }
                             .font(.subheadline)
@@ -270,7 +270,7 @@ struct StartPage: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Label("Bring your Zen browser along", systemImage: "arrow.triangle.2.circlepath")
-                    .font(.brandHeading(.headline))
+                    .font(.headline)
                 Spacer()
                 Button("Hide", systemImage: "xmark") {
                     withAnimation(.snappy) { signInCardHidden = true }
@@ -307,7 +307,8 @@ struct StartPage: View {
 
     private func section(_ title: Text, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            title.font(.brandHeading(.title3))
+            // Section headings are list text, so SF; the brand face is for a screen's large heading.
+            title.font(.title3.bold())
             content()
         }
     }

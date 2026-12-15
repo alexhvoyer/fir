@@ -10,7 +10,7 @@ struct FirApp: App {
     @State private var browser = BrowserModel()
     @State private var lock = AppLock()
     @AppStorage(SettingsKey.appearance) private var appearance = Appearance.system
-    @AppStorage(SettingsKey.accent) private var accent = Accent.system
+    @AppStorage(SettingsKey.accent) private var accent = Accent.pine
     @AppStorage(SettingsKey.onboardingDone) private var onboardingDone = false
     @Environment(\.scenePhase) private var scenePhase
 
@@ -68,6 +68,7 @@ struct FirApp: App {
                 // On the windows rather than preferredColorScheme: that left an open sheet in the old
                 // theme, and going back to System kept the last explicit one.
                 .onChange(of: appearance, initial: true) { Appearance.apply(appearance) }
+                .onChange(of: accent, initial: true) { Accent.apply(accent) }
                 // The chosen accent for links, progress and selection; covers sheets too.
                 .tint(accent.color)
                 .task { await account.start() }

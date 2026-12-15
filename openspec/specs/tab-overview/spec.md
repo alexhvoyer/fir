@@ -21,7 +21,23 @@ In Grid, Fir SHALL grow the page out of the tapped cell and shrink it back onto 
 
 #### Scenario: Closing the page
 - **WHEN** the user goes back to the grid from a page
-- **THEN** the page lands exactly on its cell, and the cell shows its picture and the selected outline
+- **THEN** the page lands exactly on its cell, and the cell shows its picture
+
+### Requirement: No selected-tab outline
+Neither the deck nor the grid SHALL outline the selected tab: in the deck it is the card in front when the overview opens, and in the grid the cell the overview opens on.
+
+Rejected by the owner: an accent ring around the selected grid cell, because the deck marked nothing and the two layouts disagreed.
+
+#### Scenario: Opening the grid
+- **WHEN** the user opens the grid from a page
+- **THEN** the page lands on its cell and no cell has a coloured outline
+
+### Requirement: Top buttons sit on a bar
+The overview's top buttons (Settings, Folders) SHALL sit on a safe area bar, and the grid SHALL use the soft scroll edge effect at its top as at its bottom, so cells scrolling under the buttons fade instead of showing through their glass.
+
+#### Scenario: Scrolling the grid up
+- **WHEN** the user scrolls a long grid so cells pass under Settings, in light and dark appearance
+- **THEN** the cells fade under the button and its gear stays legible
 
 ### Requirement: Grid draws every cell
 Fir SHALL build the grid from plain rows that draw every cell, with one layout per section so a cell that moves to another row keeps its identity and slides there.

@@ -70,6 +70,7 @@ enum LockWindow {
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
         window.overrideUserInterfaceStyle = scene.windows.first?.overrideUserInterfaceStyle ?? .unspecified
+        window.tintColor = tint.map(UIColor.init)
         let host = UIHostingController(rootView: LockScreen(lock: lock, title: title).tint(tint))
         host.view.backgroundColor = .clear
         window.rootViewController = host

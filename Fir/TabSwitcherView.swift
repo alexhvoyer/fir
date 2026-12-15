@@ -71,7 +71,8 @@ struct TabSwitcherView: View {
                 page(id, live: id == items[selected].id, wide: geo.size.width > geo.size.height || padToolbar)
             }
         }
-        .safeAreaInset(edge: .top, spacing: Self.barGap) { topBar }
+        // A bar, as at the bottom: grid cells scrolling under Settings fade instead of showing through it.
+        .safeAreaBar(edge: .top, spacing: Self.barGap) { topBar }
 
         .alert(deletingFolder.map { String(localized: "Delete \($0.name)?") } ?? String(localized: "Delete Folder?"), isPresented: Binding(
             get: { deletingFolder != nil }, set: { if !$0 { deletingFolder = nil } }
@@ -983,14 +984,18 @@ struct SiteIcon: View {
     let size: CGFloat
     /// Off for private tabs: fetching would write the site's icon to disk.
     var fetch = true
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Group {
             if let host, let image = Favicons.shared.icon(host).image {
+                let plate = colorScheme == .dark && Favicons.shared.icon(host).needsPlate
                 Image(uiImage: image)
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
+                    .padding(plate ? size * 0.12 : 0)
+                    .background(plate ? Color.white.opacity(0.9) : .clear)
                     .clipShape(.rect(cornerRadius: size * 0.22, style: .continuous))
             } else {
                 let letter = host?.replacingOccurrences(of: "www.", with: "").first.map { String($0).uppercased() } ?? "•"

@@ -3240,7 +3240,8 @@ private struct LoadingLine: View {
     var body: some View {
         GeometryReader { geo in
             Capsule()
-                .fill(Color.accentColor)
+                // The chosen accent; Color.accentColor reads the asset catalog and stayed blue.
+                .fill(.tint)
                 .frame(width: geo.size.width * tab.estimatedProgress, height: 3)
                 .frame(maxHeight: .infinity, alignment: .bottom)
         }

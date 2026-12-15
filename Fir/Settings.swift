@@ -246,7 +246,7 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// The tint for links, controls and selection. System blue unless the user picks another.
+/// The tint for links, controls and selection. Pine unless the user picks another.
 enum Accent: String, CaseIterable, Identifiable {
     case system, pine, purple, pink, green, teal
 
@@ -272,7 +272,15 @@ enum Accent: String, CaseIterable, Identifiable {
         case .purple: .purple
         case .pink: .pink
         case .green: .green
-        case .teal: .teal
+        case .teal: Palette.teal
+        }
+    }
+
+    /// UIKit-drawn parts, such as list row icons, follow the window's tint, which SwiftUI's tint never sets.
+    @MainActor static func apply(_ accent: Accent) {
+        let color = accent.color.map(UIColor.init)
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.tintColor = color }
         }
     }
 }

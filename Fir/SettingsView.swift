@@ -35,7 +35,7 @@ struct SettingsView: View {
                         link("Workspaces", icon: "square.grid.2x2.fill", color: .mint, page: .workspaces,
                              detail: account.zenWorkspaces.map { "\($0.spaces.count)" })
                     }
-                    link("Tabs", icon: "square.on.square", color: .orange, page: .tabs)
+                    link("Tabs", icon: "square.on.square", color: Palette.pine, page: .tabs)
                     link("History", icon: "clock", color: .teal, page: .history)
                     link("Passwords", icon: "key.fill", color: .gray, page: .passwords)
                     link("Downloads", icon: "arrow.down.circle.fill", color: .blue, page: .downloads)
@@ -332,7 +332,7 @@ private struct SearchSiteEditor: View {
 
 private struct AppearanceSettingsView: View {
     @AppStorage(SettingsKey.appearance) private var appearance = Appearance.system
-    @AppStorage(SettingsKey.accent) private var accent = Accent.system
+    @AppStorage(SettingsKey.accent) private var accent = Accent.pine
     /// The alternate icon's name, nil for the default; iOS keeps it, this mirrors it for the list.
     @State private var icon = UIApplication.shared.alternateIconName
 
