@@ -95,6 +95,10 @@ final class ExtensionManager: NSObject {
         if !extras.isEmpty {
             message += "\n\n" + String(localized: "It will also be able to:") + "\n" + extras.joined(separator: "\n")
         }
+        // WebKit has no webRequest; the shim only keeps such add-ons from crashing, so say they can't block.
+        if (webExtension.manifest["permissions"] as? [Any])?.contains(where: { $0 as? String == "webRequestBlocking" }) == true {
+            message += "\n\n" + String(localized: "Fir can't block or change network requests, so parts of this add-on won't work.")
+        }
         return await PageDialog.present(message, host: String(localized: "Install Add-on?"), cancel: String(localized: "Cancel"),
                                         confirm: String(localized: "Install")) != nil
     }
@@ -258,7 +262,7 @@ final class ExtensionManager: NSObject {
     private func file(_ id: String) -> URL { Self.folder.appending(path: id, directoryHint: .isDirectory) }
 
     /// Bumped when `adapt` learns something new, so installed add-ons get it once more.
-    private static let adaptation = "1"
+    private static let adaptation = "2"
     private static let adaptationMarker = ".fir-adapted"
 
     nonisolated private static func isAdapted(_ folder: URL) -> Bool {

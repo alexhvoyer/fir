@@ -29,6 +29,27 @@
     api.runtime.getBrowserInfo = (...args) => answer({ name: 'Firefox', vendor: 'Mozilla', version: '128.0', buildID: '20260101000000' }, args);
   }
 
+  // Violentmonkey reads Firefox's webRequest option lists at startup; empty ones leave its header tweaks off.
+  if (!api.webRequest) {
+    api.webRequest = {};
+    for (const name of ['onBeforeRequest', 'onBeforeSendHeaders', 'onSendHeaders', 'onHeadersReceived', 'onAuthRequired',
+      'onResponseStarted', 'onBeforeRedirect', 'onCompleted', 'onErrorOccurred']) api.webRequest[name] = event();
+    for (const name of ['OnBeforeRequestOptions', 'OnBeforeSendHeadersOptions', 'OnHeadersReceivedOptions']) api.webRequest[name] = {};
+  }
+
+  // WebKit throws on a permission it doesn't know (Violentmonkey asks for "downloads"); Firefox answers false.
+  if (api.permissions && api.permissions.contains) {
+    const contains = api.permissions.contains.bind(api.permissions);
+    api.permissions.contains = (...args) => {
+      try {
+        return contains(...args);
+      } catch (error) {
+        if (!/not a valid permission/.test(String(error && error.message))) throw error;
+        return answer(false, args);
+      }
+    };
+  }
+
   // contentScripts.register: injected on each navigation instead, through tabs.executeScript.
   if (!(api.contentScripts && api.contentScripts.register) && api.tabs && api.tabs.executeScript && api.webNavigation) {
     const patternToRegExp = pattern => {

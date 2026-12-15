@@ -6656,6 +6656,46 @@
         }
       }
     },
+    "Fir can't block or change network requests, so parts of this add-on won't work." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir kann Netzwerkanfragen weder blockieren noch ändern, daher funktionieren Teile dieses Add-ons nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir no puede bloquear ni modificar solicitudes de red, así que partes de este complemento no funcionarán."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir ne peut ni bloquer ni modifier les requêtes réseau, certaines parties de ce module ne fonctionneront donc pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir non può bloccare né modificare le richieste di rete, quindi alcune parti di questo componente aggiuntivo non funzioneranno."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Fir não pode bloquear nem alterar solicitações de rede, então partes deste complemento não vão funcionar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir не умеет блокировать и менять сетевые запросы, поэтому часть функций этого дополнения работать не будет."
+          }
+        }
+      }
+    },
     "Fir closed before this list was ready, so it was turned off. Turn it on to try again." : {
       "localizations" : {
         "de" : {
