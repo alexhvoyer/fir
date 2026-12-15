@@ -85,9 +85,9 @@ Do not undo these. `fir-security-reviewer` checks a change against them.
 - `open(_:in: nil)` means this iPhone's tabs; `open(_:)` means the workspace on screen.
 - A new-tab search opens in the workspace its request carried (`NewTabView.Mode.newTab(space:)`), never the live
   `browser.space`: Return hides the keyboard, which closes the sheet and resets the deck before the page opens.
-- A link preview takes no touches, so tapping it opens a glance: the same `LinkPreviewController` in a sheet. Links a
-  tab must handle (plain http, other apps, downloads) are handed to the tab; a private lock closes it. Glances stack
-  (at most five) and use Fir's link menu: WebKit's default one sent a committed preview to Safari.
+- A link preview shows a detached `BrowserTab`; tapping it opens that tab as a glance in the link sheet
+  (`BrowserModel.sheetPages`, outside `tabs`), as are links from other apps. A peek records no history or snapshot.
+  Glances stack (at most five); a private lock closes private ones. Only the arrow or a pull up adds a tab.
 - Deck transitions carry `transitionID`; a completion from an older transition stands aside.
 - During a released swipe `swipeX` already holds its target. Anything derived from it sees the end value unless it
   animates: do not branch view structure on it.

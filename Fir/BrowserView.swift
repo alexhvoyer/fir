@@ -1938,7 +1938,6 @@ private struct PageView: View {
             PageShare.dismiss()
             intelligenceSearch = nil
             search = nil
-            if browser.glances.first?.tab.isPrivate == true { browser.glances = [] }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .sheet(isPresented: $showDownloads) { NavigationStack { DownloadsView() } }
@@ -1953,7 +1952,7 @@ private struct PageView: View {
                 .background(SheetLeaving(action: onSearchLeave))
                 .modifier(ZoomFromSource(id: mode == .edit ? "address" : nil, namespace: sheetSource))
         }
-        .sheet(item: browser.glance(at: 0)) { GlanceView(glance: $0, depth: 0) }
+        .sheet(item: browser.sheetPage(at: 0)) { LinkSheet(page: $0, depth: 0) }
         .sheet(item: $intelligenceSearch) { request in
             IntelligenceSearchView(request: request) { url in
                 intelligenceSearch = nil
@@ -3234,7 +3233,7 @@ struct PrivateMark: View {
 
 /// A thin line along the bottom of the address field, filling with the page's loading progress and
 /// fading out once it finishes.
-private struct LoadingLine: View {
+struct LoadingLine: View {
     let tab: BrowserTab
 
     var body: some View {

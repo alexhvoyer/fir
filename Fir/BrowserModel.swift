@@ -448,11 +448,18 @@ final class BrowserTab: NSObject, Identifiable {
     }
 
     /// Hidden and locked tabs stay quiet.
-    private var inFront: Bool { model?.selectedID == id && !(isPrivate && model?.privateLocked == true) }
+    /// Under the link sheet the tab is covered: its alerts would show over another site's page.
+    private var inFront: Bool {
+        model?.selectedID == id && model?.sheetPages.isEmpty == true && !(isPrivate && model?.privateLocked == true)
+    }
+    /// The top page of the link sheet asks as the tab in front does; the camera and microphone stay refused.
+    private var showsDialogs: Bool {
+        inFront || model?.sheetPages.last?.tab === self && !(isPrivate && model?.privateLocked == true)
+    }
 
     /// A page gets a few dialogs per load: `while (true) alert(1)` traps the app.
     private func mayShowDialog() -> Bool {
-        guard inFront, dialogsThisPage < 5 else { return false }
+        guard showsDialogs, dialogsThisPage < 5 else { return false }
         dialogsThisPage += 1
         return true
     }
@@ -619,7 +626,8 @@ final class BrowserTab: NSObject, Identifiable {
             // card black or white; the last good image stays instead.
             guard let self, let image, !Self.isBlank(image) else { return }
             snapshot = image
-            guard !isPrivate else { return }
+            // Only a listed tab keeps its picture on disk: a peek or a dropped sheet page would orphan it.
+            guard !isPrivate, model?.tabs.contains(where: { $0 === self }) == true else { return }
             let id = id
             Task.detached(priority: .utility) {
                 if let jpeg = image.jpegData(compressionQuality: 0.8) { SessionStore.saveSnapshot(jpeg, for: id) }
@@ -631,7 +639,12 @@ final class BrowserTab: NSObject, Identifiable {
 extension BrowserTab: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        model?.openPopup(from: self, configuration: configuration, bySubframe: !navigationAction.sourceFrame.isMainFrame)
+        // The link sheet has no tabs of its own: a new window's link opens in place, as glances did.
+        if model?.isSheetPage(self) == true {
+            if navigationAction.targetFrame == nil, navigationAction.sourceFrame.isMainFrame { webView.load(navigationAction.request) }
+            return nil
+        }
+        return model?.openPopup(from: self, configuration: configuration, bySubframe: !navigationAction.sourceFrame.isMainFrame)
     }
 
     /// Hidden and locked tabs get a no, the tab in front WebKit's prompt; a call's repeated asks spend no dialog budget.
@@ -645,10 +658,10 @@ extension BrowserTab: WKUIDelegate {
         async -> UIContextMenuConfiguration? {
         guard let url = elementInfo.linkURL, let model else { return nil }
         let spaceID = spaceID
-        let store = webView.configuration.websiteDataStore
-        // The page in a small window, as Safari shows it, with where the link really ends up.
+        // The page in a small window, as Safari shows it, with where the link really ends up. Its tab becomes
+        // the glance on a tap, so the page loads once.
         return UIContextMenuConfiguration(identifier: nil, previewProvider: {
-            LinkPreviewController(url: url, dataStore: store)
+            LinkPreviewController(tab: model.sheetTab(url, in: spaceID))
         }) { suggested in
             UIMenu(children: [UIMenu(options: .displayInline, children: BrowserTab.openers(url, in: spaceID, model: model))] + suggested)
         }
@@ -673,28 +686,19 @@ extension BrowserTab: WKUIDelegate {
             return
         }
         animator.preferredCommitStyle = .dismiss
-        animator.addCompletion { [weak self] in self?.glance(preview) }
-    }
-
-    /// Shows a preview live in a sheet, over any glance already up: a link previewed inside a glance glances in turn.
-    func glance(_ preview: LinkPreviewController) {
-        guard let model else { return }
-        let spaceID = spaceID
-        preview.makeInteractive(
-            handOff: { [weak self] url in
-                model.glances = []
-                self?.load(url)
-            },
-            openers: { BrowserTab.openers($0, in: spaceID, model: model) },
-            glance: { [weak self] in self?.glance($0) })
-        // A covered glance goes quiet, and the deepest gives way: each one holds a live page.
-        model.glances.last?.preview.pauseMedia()
-        if model.glances.count >= 5 { model.glances.removeLast() }
-        model.glances.append(BrowserModel.Glance(preview: preview, tab: self))
+        animator.addCompletion { [weak self] in
+            guard let self else { return }
+            preview.release()
+            model?.glance(preview.sheetTab, from: self)
+        }
     }
 
     func webViewDidClose(_ webView: WKWebView) {
-        model?.closeFromPage(self)
+        guard let model else { return }
+        if let depth = model.sheetPages.firstIndex(where: { $0.tab === self }) { return model.closeSheetPages(from: depth) }
+        // A peek closing itself must leave nothing in Recently Closed.
+        guard model.tabs.contains(where: { $0 === self }) else { return }
+        model.closeFromPage(self)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
@@ -974,14 +978,18 @@ extension BrowserTab: WKNavigationDelegate {
             try? await Task.sleep(for: .milliseconds(600))
             refreshSnapshot()
         }
-        if !isPrivate {
+        // A link preview is only peeked at: it counts once tapped, as a glance.
+        if !isPrivate, model?.livePages.contains(where: { $0 === self }) == true {
             Task { await adoptPageIcons() }
-            // The committed address: webView.url can already be the next page, still loading.
-            if let url = pageURL, UserDefaults.standard.bool(forKey: SettingsKey.rememberHistory, default: true) {
-                let title = webView.title
-                Task.detached(priority: .utility) { HistoryStore.shared?.recordVisit(url, title: title) }
-            }
+            recordVisit()
         }
+    }
+
+    func recordVisit() {
+        // The committed address: webView.url can already be the next page, still loading.
+        guard !isPrivate, let url = pageURL, UserDefaults.standard.bool(forKey: SettingsKey.rememberHistory, default: true) else { return }
+        let title = loadedWebView?.title
+        Task.detached(priority: .utility) { HistoryStore.shared?.recordVisit(url, title: title) }
     }
 
     private func adoptPageIcons() async {
@@ -1025,7 +1033,8 @@ extension BrowserTab: WKNavigationDelegate {
     /// HTTPS-Only couldn't reach the site securely: asks before opening it over plain HTTP, as in Lens.
     private func offerInsecure(_ url: URL, remember: Bool = true) async {
         upgradedFrom = nil
-        guard let host = url.host(), await PageDialog.present(
+        // A peek or a covered page may not ask: Continue would allow a site the user never opened.
+        guard let host = url.host(), showsDialogs, await PageDialog.present(
             String(localized: "This site doesn't support a secure connection. Anything you send could be seen by others on the network."),
             host: host, cancel: String(localized: "Cancel"), confirm: String(localized: "Continue")) != nil else {
             loadFailure = LoadFailure(url: url, message: String(localized: "This site doesn't support a secure connection."))
@@ -1099,13 +1108,27 @@ final class BrowserModel {
     @ObservationIgnored var barHostFrame: CGRect?
     /// The bar's address capsule, so the field lands on its edges: back and forward narrow it.
     @ObservationIgnored var barCapsuleFrame: CGRect?
-    /// Pages opened from link previews, live in sheets over the tab they came from, each over the last.
-    var glances: [Glance] = []
-    struct Glance: Identifiable {
-        let id = UUID()
-        let preview: LinkPreviewController
+    /// Pages in the link sheet, each over the last: glances from link previews, or one link from another app.
+    /// Their tabs are not in `tabs` until opened as one.
+    private(set) var sheetPages: [SheetPage] = []
+    struct SheetPage: Identifiable {
         let tab: BrowserTab
+        /// The tab a glance came from; nil for a link from another app.
+        let source: BrowserTab?
+        var target: SheetTarget
+        /// The target it started with, offered in the menu even when it is no Zen workspace.
+        let home: SheetTarget
+        var id: BrowserTab.ID { tab.id }
     }
+    /// Where Open puts a sheet page: back in the tab it came from, or as a new tab of a workspace.
+    enum SheetTarget: Hashable {
+        case thisTab
+        case space(String?)
+        var space: String? { if case .space(let space) = self { space } else { nil } }
+    }
+    /// Every page that holds a live web view: tabs and sheet pages.
+    var livePages: [BrowserTab] { tabs + sheetPages.map(\.tab) }
+    func isSheetPage(_ tab: BrowserTab) -> Bool { sheetPages.contains { $0.tab === tab } }
     /// `address` edits the current tab's address, as Command-L does in Safari; `newTab` follows the New Tab style.
     enum SearchRequest { case tab, privateTab, address, newTab }
     /// Counts links opened from other apps; the root view closes search on each so the page shows.
@@ -1562,8 +1585,89 @@ final class BrowserModel {
     /// workspace takes it whatever is in front.
     func openLink(_ url: URL) {
         searchRequested = nil
+        let space = defaultSpace ?? (selected.isPrivate ? nil : selected.spaceID)
+        if UserDefaults.standard.bool(forKey: SettingsKey.openLinksInSheet, default: true) {
+            // A second link takes the first one's place and keeps the workspace the user picked.
+            let target = sheetPages.first.flatMap { $0.source == nil ? $0.target : nil } ?? .space(space)
+            closeSheetPages()
+            let tab = sheetTab(url, in: target.space)
+            sheetPages = [SheetPage(tab: tab, source: nil, target: target, home: .space(space))]
+        } else {
+            open(url, in: space)
+        }
+        linksOpened += 1
+    }
+
+    /// From the share extension's Open in Fir: the user chose Fir for this link, so it gets a tab.
+    func openLinkAsTab(_ url: URL) {
+        searchRequested = nil
+        closeSheetPages()
         open(url, in: defaultSpace ?? (selected.isPrivate ? nil : selected.spaceID))
         linksOpened += 1
+    }
+
+    /// A page for the link sheet: a full tab's web view, kept out of `tabs` until it is opened as one.
+    func sheetTab(_ url: URL, in space: String?) -> BrowserTab {
+        let tab = BrowserTab(url: url, spaceID: space, dataStore: dataStore(for: space))
+        tab.model = self
+        return tab
+    }
+
+    /// A previewed link, live in the sheet over its tab or over the glance it was previewed in.
+    func glance(_ tab: BrowserTab, from source: BrowserTab) {
+        // A glance's own glances go back to the tab the first one came from; over a link from another app, to none.
+        let origin = isSheetPage(source) ? sheetPages.first { $0.tab === source }?.source : source
+        sheetPages.last?.tab.existingWebView?.pauseAllMediaPlayback(completionHandler: nil)
+        if sheetPages.count >= 5 { release(sheetPages.removeLast()) }
+        sheetPages.append(SheetPage(tab: tab, source: origin, target: .space(source.spaceID), home: .space(source.spaceID)))
+        // Loaded while only peeked at, it missed its visit.
+        if tab.existingWebView?.isLoading == false { tab.recordVisit() }
+    }
+
+    func setTarget(_ target: SheetTarget, at depth: Int) {
+        guard sheetPages.indices.contains(depth) else { return }
+        sheetPages[depth].target = target
+        // Links opened in new tabs from the page follow it there.
+        if case .space(let space) = target, !sheetPages[depth].tab.isPrivate { sheetPages[depth].tab.move(to: space) }
+    }
+
+    /// Open on the top sheet page: into its target, then every sheet closes.
+    func openSheetPage() {
+        guard let page = sheetPages.last else { return }
+        sheetPages.removeLast()
+        closeSheetPages()
+        switch page.target {
+        case .thisTab:
+            release(page)
+            // Its tab may have gone meanwhile, archived or removed by sync: then the page opens beside.
+            if let source = page.source, tabs.contains(where: { $0 === source }), let url = page.tab.pageURL ?? page.tab.url {
+                select(source)
+                source.load(url)
+            } else if let url = page.tab.pageURL ?? page.tab.url {
+                open(url, in: page.home.space)
+            }
+        case .space(let space):
+            if !page.tab.isPrivate { page.tab.move(to: space) }
+            tabs.append(page.tab)
+            select(page.tab)
+            save()
+        }
+    }
+
+    /// Closes the sheet page at `depth` and those above it; their pages are dropped.
+    func closeSheetPages(from depth: Int = 0) {
+        guard depth < sheetPages.count else { return }
+        sheetPages[depth...].forEach(release)
+        sheetPages.removeSubrange(depth...)
+    }
+
+    private func release(_ page: SheetPage) {
+        guard let webView = page.tab.existingWebView else { return }
+        webView.stopLoading()
+        webView.pauseAllMediaPlayback(completionHandler: nil)
+        if webView.cameraCaptureState != .none { webView.setCameraCaptureState(.none, completionHandler: nil) }
+        if webView.microphoneCaptureState != .none { webView.setMicrophoneCaptureState(.none, completionHandler: nil) }
+        webView.removeFromSuperview()
     }
 
     /// Keeps the current page in front, as Safari's "Open in New Tab" does.
@@ -1658,6 +1762,8 @@ final class BrowserModel {
 
     private func endPrivateSessionIfDone() {
         guard !tabs.contains(where: \.isPrivate) else { return }
+        // A private glance would outlive its session, uncovered in the app switcher's screenshot.
+        if let depth = sheetPages.firstIndex(where: \.tab.isPrivate) { closeSheetPages(from: depth) }
         privateStore = nil
         SiteSettings.shared.forgetPrivate()
         HTTPSOnly.forgetTemporary()
@@ -1745,6 +1851,8 @@ final class BrowserModel {
             privateLocked = true
             pausePrivateMedia()
             stopMediaCapture(of: tabs.filter(\.isPrivate))
+            // A private glance would sit over the lock's cover.
+            if let depth = sheetPages.firstIndex(where: \.tab.isPrivate) { closeSheetPages(from: depth) }
         }
     }
 
@@ -1758,7 +1866,7 @@ final class BrowserModel {
 
     /// Media playing in the background shows its title on the Lock Screen, which Fir's lock doesn't cover.
     func pausePrivateMedia() {
-        for tab in tabs where tab.isPrivate { tab.existingWebView?.pauseAllMediaPlayback(completionHandler: nil) }
+        for tab in livePages where tab.isPrivate { tab.existingWebView?.pauseAllMediaPlayback(completionHandler: nil) }
     }
 
     func unlockPrivate() async {
@@ -2086,87 +2194,52 @@ final class SwipeAnywhere: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gesture: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
-/// A link's page in a context menu preview, under a strip naming the host it has reached so far.
-final class LinkPreviewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
-    private let url: URL
-    private let dataStore: WKWebsiteDataStore
-    private var webView: WKWebView?
+/// A link's page in a context menu preview, under a strip naming the host it has reached so far. The page is a
+/// sheet tab's, handed to the glance on a tap.
+final class LinkPreviewController: UIViewController {
+    let sheetTab: BrowserTab
     private let address = UILabel()
     private var observation: NSKeyValueObservation?
-    /// Touched in a glance, the page may start loads that never commit; the address then waits for each commit.
-    private var isInteractive = false
-    private var committedURL: URL?
+    private var released = false
 
-    /// The page last committed, redirects followed: what Open loads.
-    var pageURL: URL { committedURL ?? url }
-
-    /// Links a tab must handle (plain http, other apps, downloads) go to it, which asks as it always does.
-    private var handOff: ((URL) -> Void)?
-    private var openers: ((URL) -> [UIMenuElement])?
-    private var onGlance: ((LinkPreviewController) -> Void)?
-
-    func makeInteractive(handOff: @escaping (URL) -> Void, openers: @escaping (URL) -> [UIMenuElement],
-                         glance: @escaping (LinkPreviewController) -> Void) {
-        isInteractive = true
-        self.handOff = handOff
-        self.openers = openers
-        onGlance = glance
-        webView?.isUserInteractionEnabled = true
-    }
-
-    func pauseMedia() { webView?.pauseAllMediaPlayback(completionHandler: nil) }
-
-    /// A peek or a glance is not a tab: a page asked for the microphone while only being previewed.
-    func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
-                 initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision { .deny }
-
-    /// The tab's own link menu: WebKit's default opened a committed preview in Safari.
-    func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo)
-        async -> UIContextMenuConfiguration? {
-        guard isInteractive, let url = elementInfo.linkURL else { return nil }
-        let store = dataStore
-        let openers = openers?(url) ?? []
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: {
-            LinkPreviewController(url: url, dataStore: store)
-        }) { _ in
-            let copy = UIAction(title: String(localized: "Copy Link"), image: UIImage(systemName: "link")) { _ in UIPasteboard.general.url = url }
-            return UIMenu(children: [UIMenu(options: .displayInline, children: openers), copy])
-        }
-    }
-
-    func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo,
-                 willCommitWithAnimator animator: any UIContextMenuInteractionCommitAnimating) {
-        guard let nested = animator.previewViewController as? LinkPreviewController else { return }
-        animator.preferredCommitStyle = .dismiss
-        animator.addCompletion { [weak self] in self?.onGlance?(nested) }
-    }
-
-    init(url: URL, dataStore: WKWebsiteDataStore) {
-        self.url = url
-        self.dataStore = dataStore
+    init(tab: BrowserTab) {
+        self.sheetTab = tab
         super.init(nibName: nil, bundle: nil)
         preferredContentSize = CGSize(width: 0, height: 560)
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Peeked at and let go: the page stops, as a closed tab's does.
+    deinit {
+        guard !released else { return }
+        MainActor.assumeIsolated {
+            sheetTab.existingWebView?.stopLoading()
+            sheetTab.existingWebView?.removeFromSuperview()
+        }
+    }
+
+    /// The glance takes the page.
+    func release() {
+        released = true
+        observation = nil
+        sheetTab.webView.isUserInteractionEnabled = true
+        // Still in the closing preview, the sheet would leave it there; its hosts size it by frame, not constraints.
+        sheetTab.webView.removeFromSuperview()
+        sheetTab.webView.translatesAutoresizingMaskIntoConstraints = true
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = dataStore
-        config.applicationNameForUserAgent = BrowserTab.userAgentSuffix
-        let webView = WKWebView(frame: .zero, configuration: config)
+        let webView = sheetTab.webView
+        // A preview takes no touches; the glance does.
         webView.isUserInteractionEnabled = false
-        ContentBlocker.shared.attach(webView)
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
-        self.webView = webView
 
         address.font = .preferredFont(forTextStyle: .footnote)
         address.textColor = .secondaryLabel
         address.textAlignment = .center
-        address.attributedText = Self.label(url)
+        address.attributedText = Self.label(webView.url ?? sheetTab.url)
         let strip = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
         strip.contentView.addSubview(address)
 
@@ -2188,41 +2261,11 @@ final class LinkPreviewController: UIViewController, WKNavigationDelegate, WKUID
             webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
-        // Each redirect shows as it happens, so a tracking link's real destination is plain to see.
+        // Each redirect shows as it happens, so a tracking link's real destination is plain to see. Nothing can
+        // be typed into a preview, so the uncommitted address misleads no one.
         observation = webView.observe(\.url, options: .new) { [weak self] webView, _ in
-            MainActor.assumeIsolated {
-                guard let self, !self.isInteractive else { return }
-                self.address.attributedText = Self.label(webView.url)
-            }
+            MainActor.assumeIsolated { self?.address.attributedText = Self.label(webView.url) }
         }
-        webView.load(URLRequest(url: HTTPSOnly.upgrade(url) ?? url))
-    }
-
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        committedURL = webView.url
-        if isInteractive { address.attributedText = Self.label(webView.url) }
-    }
-
-    /// A link for a new window opens in place: a glance has no tabs of its own.
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
-                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if action.targetFrame == nil, action.sourceFrame.isMainFrame { webView.load(action.request) }
-        return nil
-    }
-
-    /// A redirect to plain http stops here: a preview has nowhere to ask, as HTTPS-Only does in a tab.
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        guard action.targetFrame?.isMainFrame == true, let url = action.request.url else { return .allow }
-        let web = ["https", "http", "about", "data", "blob"].contains(url.scheme?.lowercased() ?? "")
-        guard HTTPSOnly.upgrade(url) != nil || !web else { return .allow }
-        if isInteractive { handOff?(url) }
-        return .cancel
-    }
-
-    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        guard isInteractive, response.isForMainFrame, !response.canShowMIMEType, let url = response.response.url else { return .allow }
-        handOff?(url)
-        return .cancel
     }
 
     private static func label(_ url: URL?) -> NSAttributedString {

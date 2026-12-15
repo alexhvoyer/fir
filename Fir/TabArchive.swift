@@ -78,6 +78,7 @@ struct TabsSettingsView: View {
     @AppStorage(SettingsKey.newTabStyle) private var newTabStyle = NewTabStyle.sheet
     @AppStorage(SettingsKey.cornerButton) private var cornerButton = CornerButton.tabs
     @AppStorage(SettingsKey.pullDownActions) private var pullDownActions = true
+    @AppStorage(SettingsKey.openLinksInSheet) private var openLinksInSheet = true
 
     var body: some View {
         List {
@@ -107,6 +108,11 @@ struct TabsSettingsView: View {
                     .onChange(of: pullDownActions) { browser.tabs.forEach { $0.applyPullSetting() } }
             } footer: {
                 Text("Pull a page down from the top, then move sideways before letting go: left opens a new tab, right closes the tab, straight down reloads. Off, pulling down only reloads.")
+            }
+            Section {
+                Toggle("Open Links in a Sheet", isOn: $openLinksInSheet)
+            } footer: {
+                Text("Links from other apps open in a sheet over your page. Tap the arrow or pull the sheet up to keep the page as a tab; swipe down to close it. Off, they open as a new tab.")
             }
             Section {
                 Picker("Tab Overview", selection: $tabLayout) {

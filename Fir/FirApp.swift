@@ -130,7 +130,7 @@ struct FirApp: App {
                     case "firbrowser" where url.host() == "search": browser.searchRequested = .tab
                     // From the share extension's Open in Fir; web pages only, never file or script addresses.
                     case "firbrowser" where url.host() == "open":
-                        if let link = OpenInFir.target(of: url) { browser.openLink(link) }
+                        if let link = OpenInFir.target(of: url) { browser.openLinkAsTab(link) }
                     case "http", "https":
                         DefaultBrowser.linkArrived()
                         browser.openLink(url)
@@ -144,7 +144,7 @@ struct FirApp: App {
             case .background:
                 lock.lock()
                 browser.pausePrivateMedia()
-                browser.stopMediaCapture(of: browser.tabs)
+                browser.stopMediaCapture(of: browser.livePages)
                 // The app lock already asks on return; a second Face ID prompt for private tabs would race it.
                 if !AppLock.isEnabled { browser.lockPrivate() }
             case .active:

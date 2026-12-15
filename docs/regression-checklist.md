@@ -302,13 +302,24 @@ timing, sync.
   "Loading…" until the page commits, then its address. It used to look like an empty new tab.
 - `sim` **(was broken)** Offline, Try Again keeps the error page up while it retries. It used to flash a blank page on
   every tap. Back online, Try Again loads the page.
-- `phone` With Fir as the default browser, a link from another app opens in a new tab in front of any open sheet.
+- `phone` With Fir as the default browser and Open Links in a Sheet on, a link from another app opens in the link
+  sheet over the page, closing any other sheet (search included). The arrow, or pulling the sheet to the top, makes it
+  the tab in front at the same scroll position; swiping down drops it, and the page is in history.
+- `phone` A second link while the link sheet is up takes its place and keeps the workspace picked for the first.
+- `phone` With a private tab in front, a link from another app opens in a regular sheet, never private.
+- `phone` With Lock Fir on, leaving Fir with the link sheet up and coming back shows the lock over the sheet.
+- `phone` With Open Links in a Sheet off, a link from another app opens in a new tab in front of any open sheet.
 - `sim` A link to another app (for example the App Store) asks first. Tapped `tel` and `facetime` links don't ask:
   iOS confirms the call itself.
 - `sim` **(was broken)** A tapped `mailto` or `sms` link asks before opening Mail or Messages. It used to open them
   at once.
 - `phone` Share on a page offers Add to Home Screen. Private tabs share only the URL.
-- `sim` Long-press a link: the preview opens, and tapping it opens a glance.
+- `sim` Long-press a link: the preview opens, and tapping it opens a glance without loading the page again. A link
+  previewed and tapped inside a glance opens a glance over it. Peeking without tapping adds nothing to history.
+- `sim` In a glance, Open in > This Tab then the arrow loads the page in the tab it came from; no tab is added.
+- `phone` A glance in a private tab has no workspace button, and the arrow opens a private tab.
+- `phone` Signed in to Zen, the link sheet's workspace button shows the workspace's emoji (or first letter); picking
+  another workspace and tapping the arrow puts the tab there.
 - `sim` Spotlight text and Shortcuts input are always searched, never opened as an address.
 - `sim` Home Screen quick actions: New Tab follows the New Tab style like its control; New Private Tab opens private search.
 - `sim` Control Center lists Search, New Tab and New Private Tab. Search opens the search sheet in both New Tab
