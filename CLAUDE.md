@@ -85,8 +85,8 @@ Do not undo these. `fir-security-reviewer` checks a change against them.
 - `open(_:in: nil)` means this iPhone's tabs; `open(_:)` means the workspace on screen.
 - A new-tab search opens in the workspace its request carried (`NewTabView.Mode.newTab(space:)`), never the live
   `browser.space`: Return hides the keyboard, which closes the sheet and resets the deck before the page opens.
-- A link preview shows a detached `BrowserTab`; tapping it opens that tab as a glance in the link sheet
-  (`BrowserModel.sheetPages`, outside `tabs`), as are links from other apps. A peek records no history or snapshot.
+- A long press on a link opens a detached `BrowserTab` as a glance in the link sheet at once
+  (`BrowserModel.sheetPages`, outside `tabs`), as are links from other apps. It counts as a visit; private leaves none.
   Glances stack (at most five); a private lock closes private ones. Only the arrow or a pull up adds a tab.
 - Deck transitions carry `transitionID`; a completion from an older transition stands aside.
 - During a released swipe `swipeX` already holds its target. Anything derived from it sees the end value unless it

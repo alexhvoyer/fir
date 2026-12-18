@@ -1,3 +1,4 @@
+import Photos
 import SwiftUI
 import WebKit
 
@@ -9,6 +10,11 @@ struct LinkSheet: View {
     @Environment(BrowserModel.self) private var browser
     @Environment(AccountService.self) private var account
     @State private var detent: PresentationDetent = Self.resting
+    @State private var imageSaved = 0
+    @State private var imageFailed = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Opening as a tab: the header folds away and the live page takes the whole sheet first.
+    @State private var expanding = false
 
     private static let resting = PresentationDetent.fraction(0.8)
 
@@ -42,7 +48,8 @@ struct LinkSheet: View {
             .background(.fill.tertiary, in: .capsule)
             // The bar's progress line: until the first paint the sheet below is blank.
             .overlay(alignment: .bottom) { LoadingLine(tab: page.tab) }
-            if !page.tab.isPrivate, !targets.isEmpty { targetMenu }
+            if showsTargets { targetMenu }
+            actionsMenu
             Button("Open as Tab", systemImage: "arrow.up.right", action: open)
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.semibold))
@@ -55,7 +62,61 @@ struct LinkSheet: View {
         .padding(.horizontal, 20)
         .padding(.top, 20)
         .padding(.bottom, 10)
+        .frame(height: expanding ? 0 : nil, alignment: .top)
+        .clipped()
+        .opacity(expanding ? 0 : 1)
     }
+
+    /// Only Zen gives a choice worth a button; without it the arrow's own new tab is the one target.
+    private var showsTargets: Bool {
+        !page.tab.isPrivate && account.zenWorkspaces?.spaces.isEmpty == false && !targets.isEmpty
+    }
+
+    /// A long press opens the sheet with no menu, so the link actions live here; This Tab too without a workspace button.
+    private var actionsMenu: some View {
+        Menu {
+            if !showsTargets, page.source != nil {
+                Button("Open in This Tab", systemImage: "square.on.square") {
+                    browser.setTarget(.thisTab, at: depth)
+                    open()
+                }
+            }
+            if let url {
+                Button("Open in New Tab", systemImage: "plus.square.on.square") {
+                    browser.openInBackground(url, in: page.home.space)
+                }
+                if !page.tab.isPrivate {
+                    Button("Open in Private Tab", systemImage: "eyes") {
+                        browser.openInBackground(url, in: BrowserModel.privateSpace)
+                    }
+                }
+                Button("Copy Link", systemImage: "doc.on.doc") { UIPasteboard.general.url = url }
+                ShareLink(item: url)
+            }
+            if let image = page.tab.linkImage {
+                Button("Save Image", systemImage: "square.and.arrow.down") { save(image) }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .background(.fill.tertiary, in: .circle)
+        }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("linkSheetMore")
+        .sensoryFeedback(.success, trigger: imageSaved)
+        .sensoryFeedback(.error, trigger: imageFailed)
+    }
+
+    private func save(_ image: LinkImage) {
+        let store = page.tab.webView.configuration.websiteDataStore
+        Task {
+            if await ImageSaver.save(image.url, store: store, referer: image.page) { imageSaved += 1 } else { imageFailed += 1 }
+        }
+    }
+
+    /// The page the sheet shows, or the pressed link until it commits.
+    private var url: URL? { page.tab.pageURL ?? page.tab.url }
 
     /// Where Open puts the page: This Tab for a glance, then each Zen workspace, or a new tab outside them.
     private var targets: [BrowserModel.SheetTarget] {
@@ -110,15 +171,86 @@ struct LinkSheet: View {
         account.zenWorkspaces?.spaces.first { $0.id == id }
     }
 
-    /// At once, without the sheet sliding away: the page it showed is already the tab in front.
+    /// As Apple's sheets expand: the sheet goes to the top, the header folds away, and the page that fills it becomes the tab.
     private func open() {
+        guard !expanding else { return }
+        guard page.target != .thisTab, !reduceMotion else { return becomeTab() }
+        withAnimation(.smooth(duration: 0.3)) {
+            expanding = true
+            detent = .large
+        } completion: {
+            // A link from another app may have replaced this page, or the sheet gone, while it folded.
+            guard browser.sheetPages.last?.tab === page.tab else { return }
+            becomeTab()
+        }
+    }
+
+    /// At once, without the sheet sliding away: the page it showed is already the tab in front.
+    private func becomeTab() {
+        let webView = page.tab.webView
         // The tab's host gives the page a top inset the sheet didn't: the reading position is kept from the top.
-        let scroll = page.tab.webView.scrollView
+        let scroll = webView.scrollView
         let fromTop = scroll.contentOffset.y + scroll.adjustedContentInset.top
+        // Taken before the page leaves the sheet, or it shows black, then the blurred tab behind.
+        let unfold = page.target == .thisTab ? nil : SheetUnfold(over: webView)
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { browser.openSheetPage() }
-        DispatchQueue.main.async { scroll.contentOffset.y = fromTop - scroll.adjustedContentInset.top }
+        DispatchQueue.main.async {
+            scroll.contentOffset.y = fromTop - scroll.adjustedContentInset.top
+            unfold?.run(onto: webView, moving: !reduceMotion)
+        }
+    }
+
+    /// The sheet's picture over the tab it became: once the sheet is gone it rises onto the live page,
+    /// which sits there already, and fades.
+    @MainActor private struct SheetUnfold {
+        let shot: UIView
+        let page: CGRect
+        weak var sheet: UIViewController?
+
+        init?(over webView: WKWebView) {
+            guard let window = webView.window, let shot = window.snapshotView(afterScreenUpdates: false) else { return nil }
+            shot.frame = window.bounds
+            shot.isUserInteractionEnabled = false
+            window.addSubview(shot)
+            self.shot = shot
+            page = Self.page(of: webView, in: window)
+            var responder: UIResponder? = webView
+            while let next = responder?.next, !(next is UIViewController) { responder = next }
+            sheet = responder?.next as? UIViewController
+        }
+
+        func run(onto webView: WKWebView, moving: Bool) {
+            Task {
+                // The sheet can stay a few frames after its dismissal; the picture must outlast it.
+                for _ in 0..<30 where sheet?.presentingViewController != nil { try? await Task.sleep(for: .milliseconds(16)) }
+                guard let window = shot.window else { return }
+                // On iPad the sheet floats in the middle, so it only fades. On iPhone the sheet's page grows onto
+                // the tab's page, which a side column may narrow.
+                var unfolded = CGAffineTransform.identity
+                if moving, UIDevice.current.userInterfaceIdiom == .phone, webView.window === window, page.width > 0 {
+                    let target = Self.page(of: webView, in: window)
+                    let scale = target.width / page.width
+                    let mid = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+                    unfolded = CGAffineTransform(translationX: target.minX - mid.x - scale * (page.minX - mid.x),
+                                                 y: target.minY - mid.y - scale * (page.minY - mid.y))
+                        .scaledBy(x: scale, y: scale)
+                }
+                // Opaque until nearly in place: faded sooner, the live page showed through twice; after the
+                // spring settles, the header lingered under the status bar.
+                UIView.animate(springDuration: 0.28, bounce: 0) { shot.transform = unfolded }
+                UIView.animate(withDuration: 0.12, delay: moving ? 0.22 : 0) { shot.alpha = 0 } completion: { _ in
+                    shot.removeFromSuperview()
+                }
+            }
+        }
+
+        /// The page's visible area below its top inset, in window points.
+        private static func page(of webView: WKWebView, in window: UIWindow) -> CGRect {
+            let inset = webView.scrollView.adjustedContentInset.top
+            return webView.convert(CGRect(x: 0, y: inset, width: webView.bounds.width, height: webView.bounds.height - inset), to: window)
+        }
     }
 
     /// The sheet tab's web view. A tab made of it takes it into its own host, so this one lets go only of its own.
@@ -152,5 +284,64 @@ extension BrowserModel {
     func sheetPage(at depth: Int) -> Binding<SheetPage?> {
         Binding(get: { self.sheetPages.indices.contains(depth) ? self.sheetPages[depth] : nil },
                 set: { if $0 == nil { self.closeSheetPages(from: depth) } })
+    }
+}
+
+/// Saves a page's image to Photos. Fetched with no disk cache, so a private page's image leaves no copy outside Photos.
+enum ImageSaver {
+    private static let limit = 50 << 20
+    /// The page chose the address: only web and inline images, never files or app schemes.
+    static let schemes: Set = ["https", "data"]
+
+    static func save(_ url: URL, store: WKWebsiteDataStore, referer: URL?) async -> Bool {
+        guard let data = await fetch(url, store: store, referer: referer), UIImage(data: data) != nil else { return false }
+        let access = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard access == .authorized || access == .limited else { return false }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
+            }
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private static func fetch(_ url: URL, store: WKWebsiteDataStore, referer: URL?) async -> Data? {
+        guard schemes.contains(url.scheme?.lowercased() ?? "") else { return nil }
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForResource = 30
+        var request = URLRequest(url: url)
+        if let host = url.host(), let referer, let page = referer.host(), url.scheme == "https" {
+            // As WebKit would: the page's own site gets its cookies, other hosts none, and the Referer is the origin only.
+            if sameSite(host, page) {
+                for cookie in await store.httpCookieStore.allCookies() where sameSite(host, cookie.domain) {
+                    config.httpCookieStorage?.setCookie(cookie)
+                }
+            }
+            let port = referer.port.map { ":\($0)" } ?? ""
+            request.setValue("\(referer.scheme ?? "https")://\(page)\(port)/", forHTTPHeaderField: "Referer")
+        }
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        guard let (bytes, response) = try? await session.bytes(for: request) else { return nil }
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }
+        guard response.expectedContentLength <= limit else { return nil }
+        var data = Data()
+        do {
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > limit { return nil }
+            }
+        } catch {
+            return nil
+        }
+        return data
+    }
+
+    /// One host equals or lies under the other, as a cookie domain matches.
+    private static func sameSite(_ host: String, _ other: String) -> Bool {
+        let a = host.lowercased(), b = other.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return a == b || a.hasSuffix("." + b) || b.hasSuffix("." + a)
     }
 }

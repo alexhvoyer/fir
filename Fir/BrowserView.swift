@@ -153,6 +153,7 @@ struct BrowserView: View {
         }
         // Outside the keyboard-ignoring area too, so the field rides on the keyboard.
         .overlay { inlineSearchView }
+        .overlay(alignment: .bottom) { LinkPeekView(shown: browser.linkPeek != .none) }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardShown = true
         }
@@ -1464,6 +1465,25 @@ private struct NewTabPlaceholder: View {
                     .foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+/// The link sheet's top, peeking up from the bottom edge while a link is held.
+private struct LinkPeekView: View {
+    let shown: Bool
+    private static let height: CGFloat = 280
+    /// Over the whole bar, and high enough to read as the sheet coming (owner's call).
+    private static let peek: CGFloat = 200
+
+    var body: some View {
+        UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous)
+            .fill(Color(.systemBackground))
+            .overlay(alignment: .top) { Capsule().fill(.tertiary).frame(width: 36, height: 5).padding(.top, 5) }
+            .shadow(color: .black.opacity(0.18), radius: 16)
+            .frame(height: Self.height)
+            .offset(y: shown ? Self.height - Self.peek : Self.height + 24)
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
     }
 }
 

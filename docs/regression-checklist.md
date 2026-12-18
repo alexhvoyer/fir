@@ -314,9 +314,19 @@ timing, sync.
 - `sim` **(was broken)** A tapped `mailto` or `sms` link asks before opening Mail or Messages. It used to open them
   at once.
 - `phone` Share on a page offers Add to Home Screen. Private tabs share only the URL.
-- `sim` Long-press a link: the preview opens, and tapping it opens a glance without loading the page again. A link
-  previewed and tapped inside a glance opens a glance over it. Peeking without tapping adds nothing to history.
-- `sim` In a glance, Open in > This Tab then the arrow loads the page in the tab it came from; no tab is added.
+- `sim` Long-press a link: the glance opens at once with no menu, and a plain tap still follows the link. A long
+  press inside a glance opens a glance over it. A regular long press is in history even if swiped away.
+- `sim` The glance's "..." menu: Open in New Tab adds a tab behind and keeps the sheet; Open in Private Tab, Copy Link,
+  Share work; without Zen, Open in This Tab loads the page in the tab it came from and adds no tab.
+- `sim` Long-press a linked picture (a Wikipedia infobox image): "..." offers Save Image, iOS asks once for add-only
+  access, and the picture lands in Photos. A text link has no Save Image.
+- `sim` iPad: hold a link and drag it away: no sheet opens. Hold and lift without moving: the glance opens.
+- `phone` iPhone: hold a link still: the sheet's top rises slowly, then the glance slides over it. Lift early or start
+  scrolling: the peek drops. Hold plain text or a video: no peek.
+- `phone` Pull a glance to the top, and tap its arrow: the header folds away, the live page fills the screen and
+  becomes the tab with no black or blurred frame and nothing loading in from below.
+- `sim` Signed in to Zen, a glance shows the workspace button; Open in > This Tab then the arrow loads the page in the
+  tab it came from.
 - `phone` A glance in a private tab has no workspace button, and the arrow opens a private tab.
 - `phone` Signed in to Zen, the link sheet's workspace button shows the workspace's emoji (or first letter); picking
   another workspace and tapping the arrow puts the tab there.
@@ -360,12 +370,12 @@ timing, sync.
 - `sim` Reader opens on an article and closes back to the same scroll position on the page.
 - `sim` Translate a page in another language, then restore the original.
 - `sim` A download shows its progress and ends up in Downloads, where it can be opened and shared.
-- `sim` Long-press an image, with and without a link, and tap Save to Photos: iOS asks for access once, the image
+- `sim` Long-press an image without a link and tap Save to Photos (a linked image opens the link sheet, see Save Image): iOS asks for access once, the image
   lands in Photos, and Fir stays open.
 - `phone` On a site's photo upload (tinypng.com), Take Photo opens the camera and iOS asks for access; Fir stays
   open. The simulator never asks, so only a phone shows this.
 - `sim` A page asking for the microphone, or starting speech recognition, in the tab in front gets WebKit's prompt. In a
-  long-press link preview, a hidden tab or a locked private tab it gets a refusal and no prompt.
+  glance, a hidden tab or a locked private tab it gets a refusal and no prompt.
 - `sim` A site holding the microphone loses it when its tab is switched away, private tabs lock, or Fir goes to the
   background (its track ends).
 

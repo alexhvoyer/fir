@@ -30,6 +30,10 @@ final class BrowserTab: NSObject, Identifiable {
     private(set) var snapshot: UIImage?
     /// The Zen workspace this tab is in; nil for this iPhone's own tabs.
     private(set) var spaceID: String?
+    private var pressWatch: PressWatch?
+    private var holdTask: Task<Void, Never>?
+    /// For a glance, the picture inside the link pressed to open it, which Save Image saves.
+    var linkImage: LinkImage?
     /// The folder of this iPhone's own tabs it is in.
     var localFolderID: LocalFolder.ID?
     /// The pin of this iPhone's tabs it stands for; the pin outlives the tab.
@@ -233,6 +237,7 @@ final class BrowserTab: NSObject, Identifiable {
         config.allowsInlineMediaPlayback = true
         config.allowsPictureInPictureMediaPlayback = true
         config.userContentController.addUserScript(Self.pictureInPictureReturn)
+        config.userContentController.addUserScript(Self.pressedLink)
         let webView = WKWebView(frame: .zero, configuration: config)
         ContentBlocker.shared.attach(webView)
         PasswordAutofill.shared.attach(webView)
@@ -262,6 +267,15 @@ final class BrowserTab: NSObject, Identifiable {
         });
         """, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .defaultClient)
 
+    /// Notes the picture and link under the user's last press, out of the page's reach, so Save Image saves what was pressed.
+    static let pressedLink = WKUserScript(source: """
+        addEventListener('pointerdown', event => {
+          if (!event.isTrusted) return;
+          const target = event.target instanceof Element ? event.target : null;
+          window.firPressed = { link: target?.closest('a[href]'), img: target?.closest('img'), at: event.timeStamp };
+        }, { capture: true, passive: true });
+        """, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient)
+
     private static func configure(_ webView: WKWebView) -> WKWebView {
         webView.allowsBackForwardNavigationGestures = true
         SwipeAnywhere.attach(to: webView)
@@ -279,6 +293,12 @@ final class BrowserTab: NSObject, Identifiable {
         tap.cancelsTouchesInView = false
         tap.delegate = self
         webView.addGestureRecognizer(tap)
+        let watch = PressWatch(target: nil, action: nil)
+        watch.delegate = self
+        watch.onDown = { [weak self] in self?.holdStarted() }
+        watch.onRelease = { [weak self] in self?.holdEnded() }
+        webView.addGestureRecognizer(watch)
+        pressWatch = watch
         webView.scrollView.panGestureRecognizer.addTarget(self, action: #selector(panChanged(_:)))
         observations = [
             webView.observe(\.url) { [weak self] web, _ in
@@ -626,7 +646,7 @@ final class BrowserTab: NSObject, Identifiable {
             // card black or white; the last good image stays instead.
             guard let self, let image, !Self.isBlank(image) else { return }
             snapshot = image
-            // Only a listed tab keeps its picture on disk: a peek or a dropped sheet page would orphan it.
+            // Only a listed tab keeps its picture on disk: a sheet page, open or dropped, would orphan it.
             guard !isPrivate, model?.tabs.contains(where: { $0 === self }) == true else { return }
             let id = id
             Task.detached(priority: .utility) {
@@ -653,50 +673,88 @@ extension BrowserTab: WKUIDelegate {
         inFront ? .prompt : .deny
     }
 
-    /// Safari's first two link actions, ahead of WebKit's own (open, copy, share).
+    /// A long press on a link opens it in the link sheet at once; the sheet's own menu holds the link actions.
     func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo)
         async -> UIContextMenuConfiguration? {
-        guard let url = elementInfo.linkURL, let model else { return nil }
-        let spaceID = spaceID
-        // The page in a small window, as Safari shows it, with where the link really ends up. Its tab becomes
-        // the glance on a tap, so the page loads once.
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: {
-            LinkPreviewController(tab: model.sheetTab(url, in: spaceID))
-        }) { suggested in
-            UIMenu(children: [UIMenu(options: .displayInline, children: BrowserTab.openers(url, in: spaceID, model: model))] + suggested)
+        // Web links only: another scheme loaded from the app would skip the main-frame rule for other apps.
+        guard let url = elementInfo.linkURL, ["http", "https"].contains(url.scheme?.lowercased()), let model else { return nil }
+        let page = pageURL
+        let lookup = Task { [weak self] in await self?.pressedImage(url) }
+        let open = { [weak self] in
+            // On iPad this runs at lift: the tab may have been left or its private space locked meanwhile.
+            guard let self, !(isPrivate && model.privateLocked), model.selected === self || model.isSheetPage(self) else { return }
+            let tab = model.sheetTab(url, in: spaceID)
+            model.glance(tab, from: self)
+            Task { if let image = await lookup.value { tab.linkImage = LinkImage(url: image, page: page) } }
         }
+        // On iPad a held link may become a drag: the glance waits for the finger to lift where it went down.
+        if UIDevice.current.userInterfaceIdiom == .pad, let pressWatch, pressWatch.isDown {
+            pressWatch.onLift = open
+        } else if model.linkPeek == .rising {
+            // The sheet follows the peek once it has risen, so the hold reads as one motion.
+            model.linkPeek = .opening
+            Task {
+                try? await Task.sleep(until: model.linkPeekRisen, clock: .continuous)
+                open()
+                if model.linkPeek == .opening { withAnimation(.snappy(duration: 0.25)) { model.linkPeek = .none } }
+            }
+        } else {
+            open()
+        }
+        // No preview and no items: UIKit shows nothing, where nil would bring back WebKit's own menu.
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in UIMenu(children: []) }
     }
 
-    /// A link's two openers, on the page and inside a glance alike.
-    static func openers(_ url: URL, in spaceID: String?, model: BrowserModel) -> [UIMenuElement] {
-        [UIAction(title: String(localized: "Open in New Tab"), image: UIImage(systemName: "plus.square.on.square")) { _ in
-            model.openInBackground(url, in: spaceID)
-        },
-         UIAction(title: String(localized: "Open in Private Tab"), image: UIImage(systemName: "eyes")) { _ in
-            model.openInBackground(url, in: BrowserModel.privateSpace)
-        }]
-    }
-
-    /// Tapping the preview glances at it: the same page, live in a sheet. A context menu preview takes no touches.
-    func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo,
-                 willCommitWithAnimator animator: any UIContextMenuInteractionCommitAnimating) {
-        guard let preview = animator.previewViewController as? LinkPreviewController else {
-            guard let url = elementInfo.linkURL else { return }
-            animator.addCompletion { [weak self] in self?.load(url) }
-            return
-        }
-        animator.preferredCommitStyle = .dismiss
-        animator.addCompletion { [weak self] in
+    /// On iPhone a still hold on a web link makes the sheet peek, so the long press reads as opening it.
+    private func holdStarted() {
+        holdTask?.cancel()
+        guard UIDevice.current.userInterfaceIdiom == .phone, let model, model.selected === self, model.sheetPages.isEmpty else { return }
+        holdTask = Task { [weak self] in
             guard let self else { return }
-            preview.release()
-            model?.glance(preview.sheetTab, from: self)
+            // Asked at once: the touch reached the page before this, and a long press stalls later scripts.
+            // Only this press: a frame's press leaves the last main-frame one behind, and the query may beat the event.
+            let script = "const p = window.firPressed; return p && performance.now() - p.at < 500 ? p.link?.href ?? null : null"
+            let href = try? await webView.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .defaultClient) as? String
+            // Taps and scrolls end sooner, so they never show it.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, pressWatch?.isStill == true, let href, let scheme = URL(string: href)?.scheme?.lowercased(),
+                  ["http", "https"].contains(scheme) else { return }
+            model.linkPeekRisen = .now + BrowserModel.linkPeekRise
+            withAnimation(.easeInOut(duration: BrowserModel.linkPeekRise / .seconds(1))) { model.linkPeek = .rising }
         }
+    }
+
+    private func holdEnded() {
+        holdTask?.cancel()
+        holdTask = nil
+        guard let model, model.linkPeek == .rising else { return }
+        // The long press cancels the touch a moment before the glance opens: it may still take the peek over.
+        Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard model.linkPeek == .rising else { return }
+            withAnimation(.snappy(duration: 0.25)) { model.linkPeek = .none }
+        }
+    }
+
+    /// The image inside the pressed link; nil for text links and links in frames.
+    private func pressedImage(_ url: URL) async -> URL? {
+        let script = """
+            const pressed = window.firPressed;
+            if (!pressed?.img || pressed.link?.href !== href || !pressed.link.contains(pressed.img)) return null;
+            const src = pressed.img.currentSrc || pressed.img.src;
+            return src && src.length <= 500000 ? src : null;
+            """
+        let found = try? await webView.callAsyncJavaScript(script, arguments: ["href": url.absoluteString], in: nil,
+                                                           contentWorld: .defaultClient)
+        guard let image = (found as? String).flatMap(URL.init(string:)),
+              ImageSaver.schemes.contains(image.scheme?.lowercased() ?? "") else { return nil }
+        return image
     }
 
     func webViewDidClose(_ webView: WKWebView) {
         guard let model else { return }
         if let depth = model.sheetPages.firstIndex(where: { $0.tab === self }) { return model.closeSheetPages(from: depth) }
-        // A peek closing itself must leave nothing in Recently Closed.
+        // A dropped sheet page closing itself must leave nothing in Recently Closed.
         guard model.tabs.contains(where: { $0 === self }) else { return }
         model.closeFromPage(self)
     }
@@ -920,6 +978,8 @@ extension BrowserTab: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         pageURL = webView.url
+        // Save Image belongs to the pressed link's page, not to pages the glance moved on to.
+        if webView.backForwardList.backItem != nil { linkImage = nil }
         stopUpgrade()
         loadFailure = nil
         dialogsThisPage = 0
@@ -978,7 +1038,7 @@ extension BrowserTab: WKNavigationDelegate {
             try? await Task.sleep(for: .milliseconds(600))
             refreshSnapshot()
         }
-        // A link preview is only peeked at: it counts once tapped, as a glance.
+        // A sheet page already dropped counts no visit.
         if !isPrivate, model?.livePages.contains(where: { $0 === self }) == true {
             Task { await adoptPageIcons() }
             recordVisit()
@@ -1033,7 +1093,7 @@ extension BrowserTab: WKNavigationDelegate {
     /// HTTPS-Only couldn't reach the site securely: asks before opening it over plain HTTP, as in Lens.
     private func offerInsecure(_ url: URL, remember: Bool = true) async {
         upgradedFrom = nil
-        // A peek or a covered page may not ask: Continue would allow a site the user never opened.
+        // A covered or dropped page may not ask: Continue would allow a site the user is not looking at.
         guard let host = url.host(), showsDialogs, await PageDialog.present(
             String(localized: "This site doesn't support a secure connection. Anything you send could be seen by others on the network."),
             host: host, cancel: String(localized: "Cancel"), confirm: String(localized: "Continue")) != nil else {
@@ -1111,6 +1171,11 @@ final class BrowserModel {
     /// Pages in the link sheet, each over the last: glances from link previews, or one link from another app.
     /// Their tabs are not in `tabs` until opened as one.
     private(set) var sheetPages: [SheetPage] = []
+    /// A held link on iPhone: the sheet's top peeks up until the long press opens it or the finger lets go.
+    var linkPeek = LinkPeek.none
+    enum LinkPeek { case none, rising, opening, covered }
+    static let linkPeekRise = Duration.milliseconds(600)
+    var linkPeekRisen = ContinuousClock.Instant.now
     struct SheetPage: Identifiable {
         let tab: BrowserTab
         /// The tab a glance came from; nil for a link from another app.
@@ -1613,15 +1678,23 @@ final class BrowserModel {
         return tab
     }
 
-    /// A previewed link, live in the sheet over its tab or over the glance it was previewed in.
+    /// A long-pressed link, live in the sheet over its tab or over the glance it was pressed in.
     func glance(_ tab: BrowserTab, from source: BrowserTab) {
+        // The delegate is async: a late press must not show a private page over the private lock.
+        guard !(tab.isPrivate && privateLocked) else { return }
         // A glance's own glances go back to the tab the first one came from; over a link from another app, to none.
         let origin = isSheetPage(source) ? sheetPages.first { $0.tab === source }?.source : source
         sheetPages.last?.tab.existingWebView?.pauseAllMediaPlayback(completionHandler: nil)
         if sheetPages.count >= 5 { release(sheetPages.removeLast()) }
         sheetPages.append(SheetPage(tab: tab, source: origin, target: .space(source.spaceID), home: .space(source.spaceID)))
-        // Loaded while only peeked at, it missed its visit.
-        if tab.existingWebView?.isLoading == false { tab.recordVisit() }
+        // The sheet slides up over the peek and takes its place; the peek goes once it is covered.
+        if linkPeek == .rising || linkPeek == .opening {
+            linkPeek = .covered
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                if linkPeek == .covered { linkPeek = .none }
+            }
+        }
     }
 
     func setTarget(_ target: SheetTarget, at depth: Int) {
@@ -2194,89 +2267,61 @@ final class SwipeAnywhere: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gesture: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
-/// A link's page in a context menu preview, under a strip naming the host it has reached so far. The page is a
-/// sheet tab's, handed to the glance on a tap.
-final class LinkPreviewController: UIViewController {
-    let sheetTab: BrowserTab
-    private let address = UILabel()
-    private var observation: NSKeyValueObservation?
-    private var released = false
+/// A picture inside a pressed link, with the page that showed it, sent as the Referer when saving.
+struct LinkImage {
+    let url: URL
+    let page: URL?
+}
 
-    init(tab: BrowserTab) {
-        self.sheetTab = tab
-        super.init(nibName: nil, bundle: nil)
-        preferredContentSize = CGSize(width: 0, height: 560)
+/// Follows one finger on a page without claiming it, to tell a held link lifted in place from one dragged away.
+final class PressWatch: UIGestureRecognizer {
+    private(set) var isDown = false
+    private(set) var moved = false
+    var isStill: Bool { isDown && !moved }
+    /// Runs when the finger lifts within a few points of where it went down; a move or a cancel drops it.
+    var onLift: (() -> Void)?
+    var onDown: (() -> Void)?
+    /// Once per press: at a lift, a cancel, a second finger or a move.
+    var onRelease: (() -> Void)?
+    private var start = CGPoint.zero
+
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        cancelsTouchesInView = false
+        delaysTouchesEnded = false
     }
 
-    required init?(coder: NSCoder) { fatalError() }
-
-    /// Peeked at and let go: the page stops, as a closed tab's does.
-    deinit {
-        guard !released else { return }
-        MainActor.assumeIsolated {
-            sheetTab.existingWebView?.stopLoading()
-            sheetTab.existingWebView?.removeFromSuperview()
-        }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let touch = touches.first, event.allTouches?.count == 1 else { return drop() }
+        isDown = true
+        moved = false
+        onLift = nil
+        start = touch.location(in: view)
+        onDown?()
     }
 
-    /// The glance takes the page.
-    func release() {
-        released = true
-        observation = nil
-        sheetTab.webView.isUserInteractionEnabled = true
-        // Still in the closing preview, the sheet would leave it there; its hosts size it by frame, not constraints.
-        sheetTab.webView.removeFromSuperview()
-        sheetTab.webView.translatesAutoresizingMaskIntoConstraints = true
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let touch = touches.first else { return }
+        let point = touch.location(in: view)
+        guard !moved, hypot(point.x - start.x, point.y - start.y) > 10 else { return }
+        moved = true
+        onLift = nil
+        onRelease?()
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        let webView = sheetTab.webView
-        // A preview takes no touches; the glance does.
-        webView.isUserInteractionEnabled = false
-
-        address.font = .preferredFont(forTextStyle: .footnote)
-        address.textColor = .secondaryLabel
-        address.textAlignment = .center
-        address.attributedText = Self.label(webView.url ?? sheetTab.url)
-        let strip = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
-        strip.contentView.addSubview(address)
-
-        for subview in [webView, strip] as [UIView] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(subview)
-        }
-        address.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            strip.topAnchor.constraint(equalTo: view.topAnchor),
-            strip.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            strip.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            strip.heightAnchor.constraint(equalToConstant: 32),
-            address.centerYAnchor.constraint(equalTo: strip.contentView.centerYAnchor),
-            address.leadingAnchor.constraint(equalTo: strip.contentView.leadingAnchor, constant: 12),
-            address.trailingAnchor.constraint(equalTo: strip.contentView.trailingAnchor, constant: -12),
-            webView.topAnchor.constraint(equalTo: strip.bottomAnchor),
-            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-        ])
-        // Each redirect shows as it happens, so a tracking link's real destination is plain to see. Nothing can
-        // be typed into a preview, so the uncommitted address misleads no one.
-        observation = webView.observe(\.url, options: .new) { [weak self] webView, _ in
-            MainActor.assumeIsolated { self?.address.attributedText = Self.label(webView.url) }
-        }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        let lift = onLift
+        drop()
+        lift?()
     }
 
-    private static func label(_ url: URL?) -> NSAttributedString {
-        guard let url else { return NSAttributedString() }
-        let text = NSMutableAttributedString()
-        if url.scheme == "https", let lock = UIImage(systemName: "lock.fill") {
-            text.append(NSAttributedString(attachment: NSTextAttachment(image: lock.withTintColor(.secondaryLabel))))
-            text.append(NSAttributedString(string: " "))
-        }
-        text.append(NSAttributedString(string: url.host() ?? url.absoluteString))
-        return text
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { drop() }
+
+    private func drop() {
+        if isDown, !moved { onRelease?() }
+        isDown = false
+        onLift = nil
+        state = .failed
     }
 }
 

@@ -460,6 +460,7 @@ final class ContentBlocker {
     private static func addAppScripts(to controller: WKUserContentController) {
         controller.addUserScript(PasswordAutofill.script)
         controller.addUserScript(BrowserTab.pictureInPictureReturn)
+        controller.addUserScript(BrowserTab.pressedLink)
         controller.addUserScript(CameraClearance.script)
     }
 
