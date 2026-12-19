@@ -27,6 +27,10 @@ final class ExtensionManager: NSObject {
     @ObservationIgnored private lazy var window = ExtensionWindow(manager: self)
     /// Add-on pages showing in their sheets, each a tab to its add-on.
     @ObservationIgnored fileprivate(set) var pageTabs: [ExtensionPageTab] = []
+    /// The link sheet's pages, tabs to add-ons too: unknown to them, Dark Reader's page kept its dark waiting look.
+    @ObservationIgnored fileprivate(set) var sheetTabs: [BrowserTab] = []
+    /// Out of the sheet, not yet closed: one opened as a tab joins the tabs only after leaving the sheet.
+    @ObservationIgnored private var leavingSheet: [BrowserTab] = []
     private(set) var installed: [Installed] = []
 
     private static let indexKey = "extensions"
@@ -165,8 +169,29 @@ final class ExtensionManager: NSObject {
     func tabsChanged(from old: [BrowserTab], to new: [BrowserTab]) {
         guard !installed.isEmpty else { return }
         let before = Set(old.map(\.id)), after = Set(new.map(\.id))
-        for tab in new where !before.contains(tab.id) && !tab.isPrivate { controller.didOpenTab(tab) }
+        let known = sheetTabs + leavingSheet
+        for tab in new where !before.contains(tab.id) && !tab.isPrivate && !known.contains(where: { $0 === tab }) {
+            controller.didOpenTab(tab)
+        }
         for tab in old where !after.contains(tab.id) && !tab.isPrivate { controller.didCloseTab(tab, windowIsClosing: false) }
+    }
+
+    func sheetTabsChanged(to tabs: [BrowserTab]) {
+        // Emptied too: a dropped page kept here would reach the next add-on installed.
+        guard !installed.isEmpty else { sheetTabs = []; leavingSheet = []; return }
+        let now = tabs.filter { !$0.isPrivate }
+        for tab in now where !sheetTabs.contains(where: { $0 === tab }) { controller.didOpenTab(tab) }
+        let gone = sheetTabs.filter { tab in !now.contains { $0 === tab } }
+        sheetTabs = now
+        guard !gone.isEmpty else { return }
+        leavingSheet += gone
+        Task { @MainActor in
+            for tab in gone {
+                leavingSheet.removeAll { $0 === tab }
+                let stays = browser?.tabs.contains { $0 === tab } == true || sheetTabs.contains { $0 === tab }
+                if !stays { controller.didCloseTab(tab, windowIsClosing: false) }
+            }
+        }
     }
 
     func tabActivated(_ tab: BrowserTab, previous: BrowserTab?) {
@@ -175,7 +200,8 @@ final class ExtensionManager: NSObject {
     }
 
     func tabChanged(_ tab: BrowserTab, _ properties: WKWebExtension.TabChangedProperties) {
-        guard !installed.isEmpty, !tab.isPrivate, browser?.tabs.contains(where: { $0 === tab }) == true else { return }
+        guard !installed.isEmpty, !tab.isPrivate,
+              browser?.tabs.contains(where: { $0 === tab }) == true || sheetTabs.contains(where: { $0 === tab }) else { return }
         controller.didChangeTabProperties(properties, for: tab)
     }
 
@@ -475,7 +501,8 @@ final class ExtensionWindow: NSObject, WKWebExtensionWindow {
     }
 
     func tabs(for context: WKWebExtensionContext) -> [any WKWebExtensionTab] {
-        (manager.browser?.tabs.filter { !$0.isPrivate } ?? []) + manager.pageTabs(of: context)
+        let tabs = manager.browser?.tabs.filter { !$0.isPrivate } ?? []
+        return tabs + manager.sheetTabs.filter { tab in !tabs.contains { $0 === tab } } + manager.pageTabs(of: context)
     }
 
     func activeTab(for context: WKWebExtensionContext) -> (any WKWebExtensionTab)? {
@@ -515,12 +542,18 @@ extension BrowserTab: WKWebExtensionTab {
     }
 
     func activate(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
-        ExtensionManager.shared.browser?.select(self)
+        // A sheet page is in front already; selecting it would point the deck at a tab it does not hold.
+        if let browser = ExtensionManager.shared.browser, !browser.isSheetPage(self) { browser.select(self) }
         completionHandler(nil)
     }
 
     func close(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
-        ExtensionManager.shared.browser?.close(self)
+        // As a sheet page closing itself: no tab to close and nothing for Recently Closed.
+        if let browser = ExtensionManager.shared.browser, let depth = browser.sheetPages.firstIndex(where: { $0.tab === self }) {
+            browser.closeSheetPages(from: depth)
+        } else {
+            ExtensionManager.shared.browser?.close(self)
+        }
         completionHandler(nil)
     }
 

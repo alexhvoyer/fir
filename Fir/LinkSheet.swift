@@ -1,3 +1,4 @@
+import CoreImage
 import Photos
 import SwiftUI
 import WebKit
@@ -9,24 +10,106 @@ struct LinkSheet: View {
     let depth: Int
     @Environment(BrowserModel.self) private var browser
     @Environment(AccountService.self) private var account
-    @State private var detent: PresentationDetent = Self.resting
+    @State private var detent: PresentationDetent
     @State private var imageSaved = 0
     @State private var imageFailed = 0
+    /// Still at the hold's peek: swapped in at another height, the sheet jumped there with no motion.
+    @State private var rising: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     /// Opening as a tab: the header folds away and the live page takes the whole sheet first.
     @State private var expanding = false
+    /// The colour along the page's top edge, for the header: theme-color and the page background often differ from it.
+    @State private var topColor: UIColor?
 
     private static let resting = PresentationDetent.fraction(0.8)
+    private static let peek = PresentationDetent.height(LinkPeekSheet.peek)
+
+    init(page: BrowserModel.SheetPage, depth: Int) {
+        self.page = page
+        self.depth = depth
+        _detent = State(initialValue: page.fromPeek ? Self.peek : Self.resting)
+        _rising = State(initialValue: page.fromPeek)
+    }
 
     var body: some View {
-        PageHost(webView: page.tab.webView)
+        // Hidden until the first commit: before it WebKit shows a blank white page, cut sharp under the header.
+        PageHost(webView: page.tab.webView, shown: page.tab.pageURL != nil, onScrollSettled: sampleTop)
             .ignoresSafeArea(edges: .bottom)
+            .overlay {
+                if page.tab.pageURL == nil && page.tab.isLoading { ProgressView().controlSize(.large) }
+            }
+            // The header's colour runs a little over the page's top. Not a mask: masking the live page
+            // dropped frames while the sheet moved.
+            .overlay(alignment: .top) {
+                if let headerFill, !expanding {
+                    let color = Color(uiColor: headerFill)
+                    LinearGradient(colors: [color, color.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 16)
+                        .allowsHitTesting(false)
+                }
+            }
             .safeAreaInset(edge: .top, spacing: 0) { header }
-            .presentationDetents([Self.resting, .large], selection: $detent)
+            .presentationDetents(rising ? [Self.peek, Self.resting] : [Self.resting, .large], selection: $detent)
+            // No dimming at the peek, as before the page came in: the dimming then grows with the sheet instead of snapping on.
+            .presentationBackgroundInteraction(rising ? .enabled(upThrough: Self.peek) : .automatic)
+            .task {
+                guard rising else { return }
+                withAnimation(.smooth(duration: 0.4)) { detent = Self.resting } completion: { rising = false }
+            }
             // A scroll moves the page; only the header drags the sheet.
             .presentationContentInteraction(.scrolls)
-            .onChange(of: detent) { if detent == .large { open() } }
+            // Pulled to the top the page already fills the sheet: it becomes the tab at once, with no fold to wait for.
+            .onChange(of: detent) { if detent == .large, !expanding { becomeTab() } }
             .sheet(item: browser.sheetPage(at: depth + 1)) { LinkSheet(page: $0, depth: depth + 1) }
+            .task(id: TopSample(url: page.tab.pageURL, loading: page.tab.isLoading, painted: page.tab.hasPainted)) {
+                guard page.tab.pageURL != nil else { return topColor = nil }
+                // Again a moment later: the first paint comes after the commit, late styles after it.
+                for delay in [0.1, 0.5] {
+                    try? await Task.sleep(for: .seconds(delay))
+                    guard !Task.isCancelled else { return }
+                    sampleTop()
+                }
+            }
+    }
+
+    private struct TopSample: Equatable {
+        let url: URL?
+        let loading: Bool
+        let painted: Bool
+    }
+
+    private func sampleTop() {
+        let webView = page.tab.webView
+        guard webView.window != nil, page.tab.pageURL != nil, webView.bounds.width > 0 else { return }
+        let config = WKSnapshotConfiguration()
+        // A little below the edge: a page's top border or shadow line tinted the whole header.
+        config.rect = CGRect(x: 0, y: 4, width: webView.bounds.width, height: 6)
+        config.snapshotWidth = 32
+        config.afterScreenUpdates = false
+        webView.takeSnapshot(with: config) { image, _ in
+            guard let image, let color = Self.average(image) else { return }
+            withAnimation(.easeOut(duration: 0.25)) { topColor = color }
+        }
+    }
+
+    private static let colorContext = CIContext(options: [.workingColorSpace: NSNull()])
+
+    private static func average(_ image: UIImage) -> UIColor? {
+        guard let input = CIImage(image: image) else { return nil }
+        let mean = input.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: input.extent)])
+        var pixel = [UInt8](repeating: 0, count: 4)
+        colorContext.render(mean, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                            format: .RGBA8, colorSpace: nil)
+        return UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+    }
+
+    private var headerFill: UIColor? { page.tab.pageURL == nil ? nil : topColor ?? page.tab.toolbarColor }
+
+    private var headerScheme: ColorScheme {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard let headerFill, headerFill.getRed(&r, green: &g, blue: &b, alpha: &a) else { return colorScheme }
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.5 ? .dark : .light
     }
 
     private var header: some View {
@@ -65,6 +148,12 @@ struct LinkSheet: View {
         .frame(height: expanding ? 0 : nil, alignment: .top)
         .clipped()
         .opacity(expanding ? 0 : 1)
+        // In the page's own colour, as the iPad's bar: glass over a coloured page read as a band apart from it.
+        .background {
+            if let headerFill { Color(uiColor: headerFill).ignoresSafeArea() }
+        }
+        .environment(\.colorScheme, headerScheme)
+        .animation(.easeOut(duration: 0.25), value: headerFill)
     }
 
     /// Only Zen gives a choice worth a button; without it the arrow's own new tab is the one target.
@@ -222,25 +311,28 @@ struct LinkSheet: View {
         }
 
         func run(onto webView: WKWebView, moving: Bool) {
+            guard let window = shot.window else { return }
+            // On iPad the sheet floats in the middle, so it only fades. On iPhone the sheet's page grows onto
+            // the tab's page, which a side column may narrow.
+            var unfolded = CGAffineTransform.identity
+            if moving, UIDevice.current.userInterfaceIdiom == .phone, webView.window === window, page.width > 0 {
+                let target = Self.page(of: webView, in: window)
+                let scale = target.width / page.width
+                let mid = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+                unfolded = CGAffineTransform(translationX: target.minX - mid.x - scale * (page.minX - mid.x),
+                                             y: target.minY - mid.y - scale * (page.minY - mid.y))
+                    .scaledBy(x: scale, y: scale)
+            }
+            // Moving at once: waiting for the sheet first left the full page frozen for a moment.
+            UIView.animate(springDuration: 0.28, bounce: 0) { shot.transform = unfolded }
+            let start = ContinuousClock.now
             Task {
                 // The sheet can stay a few frames after its dismissal; the picture must outlast it.
                 for _ in 0..<30 where sheet?.presentingViewController != nil { try? await Task.sleep(for: .milliseconds(16)) }
-                guard let window = shot.window else { return }
-                // On iPad the sheet floats in the middle, so it only fades. On iPhone the sheet's page grows onto
-                // the tab's page, which a side column may narrow.
-                var unfolded = CGAffineTransform.identity
-                if moving, UIDevice.current.userInterfaceIdiom == .phone, webView.window === window, page.width > 0 {
-                    let target = Self.page(of: webView, in: window)
-                    let scale = target.width / page.width
-                    let mid = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
-                    unfolded = CGAffineTransform(translationX: target.minX - mid.x - scale * (page.minX - mid.x),
-                                                 y: target.minY - mid.y - scale * (page.minY - mid.y))
-                        .scaledBy(x: scale, y: scale)
-                }
                 // Opaque until nearly in place: faded sooner, the live page showed through twice; after the
                 // spring settles, the header lingered under the status bar.
-                UIView.animate(springDuration: 0.28, bounce: 0) { shot.transform = unfolded }
-                UIView.animate(withDuration: 0.12, delay: moving ? 0.22 : 0) { shot.alpha = 0 } completion: { _ in
+                let waited = (ContinuousClock.now - start) / .seconds(1)
+                UIView.animate(withDuration: 0.12, delay: moving ? max(0, 0.22 - waited) : 0) { shot.alpha = 0 } completion: { _ in
                     shot.removeFromSuperview()
                 }
             }
@@ -256,14 +348,40 @@ struct LinkSheet: View {
     /// The sheet tab's web view. A tab made of it takes it into its own host, so this one lets go only of its own.
     private struct PageHost: UIViewRepresentable {
         let webView: WKWebView
+        let shown: Bool
+        /// After a scroll comes to rest: the page's top edge, which the header matches, may have changed.
+        let onScrollSettled: () -> Void
+
+        final class Coordinator {
+            var watch: NSKeyValueObservation?
+            var settle: DispatchWorkItem?
+        }
+
+        func makeCoordinator() -> Coordinator { Coordinator() }
 
         func makeUIView(context: Context) -> UIView {
             let container = UIView()
             container.backgroundColor = .systemBackground
+            container.alpha = shown ? 1 : 0
             return container
         }
 
         func updateUIView(_ container: UIView, context: Context) {
+            let coordinator = context.coordinator
+            let settled = onScrollSettled
+            if coordinator.watch == nil {
+                coordinator.watch = webView.scrollView.observe(\.contentOffset) { _, _ in
+                    MainActor.assumeIsolated {
+                        coordinator.settle?.cancel()
+                        let work = DispatchWorkItem(block: settled)
+                        coordinator.settle = work
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
+                    }
+                }
+            }
+            if container.alpha != (shown ? 1 : 0) {
+                UIView.animate(withDuration: 0.25) { container.alpha = shown ? 1 : 0 }
+            }
             guard webView.superview == nil || webView.superview === container || webView.window == nil else { return }
             if webView.superview !== container {
                 webView.frame = container.bounds
@@ -273,13 +391,35 @@ struct LinkSheet: View {
             }
         }
 
-        static func dismantleUIView(_ container: UIView, coordinator: ()) {
+        static func dismantleUIView(_ container: UIView, coordinator: Coordinator) {
+            coordinator.watch = nil
+            coordinator.settle?.cancel()
             for case let webView as WKWebView in container.subviews { webView.removeFromSuperview() }
         }
     }
 }
 
+/// The link sheet while a link is held: the same sheet, at a peek, that the glance then grows.
+struct LinkPeekSheet: View {
+    /// Over the whole bar, and high enough to read as the sheet coming (owner's call).
+    static let peek: CGFloat = 200
+
+    var body: some View {
+        Color.clear
+            .presentationDetents([.height(Self.peek)])
+            .presentationDragIndicator(.visible)
+            // The finger is still on the page: no dimming. Still swipeable, so a hold whose end got lost leaves no stuck sheet.
+            .presentationBackgroundInteraction(.enabled)
+    }
+}
+
 extension BrowserModel {
+    /// The first link sheet: up for a held link's peek and for any sheet page.
+    var linkSheetShown: Binding<Bool> {
+        Binding(get: { !self.sheetPages.isEmpty || self.linkPeek != .none },
+                set: { if !$0 { self.linkPeek = .none; self.closeSheetPages() } })
+    }
+
     /// The sheet page at a depth of the stack; closing one closes those above it.
     func sheetPage(at depth: Int) -> Binding<SheetPage?> {
         Binding(get: { self.sheetPages.indices.contains(depth) ? self.sheetPages[depth] : nil },

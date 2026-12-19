@@ -7,7 +7,11 @@ The link sheet shows a live page over the current one, for a glance at a long-pr
 ## ADDED Requirements
 
 ### Requirement: A page in the link sheet is a full page
-A page in the link sheet SHALL behave as a tab's page: content blocking, add-ons (regular pages only), password autofill, and links to other apps that ask first. It SHALL NOT appear in the deck while in the sheet.
+A page in the link sheet SHALL behave as a tab's page: content blocking, add-ons (regular pages only), password autofill, and links to other apps that ask first. It SHALL NOT appear in the deck while in the sheet. Add-ons SHALL know it as a tab from the moment it opens: their scripts run on it, and Dark Reader, getting no answer for an unknown tab, left the page in its dark waiting style.
+
+#### Scenario: Dark Reader in the sheet
+- **WHEN** Dark Reader is on and switched off for a site, and a link to that site opens in the sheet
+- **THEN** the page shows in its own colours, as it does in a tab
 
 #### Scenario: Ads blocked in the sheet
 - **WHEN** a page with ads opens in the link sheet and blocking is on for that site
@@ -27,8 +31,31 @@ Rejected: a plain upward arrow (read as "pull the sheet up"); a bottom bar with 
 - **THEN** the page becomes the tab in front, as with the open-as-tab button
 
 #### Scenario: Sheet unfolds into the tab
-- **WHEN** on iPhone the page opens as a workspace tab
+- **WHEN** on iPhone the user taps the open-as-tab button for a workspace tab
 - **THEN** the sheet rises to the top, its header folds away, the live page fills it, and it hands over to the tab with no black frame and no blurred tab between; with Reduce Motion it hands over without the fold
+
+#### Scenario: Pulled to the top hands over at once
+- **WHEN** the user pulls the sheet to the top
+- **THEN** the page becomes the tab as soon as the sheet settles there, with no fold and no pause on the full sheet
+
+Rejected: folding the header after a pull, and waiting for the sheet to leave before the hand-over moves; together they held the full sheet on screen for about a second (owner, 2026-12-19).
+
+### Requirement: The sheet's page blends into its header
+Until the page in the sheet first commits, the sheet SHALL show its own glass with a spinner while loading, never WebKit's blank white page; the page SHALL fade in at the commit. Once the page commits, the header SHALL be filled with the colour along the page's top edge, sampled again when a scroll comes to rest, falling back to the theme-color or page background; its controls SHALL follow that fill's lightness. The fill SHALL run a little over the page's top edge.
+
+Rejected: the header as plain glass over a coloured page, which read as a band apart from it; the theme-color or page background alone, which often differ from the page's own top bar; a fade at the page's foot, whose start could not be seen on a dark page (owner, 2026-12-19). A mask on the live page dropped frames while the sheet moved.
+
+#### Scenario: Slow page in the sheet
+- **WHEN** a glance opens a page that takes seconds to answer
+- **THEN** the sheet shows its glass and a spinner, and the page fades in when it commits
+
+#### Scenario: Dark page header
+- **WHEN** the page in the sheet has a dark band at its top
+- **THEN** the header takes the band's colour with light controls, and no line shows between them
+
+#### Scenario: Scrolled past the band
+- **WHEN** the user scrolls the band away and the page comes to rest
+- **THEN** the header takes the colour now at the page's top
 
 ### Requirement: Choosing where the page opens
 Only with Zen workspaces, the workspace button SHALL show the target's emoji, or its first letter without one; a plain tap SHALL open an Open in menu listing every workspace by full name, the target checked. For a glance the menu SHALL start with This Tab. Choosing an item SHALL change the target only.
@@ -104,17 +131,19 @@ On iPad, a held link SHALL open its glance only when the finger lifts within a f
 - **THEN** the glance opens as the finger lifts
 
 ### Requirement: A held link shows the sheet coming
-On iPhone, a still hold on a web link in the tab in front SHALL make the sheet's top rise slowly from the bottom edge; the glance SHALL open once the peek has risen and slide up over it. A hold that lifts, moves or turns out not to be on a link SHALL drop the peek. The page SHALL NOT load before the long press opens the glance.
+On iPhone, a still hold on a web link in the tab in front SHALL bring up the link sheet itself, empty, at a low peek; once it has risen, the long press SHALL grow that same sheet into the glance. If the long press comes before any peek started, a short peek SHALL rise first, so the sheet never springs up at once. A hold that lifts, moves or turns out not to be on a link SHALL drop the peek. The peek SHALL come about 0.4 s after the finger lands, when Safari's link preview comes; a finger lifted sooner opens the link as a tap. The system asks for the link's menu about 0.18 s in, and acting on that ask made the sheet come at once (owner, 2026-12-19). The page SHALL NOT load before the long press opens the glance.
 
 #### Scenario: Hold to open
 - **WHEN** on iPhone the user holds a link still
-- **THEN** the sheet's top rises from the bottom edge, and the glance's sheet takes its place
+- **THEN** the sheet peeks up from the bottom edge, then rises smoothly into the glance, the dimming growing with it, with no second sheet sliding over it
 
 #### Scenario: Hold called off
-- **WHEN** on iPhone the user holds a link briefly and lifts before the long press, or starts scrolling
-- **THEN** the peek drops back and no sheet opens
+- **WHEN** on iPhone the user holds a link briefly and lifts before the long press, lifts while the sheet still peeks, or starts scrolling
+- **THEN** the peeking sheet slides back down and no page loads
 
-Rejected: loading the link during the hold, so the sheet would open with the page ready; a hold the user then calls off would already have sent the request.
+On a phone the hold's own peek did not show and the sheet opened at once, unlike the simulator; the cause is not known, so the late peek covers it (owner, 2026-12-19).
+
+Rejected: a peek drawn apart from the sheet, which the real sheet then slid up over and read as a second sheet (owner, 2026-12-19); loading the link during the hold, so the sheet would open with the page ready; a hold the user then calls off would already have sent the request.
 
 Rejected: a preview with a menu, the glance opening on a tap on the preview (two steps for the common case).
 

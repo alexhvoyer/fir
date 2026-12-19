@@ -321,10 +321,16 @@ timing, sync.
 - `sim` Long-press a linked picture (a Wikipedia infobox image): "..." offers Save Image, iOS asks once for add-only
   access, and the picture lands in Photos. A text link has no Save Image.
 - `sim` iPad: hold a link and drag it away: no sheet opens. Hold and lift without moving: the glance opens.
-- `phone` iPhone: hold a link still: the sheet's top rises slowly, then the glance slides over it. Lift early or start
-  scrolling: the peek drops. Hold plain text or a video: no peek.
-- `phone` Pull a glance to the top, and tap its arrow: the header folds away, the live page fills the screen and
-  becomes the tab with no black or blurred frame and nothing loading in from below.
+- `phone` iPhone: hold a link still: the sheet peeks up, then the same sheet rises smoothly into the glance (no jump,
+  the dimming grows with it), no second sheet over it. Lift early, also while the sheet peeks, or start scrolling: the peeking sheet slides down and the link stays unopened.
+  A hold a bit shorter than Safari's preview (about 0.4 s) opens the link as a plain tap, with no sheet. Hold plain text or a video: no peek. The sheet never springs up without a peek first.
+- `phone` Pull a glance to the top: it becomes the tab as soon as it settles, with no pause on the full sheet. Tap its
+  arrow: the header folds away, the live page fills the screen and becomes the tab with no black or blurred frame.
+- `sim` A slow page in a glance: glass and a spinner, never a white page, then the page fades in. A page with a dark
+  top bar (rfc-editor.org): the header takes its colour with light controls, no line between; scrolled past it and
+  at rest, the header follows the new top. The page runs to the screen's foot with no fade.
+- `phone` With Dark Reader on and switched off for a site, a glance of that site shows its own light colours, the same
+  as after opening it as a tab.
 - `sim` Signed in to Zen, a glance shows the workspace button; Open in > This Tab then the arrow loads the page in the
   tab it came from.
 - `phone` A glance in a private tab has no workspace button, and the arrow opens a private tab.

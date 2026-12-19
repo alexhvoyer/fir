@@ -680,12 +680,24 @@ extension BrowserTab: WKUIDelegate {
         guard let url = elementInfo.linkURL, ["http", "https"].contains(url.scheme?.lowercased()), let model else { return nil }
         let page = pageURL
         let lookup = Task { [weak self] in await self?.pressedImage(url) }
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if phone, let pressWatch {
+            // The menu is asked for ~180 ms in, long before Safari's preview: wait as long as Safari, or a held tap opened the sheet.
+            try? await Task.sleep(until: pressWatch.downAt + BrowserModel.linkHold + .milliseconds(50), clock: .continuous)
+            // A started peek counts as held: presenting it cancels the page's touch.
+            guard pressWatch.isStill || (model.linkPeek != .none && !pressWatch.lifted) else { return nil }
+        }
         let open = { [weak self] in
             // On iPad this runs at lift: the tab may have been left or its private space locked meanwhile.
             guard let self, !(isPrivate && model.privateLocked), model.selected === self || model.isSheetPage(self) else { return }
             let tab = model.sheetTab(url, in: spaceID)
             model.glance(tab, from: self)
             Task { if let image = await lookup.value { tab.linkImage = LinkImage(url: image, page: page) } }
+        }
+        if model.linkPeek == .none, phone, model.selected === self, model.sheetPages.isEmpty {
+            // The hold's own peek missed on a phone, and the sheet sprang up at once: it peeks briefly now instead.
+            model.linkPeekRisen = .now + BrowserModel.lateLinkPeekRise
+            withAnimation(.easeOut(duration: BrowserModel.lateLinkPeekRise / .seconds(1))) { model.linkPeek = .rising }
         }
         // On iPad a held link may become a drag: the glance waits for the finger to lift where it went down.
         if UIDevice.current.userInterfaceIdiom == .pad, let pressWatch, pressWatch.isDown {
@@ -695,6 +707,8 @@ extension BrowserTab: WKUIDelegate {
             model.linkPeek = .opening
             Task {
                 try? await Task.sleep(until: model.linkPeekRisen, clock: .continuous)
+                // A lift while it peeked dropped it: the link stays unopened.
+                guard model.linkPeek == .opening else { return }
                 open()
                 if model.linkPeek == .opening { withAnimation(.snappy(duration: 0.25)) { model.linkPeek = .none } }
             }
@@ -716,7 +730,7 @@ extension BrowserTab: WKUIDelegate {
             let script = "const p = window.firPressed; return p && performance.now() - p.at < 500 ? p.link?.href ?? null : null"
             let href = try? await webView.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .defaultClient) as? String
             // Taps and scrolls end sooner, so they never show it.
-            try? await Task.sleep(for: .milliseconds(150))
+            if let pressWatch { try? await Task.sleep(until: pressWatch.downAt + BrowserModel.linkHold, clock: .continuous) }
             guard !Task.isCancelled, pressWatch?.isStill == true, let href, let scheme = URL(string: href)?.scheme?.lowercased(),
                   ["http", "https"].contains(scheme) else { return }
             model.linkPeekRisen = .now + BrowserModel.linkPeekRise
@@ -727,7 +741,12 @@ extension BrowserTab: WKUIDelegate {
     private func holdEnded() {
         holdTask?.cancel()
         holdTask = nil
-        guard let model, model.linkPeek == .rising else { return }
+        guard let model else { return }
+        // Lifted before the sheet grew: it slides back down, as a hold let go early.
+        if model.linkPeek == .opening, pressWatch?.lifted == true {
+            return withAnimation(.snappy(duration: 0.25)) { model.linkPeek = .none }
+        }
+        guard model.linkPeek == .rising else { return }
         // The long press cancels the touch a moment before the glance opens: it may still take the peek over.
         Task {
             try? await Task.sleep(for: .milliseconds(250))
@@ -1170,11 +1189,16 @@ final class BrowserModel {
     @ObservationIgnored var barCapsuleFrame: CGRect?
     /// Pages in the link sheet, each over the last: glances from link previews, or one link from another app.
     /// Their tabs are not in `tabs` until opened as one.
-    private(set) var sheetPages: [SheetPage] = []
-    /// A held link on iPhone: the sheet's top peeks up until the long press opens it or the finger lets go.
+    private(set) var sheetPages: [SheetPage] = [] {
+        didSet { ExtensionManager.shared.sheetTabsChanged(to: sheetPages.map(\.tab)) }
+    }
+    /// A held link on iPhone: the link sheet itself peeks up until the long press grows it or the finger lets go.
     var linkPeek = LinkPeek.none
-    enum LinkPeek { case none, rising, opening, covered }
+    enum LinkPeek { case none, rising, opening }
     static let linkPeekRise = Duration.milliseconds(600)
+    /// How long a link is held before the sheet comes: Safari's preview comes at about this time.
+    static let linkHold = Duration.milliseconds(400)
+    static let lateLinkPeekRise = Duration.milliseconds(300)
     var linkPeekRisen = ContinuousClock.Instant.now
     struct SheetPage: Identifiable {
         let tab: BrowserTab
@@ -1183,6 +1207,8 @@ final class BrowserModel {
         var target: SheetTarget
         /// The target it started with, offered in the menu even when it is no Zen workspace.
         let home: SheetTarget
+        /// Opened in the sheet that peeked for its hold: the page starts at the peek and the sheet rises from there.
+        var fromPeek = false
         var id: BrowserTab.ID { tab.id }
     }
     /// Where Open puts a sheet page: back in the tab it came from, or as a new tab of a workspace.
@@ -1686,15 +1712,10 @@ final class BrowserModel {
         let origin = isSheetPage(source) ? sheetPages.first { $0.tab === source }?.source : source
         sheetPages.last?.tab.existingWebView?.pauseAllMediaPlayback(completionHandler: nil)
         if sheetPages.count >= 5 { release(sheetPages.removeLast()) }
-        sheetPages.append(SheetPage(tab: tab, source: origin, target: .space(source.spaceID), home: .space(source.spaceID)))
-        // The sheet slides up over the peek and takes its place; the peek goes once it is covered.
-        if linkPeek == .rising || linkPeek == .opening {
-            linkPeek = .covered
-            Task {
-                try? await Task.sleep(for: .milliseconds(600))
-                if linkPeek == .covered { linkPeek = .none }
-            }
-        }
+        sheetPages.append(SheetPage(tab: tab, source: origin, target: .space(source.spaceID), home: .space(source.spaceID),
+                                    fromPeek: sheetPages.isEmpty && linkPeek != .none))
+        // The peeking sheet stays up and grows into the glance.
+        linkPeek = .none
     }
 
     func setTarget(_ target: SheetTarget, at depth: Int) {
@@ -2277,6 +2298,10 @@ struct LinkImage {
 final class PressWatch: UIGestureRecognizer {
     private(set) var isDown = false
     private(set) var moved = false
+    /// When the finger went down, to hold a long press to the system's own time.
+    private(set) var downAt = ContinuousClock.now
+    /// The finger left the glass in this press; a cancel, such as a sheet coming up, is no lift.
+    private(set) var lifted = false
     var isStill: Bool { isDown && !moved }
     /// Runs when the finger lifts within a few points of where it went down; a move or a cancel drops it.
     var onLift: (() -> Void)?
@@ -2295,6 +2320,8 @@ final class PressWatch: UIGestureRecognizer {
         guard let touch = touches.first, event.allTouches?.count == 1 else { return drop() }
         isDown = true
         moved = false
+        downAt = .now
+        lifted = false
         onLift = nil
         start = touch.location(in: view)
         onDown?()
@@ -2310,6 +2337,7 @@ final class PressWatch: UIGestureRecognizer {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        lifted = true
         let lift = onLift
         drop()
         lift?()

@@ -153,7 +153,6 @@ struct BrowserView: View {
         }
         // Outside the keyboard-ignoring area too, so the field rides on the keyboard.
         .overlay { inlineSearchView }
-        .overlay(alignment: .bottom) { LinkPeekView(shown: browser.linkPeek != .none) }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardShown = true
         }
@@ -1468,25 +1467,6 @@ private struct NewTabPlaceholder: View {
     }
 }
 
-/// The link sheet's top, peeking up from the bottom edge while a link is held.
-private struct LinkPeekView: View {
-    let shown: Bool
-    private static let height: CGFloat = 280
-    /// Over the whole bar, and high enough to read as the sheet coming (owner's call).
-    private static let peek: CGFloat = 200
-
-    var body: some View {
-        UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous)
-            .fill(Color(.systemBackground))
-            .overlay(alignment: .top) { Capsule().fill(.tertiary).frame(width: 36, height: 5).padding(.top, 5) }
-            .shadow(color: .black.opacity(0.18), radius: 16)
-            .frame(height: Self.height)
-            .offset(y: shown ? Self.height - Self.peek : Self.height + 24)
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
-    }
-}
-
 private struct PageVeil {
     let id = UUID()
     let image: UIImage?
@@ -1561,8 +1541,8 @@ extension BrowserTab {
     /// over the deck as a page grew.
     var drawnSideFill: Color { hasPainted || loadFailure != nil ? sideFill : Color(.systemGroupedBackground) }
 
-    /// Behind the iPad's top bar: the theme-color, else what is beside the page.
-    private var toolbarColor: UIColor? {
+    /// Behind the iPad's top bar and the link sheet's header: the theme-color, else what is beside the page.
+    var toolbarColor: UIColor? {
         guard hasPainted, loadFailure == nil, url != nil else { return nil }
         return pageThemeColor ?? pageBackground
     }
@@ -1972,7 +1952,10 @@ private struct PageView: View {
                 .background(SheetLeaving(action: onSearchLeave))
                 .modifier(ZoomFromSource(id: mode == .edit ? "address" : nil, namespace: sheetSource))
         }
-        .sheet(item: browser.sheetPage(at: 0)) { LinkSheet(page: $0, depth: 0) }
+        // One sheet from the hold's peek to the glance: a peek drawn apart was covered by a second sheet sliding up.
+        .sheet(isPresented: browser.linkSheetShown) {
+            if let page = browser.sheetPages.first { LinkSheet(page: page, depth: 0).id(page.id) } else { LinkPeekSheet() }
+        }
         .sheet(item: $intelligenceSearch) { request in
             IntelligenceSearchView(request: request) { url in
                 intelligenceSearch = nil
