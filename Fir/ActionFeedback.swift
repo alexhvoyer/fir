@@ -12,7 +12,8 @@ enum ActionFeedback {
         var title: String {
             switch self {
             case .linkCopied: String(localized: "Link Copied")
-            case .pinned: String(localized: "Pinned")
+            // Its own key: "Pinned" is also the section title, plural in Russian and Spanish.
+            case .pinned: String(localized: "feedback.pinned", defaultValue: "Pinned")
             case .unpinned: String(localized: "Unpinned")
             case .bookmarked: String(localized: "Bookmark Added")
             case .unbookmarked: String(localized: "Bookmark Removed")

@@ -13457,7 +13457,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Акцент «Хвоя» по умолчанию; «Системная» оставляет Fir без цвета."
+            "value" : "Акцент «Хвоя» по умолчанию; «Системный» оставляет Fir без цвета."
           }
         }
       }
@@ -22139,6 +22139,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zen попросит подтвердить на компьютере, а затем закроет там вкладки этого пространства."
+          }
+        }
+      }
+    },
+    "feedback.pinned" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angeheftet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinned"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fijada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épinglé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fissato"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закреплено"
           }
         }
       }
