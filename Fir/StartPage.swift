@@ -286,6 +286,7 @@ struct StartPage: View {
             .foregroundStyle(.secondary)
             Button("Sign In") { showSignIn = true }
                 .buttonStyle(.glassProminent)
+                .modifier(ProminentLabel())
                 .padding(.top, 4)
         }
         .padding(16)
@@ -459,8 +460,11 @@ struct StartPageRowToggles: View {
     @AppStorage(SettingsKey.startPageRecent) private var recent = true
 
     var body: some View {
-        Toggle("Bookmarks", isOn: $bookmarks)
-        Toggle("Frequently Visited", isOn: $frequent)
-        Toggle("Recently Visited", isOn: $recent)
+        Group {
+            Toggle("Bookmarks", isOn: $bookmarks)
+            Toggle("Frequently Visited", isOn: $frequent)
+            Toggle("Recently Visited", isOn: $recent)
+        }
+        .toggleStyle(AccentSwitch())
     }
 }

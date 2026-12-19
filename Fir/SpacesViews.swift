@@ -580,6 +580,7 @@ struct PrivateLockedPage: View {
             Text("Private Tabs Are Locked").font(.brandHeading(.title3))
             Button("Unlock") { Task { await browser.unlockPrivate() } }
                 .buttonStyle(.glassProminent)
+                .modifier(ProminentLabel())
             if offersLeave {
                 Button("Go to Tabs") { browser.leavePrivate() }
             }

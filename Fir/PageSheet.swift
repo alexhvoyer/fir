@@ -134,6 +134,7 @@ struct PageSheet: View {
                 Text("Its cookies and data on this iPhone are removed, so you're signed out of it.")
             }
         }
+        .toggleStyle(AccentSwitch())
         .presentationDetents(centered ? [.large] : [.medium, top], selection: centered ? .constant(.large) : $detent)
         .task { languages = await LanguageAvailability().supportedLanguages }
     }

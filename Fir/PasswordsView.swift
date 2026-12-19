@@ -23,6 +23,7 @@ struct PasswordsView: View {
                     } actions: {
                         Button("Unlock") { Task { await unlock() } }
                             .buttonStyle(.glassProminent)
+                            .modifier(ProminentLabel())
                     }
                     .listRowBackground(Color.clear)
                 }

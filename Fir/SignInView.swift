@@ -27,6 +27,7 @@ struct SignInView: View {
                     } actions: {
                         Button("Try Again") { Task { await load() } }
                             .buttonStyle(.glassProminent)
+                            .modifier(ProminentLabel())
                     }
                 } else {
                     ProgressView()

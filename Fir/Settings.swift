@@ -246,7 +246,7 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// The tint for links, controls and selection. Pine unless the user picks another.
+/// The tint for links, controls and selection. Pine unless the user picks another; System is no colour at all.
 enum Accent: String, CaseIterable, Identifiable {
     case system, pine, purple, pink, green, teal
 
@@ -264,10 +264,10 @@ enum Accent: String, CaseIterable, Identifiable {
         }
     }
 
-    /// nil keeps the system's own accent.
+    /// System is the text colour, black or white, not iOS blue: Fir has no app-wide blue to fall back to (owner, 2026-12-19).
     var color: Color? {
         switch self {
-        case .system: nil
+        case .system: .primary
         case .pine: Palette.pine
         case .purple: .purple
         case .pink: .pink
@@ -278,10 +278,28 @@ enum Accent: String, CaseIterable, Identifiable {
 
     /// UIKit-drawn parts, such as list row icons, follow the window's tint, which SwiftUI's tint never sets.
     @MainActor static func apply(_ accent: Accent) {
-        let color = accent.color.map(UIColor.init)
+        let color = accent == .system ? UIColor.label : accent.color.map(UIColor.init)
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             for window in scene.windows { window.tintColor = color }
         }
+    }
+}
+
+/// Switches take the accent, but with System they keep iOS green: a white switch on in dark appearance hid its knob.
+struct AccentSwitch: ToggleStyle {
+    @AppStorage(SettingsKey.accent) private var accent = Accent.pine
+
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration).toggleStyle(.switch).tint(accent == .system ? .green : accent.color)
+    }
+}
+
+/// A filled button's label: white on an accent, but with System the fill is black or white, so the label takes the background colour.
+struct ProminentLabel: ViewModifier {
+    @AppStorage(SettingsKey.accent) private var accent = Accent.pine
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(accent == .system ? Color(uiColor: .systemBackground) : .white)
     }
 }
 

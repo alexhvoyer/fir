@@ -68,6 +68,7 @@ struct WhatsNewView: View {
                     .frame(maxWidth: .infinity, minHeight: 52)
             }
             .buttonStyle(.glassProminent)
+            .modifier(ProminentLabel())
             .padding(.horizontal, 24)
             .padding(.bottom, 12)
         }

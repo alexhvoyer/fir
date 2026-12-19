@@ -1569,6 +1569,7 @@ private struct LoadFailurePage: View {
         } actions: {
             Button("Try Again") { tab.retryFailedLoad() }
                 .buttonStyle(.borderedProminent)
+                .modifier(ProminentLabel())
             if tab.pageURL != nil { Button("Back to Page") { tab.dismissLoadFailure() } }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

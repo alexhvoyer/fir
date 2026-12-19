@@ -64,6 +64,7 @@ struct FirApp: App {
                     }
                         .environment(account)
                         .tint(accent.color)
+                        .toggleStyle(AccentSwitch())
                 }
                 // On the windows rather than preferredColorScheme: that left an open sheet in the old
                 // theme, and going back to System kept the last explicit one.

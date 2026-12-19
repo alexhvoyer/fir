@@ -91,6 +91,7 @@ struct LockScreen: View {
             if lock.isLocked {
                 Button("Unlock") { Task { await lock.unlock() } }
                     .buttonStyle(.glassProminent)
+                    .modifier(ProminentLabel())
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

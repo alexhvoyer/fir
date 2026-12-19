@@ -41,6 +41,7 @@ struct SettingsView: View {
         }
         // The sheet's own edge swipe closed all of Settings from a subpage; there it now goes back.
         .interactiveDismissDisabled(!path.isEmpty)
+        .toggleStyle(AccentSwitch())
     }
 
     @ViewBuilder private var sections: some View {
@@ -142,33 +143,33 @@ extension SettingsView.Page {
         }
     }
 
-    fileprivate var icon: (symbol: String, color: Color) {
+    /// Outline symbols in the accent colour, without the old coloured tiles (owner, 2026-12-19).
+    fileprivate var symbol: String {
         switch self {
-        case .general: ("gearshape", .gray)
-        case .search: ("magnifyingglass", .blue)
-        case .appearance: ("circle.lefthalf.filled", .indigo)
-        case .sync: ("arrow.triangle.2.circlepath", .orange)
-        case .workspaces: ("square.grid.2x2.fill", .mint)
-        case .tabs: ("square.on.square", Palette.pine)
-        case .history: ("clock", .teal)
-        case .passwords: ("key.fill", .gray)
-        case .downloads: ("arrow.down.circle.fill", .blue)
-        case .privacy: ("hand.raised.fill", .green)
-        case .extensions: ("puzzlepiece.extension.fill", .purple)
+        case .general: "gearshape"
+        case .search: "magnifyingglass"
+        case .appearance: "paintpalette"
+        case .sync: "arrow.triangle.2.circlepath"
+        case .workspaces: "square.grid.2x2"
+        case .tabs: "square.on.square"
+        case .history: "clock.arrow.circlepath"
+        case .passwords: "key"
+        case .downloads: "arrow.down.circle"
+        case .privacy: "hand.raised"
+        case .extensions: "puzzlepiece.extension"
         }
     }
 }
 
-/// A settings page's symbol on its coloured tile, as in the iOS Settings app.
+/// A settings page's symbol, tinted with the accent colour the user picked.
 private struct PageIcon: View {
     let page: SettingsView.Page
 
     var body: some View {
-        Image(systemName: page.icon.symbol)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.white)
+        Image(systemName: page.symbol)
+            .font(.body)
+            .foregroundStyle(.tint)
             .frame(width: 28, height: 28)
-            .background(page.icon.color.gradient, in: .rect(cornerRadius: 7))
     }
 }
 

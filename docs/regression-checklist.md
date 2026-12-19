@@ -426,6 +426,8 @@ timing, sync.
 - `sim` Search Settings (bottom of the main page on iPhone, top on iPad): `vibration` shows Haptics under General,
   `cookie` shows Hide Cookie Pop-ups under Privacy & Security; a result opens its page, the edge swipe comes back to
   the same results, Cancel brings the sections back, nonsense shows No Results. Signed out, `workspace` finds nothing.
+- `sim` Settings page icons are accent outlines without tiles; Appearance > Accent Color Purple turns them purple at once.
+- `sim` Accent Color System, dark: icons, links and the loading line are white, switches on are green, What's New Continue is white with dark text; light: the same in black.
 - `sim` Search > Search Engine Kagi: typing shows Kagi Suggestions. Add Search Engine: an address without `%s` says
   DuckDuckGo is used meanwhile; `https://html.duckduckgo.com/html/?q=%s` with `fir & tree #1` searches for exactly
   that. Going back with no address drops the new engine, also with the name field still focused and when the whole
