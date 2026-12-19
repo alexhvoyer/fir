@@ -1043,46 +1043,6 @@
     "99+" : {
       "shouldTranslate" : false
     },
-    "A default workspace" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Standard-Arbeitsbereich"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un espacio predeterminado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un espace par défaut"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uno spazio predefinito"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um espaço padrão"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Пространство по умолчанию"
-          }
-        }
-      }
-    },
     "A demo of the tab gestures" : {
       "localizations" : {
         "de" : {
@@ -1806,6 +1766,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ссылка или имя дополнения, например darkreader"
+          }
+        }
+      }
+    },
+    "Added to Essentials" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Essentials hinzugefügt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadido a Essentials"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouté aux Essentials"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiunto a Essentials"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionado aos Essentials"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавлено в основное"
           }
         }
       }
@@ -2890,6 +2890,86 @@
         }
       }
     },
+    "Bookmark Added" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesezeichen hinzugefügt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcador añadido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marque-page ajouté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segnalibro aggiunto"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorito adicionado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закладка добавлена"
+          }
+        }
+      }
+    },
+    "Bookmark Removed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lesezeichen entfernt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcador eliminado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marque-page supprimé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segnalibro rimosso"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorito removido"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закладка удалена"
+          }
+        }
+      }
+    },
     "Bookmarks" : {
       "localizations" : {
         "de" : {
@@ -3610,46 +3690,6 @@
         }
       }
     },
-    "Clear a workspace" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arbeitsbereich leeren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vaciar un espacio"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vider un espace"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Svuota uno spazio"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Limpar um espaço"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Очистка пространства"
-          }
-        }
-      }
-    },
     "Clear all website data?" : {
       "localizations" : {
         "de" : {
@@ -3896,42 +3936,42 @@
         }
       }
     },
-    "Close All empties a Zen workspace and keeps its pins." : {
+    "Close Search" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle schließen leert einen Zen-Arbeitsbereich, Angeheftete bleiben."
+            "value" : "Suche schließen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cerrar todas vacía un espacio de Zen y conserva sus fijadas."
+            "value" : "Cerrar búsqueda"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tout fermer vide un espace Zen et garde ses épinglés."
+            "value" : "Fermer la recherche"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chiudi tutti svuota uno spazio Zen e tiene i fissati."
+            "value" : "Chiudi ricerca"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fechar Todas esvazia um espaço do Zen e mantém as fixadas."
+            "value" : "Fechar Busca"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Закрыть все» очищает пространство Zen, закреплённые остаются."
+            "value" : "Закрыть поиск"
           }
         }
       }
@@ -5936,46 +5976,6 @@
         }
       }
     },
-    "Essentials and pins stand beside the deck when upright too." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Essentials und Angeheftete stehen auch hochkant neben den Tabs."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Essentials y fijadas quedan junto a las pestañas también en vertical."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Essentials et épinglés restent à côté des onglets, aussi en portrait."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Essentials e fissati stanno accanto ai pannelli anche in verticale."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Essentials e fixadas ficam ao lado das abas também na vertical."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Основное и закреплённые стоят сбоку от вкладок и в портретной ориентации."
-          }
-        }
-      }
-    },
     "Exchange messages with other apps" : {
       "localizations" : {
         "de" : {
@@ -6296,46 +6296,6 @@
         }
       }
     },
-    "Extensions at hand" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erweiterungen griffbereit"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extensiones a mano"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extensions à portée de main"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estensioni a portata di mano"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extensões à mão"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Расширения под рукой"
-          }
-        }
-      }
-    },
     "Face ID" : {
       "localizations" : {
         "de" : {
@@ -6576,6 +6536,46 @@
         }
       }
     },
+    "Find any setting from the field at the foot of Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finde jede Einstellung über das Feld unten in den Einstellungen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encuentra cualquier ajuste desde el campo al pie de Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouvez n’importe quel réglage depuis le champ en bas de Réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trova qualsiasi impostazione dal campo in fondo alle impostazioni."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontre qualquer ajuste pelo campo no fim dos Ajustes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Любую настройку можно найти через поле внизу настроек."
+          }
+        }
+      }
+    },
     "Find on Page" : {
       "localizations" : {
         "de" : {
@@ -6772,6 +6772,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fir не удалось прочитать результаты. Если поисковик просит подтвердить, что вы человек, ответьте там и попробуйте снова."
+          }
+        }
+      }
+    },
+    "Fir green" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir-Grün"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verde Fir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vert Fir"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verde Fir"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verde Fir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зелёный Fir"
           }
         }
       }
@@ -7416,46 +7456,6 @@
         }
       }
     },
-    "Free memory from the tabs button; a moon marks unloaded tabs." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib über die Tab-Taste Speicher frei; ein Mond markiert entladene Tabs."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libera memoria desde el botón de pestañas; una luna marca las suspendidas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libérez de la mémoire depuis le bouton des onglets ; une lune marque les onglets déchargés."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libera memoria dal pulsante dei pannelli; una luna segna quelli scaricati."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libere memória pelo botão de abas; uma lua marca as descarregadas."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Освободите память через кнопку вкладок; луна отмечает выгруженные."
-          }
-        }
-      }
-    },
     "Frequently Visited" : {
       "localizations" : {
         "de" : {
@@ -7692,6 +7692,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Получаю первые сведения"
+          }
+        }
+      }
+    },
+    "Glance at a link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blick auf einen Link"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vistazo a un enlace"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperçu d’un lien"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sbircia un link"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espie um link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Взгляд на ссылку"
           }
         }
       }
@@ -9176,6 +9216,46 @@
         }
       }
     },
+    "Link Copied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link kopiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace copiado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lien copié"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link copiato"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link Copiado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылка скопирована"
+          }
+        }
+      }
+    },
     "Links from other apps and tabs sent from Zen open in this workspace, even with a private tab in front. It takes the place of this iPhone's own tabs; their pins come back when you pick None." : {
       "localizations" : {
         "de" : {
@@ -9216,42 +9296,122 @@
         }
       }
     },
-    "Links from other apps open in the Zen workspace you pick." : {
+    "Links from other apps open in a sheet over your page. Tap the arrow or pull the sheet up to keep the page as a tab; swipe down to close it. Off, they open as a new tab." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Links aus anderen Apps öffnen im gewählten Zen-Arbeitsbereich."
+            "value" : "Links aus anderen Apps öffnen sich in einem Fenster über deiner Seite. Tippe auf den Pfeil oder zieh das Fenster hoch, um die Seite als Tab zu behalten; wisch nach unten, um es zu schließen. Aus: Sie öffnen sich als neuer Tab."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los enlaces de otras apps se abren en el espacio de Zen que elijas."
+            "value" : "Los enlaces de otras apps se abren en una hoja sobre tu página. Toca la flecha o desliza la hoja hacia arriba para conservar la página como pestaña; desliza hacia abajo para cerrarla. Desactivado, se abren en una pestaña nueva."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les liens d’autres apps s’ouvrent dans l’espace Zen choisi."
+            "value" : "Les liens d’autres apps s’ouvrent dans un volet au-dessus de votre page. Touchez la flèche ou tirez le volet vers le haut pour garder la page dans un onglet ; balayez vers le bas pour le fermer. Désactivé, ils s’ouvrent dans un nouvel onglet."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I link da altre app si aprono nello spazio Zen che scegli."
+            "value" : "I link da altre app si aprono in un riquadro sopra la tua pagina. Tocca la freccia o trascina il riquadro in su per tenere la pagina come pannello; scorri giù per chiuderlo. Disattivato, si aprono in un nuovo pannello."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Links de outros apps abrem no espaço do Zen que você escolher."
+            "value" : "Links de outros apps abrem em um painel sobre a sua página. Toque na seta ou puxe o painel para cima para manter a página como aba; deslize para baixo para fechá-lo. Desativado, abrem em uma nova aba."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ссылки из других приложений открываются в выбранном пространстве Zen."
+            "value" : "Ссылки из других приложений открываются в шторке поверх страницы. Нажмите на стрелку или потяните шторку вверх, чтобы оставить страницу вкладкой; смахните вниз, чтобы закрыть. Если выключено, они открываются в новой вкладке."
+          }
+        }
+      }
+    },
+    "Links from other apps open over your page; pull up to keep the tab." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links aus anderen Apps öffnen über deiner Seite; zieh hoch, um den Tab zu behalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los enlaces de otras apps se abren sobre tu página; desliza hacia arriba para conservar la pestaña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les liens d’autres apps s’ouvrent sur votre page ; tirez vers le haut pour garder l’onglet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I link da altre app si aprono sopra la pagina; trascina in su per tenere il pannello."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links de outros apps abrem sobre a sua página; puxe para cima para manter a aba."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылки из других приложений открываются поверх страницы; потяните вверх, чтобы оставить вкладку."
+          }
+        }
+      }
+    },
+    "Links in a sheet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links in einem Fenster"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlaces en una hoja"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liens dans un volet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link in un riquadro"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links em um painel"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылки в шторке"
           }
         }
       }
@@ -9337,7 +9497,6 @@
       }
     },
     "Loading…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9577,6 +9736,46 @@
         }
       }
     },
+    "Menu on the card" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menü auf der Karte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menú en la tarjeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu sur la carte"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu sulla scheda"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu no cartão"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Меню на карточке"
+          }
+        }
+      }
+    },
     "Messages the add-on reported. Many are harmless; if it doesn't work, the reason is usually here." : {
       "localizations" : {
         "de" : {
@@ -9653,6 +9852,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Мобильные закладки"
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altro"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё"
           }
         }
       }
@@ -11783,6 +12022,46 @@
         }
       }
     },
+    "Open Links in a Sheet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links in einem Fenster öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir enlaces en una hoja"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les liens dans un volet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri i link in un riquadro"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Links em um Painel"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывать ссылки в шторке"
+          }
+        }
+      }
+    },
     "Open Location" : {
       "localizations" : {
         "de" : {
@@ -11983,6 +12262,46 @@
         }
       }
     },
+    "Open as Tab" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Tab öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir como pestaña"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans un onglet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri come pannello"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir como Aba"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть вкладкой"
+          }
+        }
+      }
+    },
     "Open iOS Settings" : {
       "localizations" : {
         "de" : {
@@ -12019,6 +12338,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть настройки iOS"
+          }
+        }
+      }
+    },
+    "Open in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen in"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri in"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir em"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть в"
           }
         }
       }
@@ -12099,6 +12458,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть в частной вкладке"
+          }
+        }
+      }
+    },
+    "Open in This Tab" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Tab öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en esta pestaña"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans cet onglet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri in questo pannello"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Nesta Aba"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть в этой вкладке"
           }
         }
       }
@@ -13023,6 +13422,46 @@
         }
       }
     },
+    "Pine accent by default; System leaves Fir without a colour." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiefer als Akzent; mit System bleibt Fir ohne Farbe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pino como acento; con Sistema, Fir queda sin color."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin par défaut ; avec Système, Fir reste sans couleur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pino come accento; con Sistema Fir resta senza colore."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinho como destaque; com Sistema, o Fir fica sem cor."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Акцент «Хвоя» по умолчанию; «Системная» оставляет Fir без цвета."
+          }
+        }
+      }
+    },
     "Pink" : {
       "localizations" : {
         "de" : {
@@ -13099,46 +13538,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закреплённые"
-          }
-        }
-      }
-    },
-    "Pins column on iPad" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Angeheftete als Spalte auf dem iPad"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Columna de fijadas en iPad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Colonne d’épinglés sur iPad"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Colonna dei fissati su iPad"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coluna de fixadas no iPad"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Колонка закреплённых на iPad"
           }
         }
       }
@@ -13463,46 +13862,6 @@
         }
       }
     },
-    "Pull a page down and slide to New Tab, Reload or Close Tab." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zieh die Seite herunter und wisch zu Neuer Tab, Neu laden oder Tab schließen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tira de la página hacia abajo y desliza a Nueva pestaña, Recargar o Cerrar pestaña."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tirez la page vers le bas et glissez vers Nouvel onglet, Recharger ou Fermer l’onglet."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trascina la pagina giù e scorri su Nuovo pannello, Ricarica o Chiudi pannello."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puxe a página para baixo e deslize até Nova Aba, Recarregar ou Fechar Aba."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Потяните страницу вниз и выберите новую вкладку, обновление или закрытие."
-          }
-        }
-      }
-    },
     "Pull a page down from the top, then move sideways before letting go: left opens a new tab, right closes the tab, straight down reloads. Off, pulling down only reloads." : {
       "localizations" : {
         "de" : {
@@ -13539,46 +13898,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Потяните страницу вниз от самого верха и, не отпуская, сдвиньте палец в сторону: влево открывает новую вкладку, вправо закрывает вкладку, прямо вниз перезагружает. Если выключено, потягивание вниз только перезагружает."
-          }
-        }
-      }
-    },
-    "Pull down for actions" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktionen beim Herunterziehen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Acciones al tirar hacia abajo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actions en tirant vers le bas"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Azioni trascinando giù"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ações ao puxar para baixo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Действия жестом вниз"
           }
         }
       }
@@ -13659,46 +13978,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фиолетовый"
-          }
-        }
-      }
-    },
-    "Put one in the page menu or as an address bar button." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leg eine ins Seitenmenü oder als Taste in die Adressleiste."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ponlas en el menú de la página o como botón de la barra."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Placez-en une dans le menu de la page ou en bouton de la barre."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettine una nel menu pagina o come pulsante della barra."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coloque uma no menu da página ou como botão da barra."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Добавьте в меню страницы или кнопкой в адресную строку."
           }
         }
       }
@@ -14543,6 +14822,46 @@
         }
       }
     },
+    "Removed from Essentials" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Essentials entfernt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitado de Essentials"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retiré des Essentials"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimosso da Essentials"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removido dos Essentials"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрано из основного"
+          }
+        }
+      }
+    },
     "Removes cookies, cache and site storage. You will be signed out of websites." : {
       "localizations" : {
         "de" : {
@@ -14703,6 +15022,46 @@
         }
       }
     },
+    "Save Image" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild sichern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar imagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer l’image"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva immagine"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvar Imagem"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить изображение"
+          }
+        }
+      }
+    },
     "Save and Fill Passwords" : {
       "localizations" : {
         "de" : {
@@ -14819,6 +15178,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сохранённый пароль"
+          }
+        }
+      }
+    },
+    "Saved to Photos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Fotos gesichert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardada en Fotos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrée dans Photos"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvata in Foto"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva em Fotos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранено в Фото"
           }
         }
       }
@@ -15143,6 +15542,46 @@
         }
       }
     },
+    "Search Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen durchsuchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en Ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher dans Réglages"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca nelle impostazioni"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar nos Ajustes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск по настройкам"
+          }
+        }
+      }
+    },
     "Search Sheet" : {
       "localizations" : {
         "de" : {
@@ -15259,6 +15698,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поисковые подсказки"
+          }
+        }
+      }
+    },
+    "Search above the keyboard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche über der Tastatur"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Búsqueda sobre el teclado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche sur le clavier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricerca sopra la tastiera"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca sobre o teclado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск над клавиатурой"
+          }
+        }
+      }
+    },
+    "Search in Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche in den Einstellungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Búsqueda en Ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche dans Réglages"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricerca nelle impostazioni"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca nos Ajustes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск в настройках"
+          }
+        }
+      }
+    },
+    "Search opens right on the keyboard, with your page behind it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche öffnet sich direkt auf der Tastatur, deine Seite bleibt dahinter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La búsqueda se abre sobre el teclado, con tu página detrás."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recherche s’ouvre sur le clavier, votre page reste derrière."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ricerca si apre sulla tastiera, con la pagina dietro."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A busca abre sobre o teclado, com a sua página atrás."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск открывается прямо над клавиатурой, страница остаётся за ним."
           }
         }
       }
@@ -18504,6 +19063,46 @@
         }
       }
     },
+    "This Tab" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Tab"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta pestaña"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet onglet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo pannello"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta Aba"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта вкладка"
+          }
+        }
+      }
+    },
     "This add-on" : {
       "localizations" : {
         "de" : {
@@ -18860,6 +19459,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сегодня"
+          }
+        }
+      }
+    },
+    "Touch and hold a link to look at it without leaving the page." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte einen Link gedrückt, um ihn anzusehen, ohne die Seite zu verlassen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado un enlace para verlo sin salir de la página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez un lien de façon prolongée pour le voir sans quitter la page."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni premuto un link per vederlo senza lasciare la pagina."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque e segure um link para vê-lo sem sair da página."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удерживайте ссылку, чтобы посмотреть её, не уходя со страницы."
+          }
+        }
+      }
+    },
+    "Touch and hold a tab card to pin, bookmark or share it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte eine Tab-Karte gedrückt, um sie anzuheften, zu sichern oder zu teilen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsada la tarjeta de una pestaña para fijarla, guardarla o compartirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez une carte d’onglet de façon prolongée pour l’épingler, l’enregistrer ou la partager."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni premuta la scheda di un pannello per fissarlo, salvarlo o condividerlo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque e segure o cartão de uma aba para fixar, salvar ou compartilhar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удерживайте карточку вкладки, чтобы закрепить её, сохранить в закладки или отправить."
           }
         }
       }
@@ -19625,7 +20304,6 @@
       }
     },
     "Unload Other Tabs" : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19701,46 +20379,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выгрузить вкладку"
-          }
-        }
-      }
-    },
-    "Unload other tabs" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Andere Tabs entladen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suspender otras pestañas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Décharger les autres onglets"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scarica gli altri pannelli"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descarregar outras abas"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выгрузка других вкладок"
           }
         }
       }
@@ -19981,6 +20619,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открепить вкладку"
+          }
+        }
+      }
+    },
+    "Unpinned" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Losgelöst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soltada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détaché"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non più fissato"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desafixada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откреплено"
+          }
+        }
+      }
+    },
+    "Unsave" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать"
           }
         }
       }

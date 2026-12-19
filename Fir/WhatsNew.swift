@@ -3,7 +3,7 @@ import SwiftUI
 /// The list shown once after an update. It has its own number: raise `list` and rewrite `items` only
 /// when an update has something to tell, so most builds pass quietly.
 enum WhatsNew {
-    static let list = 6
+    static let list = 7
 
     struct Item: Identifiable {
         let symbol: String
@@ -14,18 +14,18 @@ enum WhatsNew {
 
     @MainActor static var items: [Item] {
         [
-            Item(symbol: "arrow.down", title: String(localized: "Pull down for actions"),
-                 detail: String(localized: "Pull a page down and slide to New Tab, Reload or Close Tab.")),
-            Item(symbol: "moon.zzz", title: String(localized: "Unload other tabs"),
-                 detail: String(localized: "Free memory from the tabs button; a moon marks unloaded tabs.")),
-            Item(symbol: "square.grid.2x2", title: String(localized: "A default workspace"),
-                 detail: String(localized: "Links from other apps open in the Zen workspace you pick.")),
-            Item(symbol: "xmark.square", title: String(localized: "Clear a workspace"),
-                 detail: String(localized: "Close All empties a Zen workspace and keeps its pins.")),
-            Item(symbol: "puzzlepiece.extension", title: String(localized: "Extensions at hand"),
-                 detail: String(localized: "Put one in the page menu or as an address bar button.")),
-            Item(symbol: "ipad", title: String(localized: "Pins column on iPad"),
-                 detail: String(localized: "Essentials and pins stand beside the deck when upright too.")),
+            Item(symbol: "keyboard", title: String(localized: "Search above the keyboard"),
+                 detail: String(localized: "Search opens right on the keyboard, with your page behind it.")),
+            Item(symbol: "eye", title: String(localized: "Glance at a link"),
+                 detail: String(localized: "Touch and hold a link to look at it without leaving the page.")),
+            Item(symbol: "rectangle.bottomhalf.inset.filled", title: String(localized: "Links in a sheet"),
+                 detail: String(localized: "Links from other apps open over your page; pull up to keep the tab.")),
+            Item(symbol: "square.on.square", title: String(localized: "Menu on the card"),
+                 detail: String(localized: "Touch and hold a tab card to pin, bookmark or share it.")),
+            Item(symbol: "gearshape", title: String(localized: "Search in Settings"),
+                 detail: String(localized: "Find any setting from the field at the foot of Settings.")),
+            Item(symbol: "leaf", title: String(localized: "Fir green"),
+                 detail: String(localized: "Pine accent by default; System leaves Fir without a colour.")),
         ]
     }
 
