@@ -25,7 +25,6 @@ struct PageSheet: View {
     @Environment(\.sheetsCentered) private var centered
     @State private var languages: [Locale.Language] = []
     @State private var confirmForget = false
-    @State private var copied = false
     @State private var reloads = 0
     @State private var bookmarking = false
     @State private var detent = PresentationDetent.medium
@@ -175,28 +174,16 @@ struct PageSheet: View {
                     guard !bookmarking else { return }
                     bookmarking = true
                     Task {
-                        if saved { await Bookmarks.shared.remove(url) } else { await Bookmarks.shared.add(url, title: tab.title) }
+                        await Bookmarks.shared.toggle(url, title: tab.title)
                         bookmarking = false
                     }
                 }
                 .contentTransition(.symbolEffect(.replace))
-                .sensoryFeedback(.success, trigger: saved)
                 // Saved asynchronously, outside any animation, which the replace effect needs.
                 .animation(.snappy, value: saved)
                 .frame(width: 36, height: 40)
             }
-            // The sheet stays open after both, so each answers with a haptic and its own symbol change.
-            Button("Copy Link", systemImage: copied ? "checkmark" : "link") {
-                UIPasteboard.general.url = tab.pageURL
-                withAnimation { copied = true }
-            }
-            .contentTransition(.symbolEffect(.replace))
-            .sensoryFeedback(.success, trigger: copied) { _, new in new }
-            .task(id: copied) {
-                guard copied else { return }
-                try? await Task.sleep(for: .seconds(1.5))
-                withAnimation { copied = false }
-            }
+            Button("Copy Link", systemImage: "link") { ActionFeedback.copy(tab.pageURL) }
             .frame(width: 36, height: 40)
             Button("Reload", systemImage: "arrow.clockwise") {
                 tab.webView.reload()

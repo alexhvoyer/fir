@@ -82,6 +82,14 @@ final class Bookmarks {
         await reload()
     }
 
+    /// Adds or removes, and confirms whether it took.
+    func toggle(_ url: URL, title: String) async {
+        let saved = contains(url)
+        if saved { await remove(url) } else { await add(url, title: title) }
+        if contains(url) == saved { return ActionFeedback.failed() }
+        ActionFeedback.show(saved ? .unbookmarked : .bookmarked)
+    }
+
     /// Every bookmark of this address, in whichever folder.
     func remove(_ url: URL) async {
         await delete(guids[url] ?? [])

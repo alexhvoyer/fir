@@ -58,7 +58,7 @@ struct BookmarksView: View {
             Button("Delete", role: .destructive) { Task { await bookmarks.delete([bookmark.id]) } }
         }
         .contextMenu {
-            Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = bookmark.url }
+            Button("Copy Link", systemImage: "link") { ActionFeedback.copy(bookmark.url) }
             Button("Delete", systemImage: "trash", role: .destructive) { Task { await bookmarks.delete([bookmark.id]) } }
         }
     }

@@ -38,6 +38,10 @@ struct TabSwitcherView: View {
     @State private var dragOrigin: CGFloat?
     @State private var dragAxis: Axis?
     @State private var liftOffset: CGFloat = 0
+    /// The card an up or down drag moves: the one under the finger, not only the front one.
+    @State private var liftSlot: Int?
+    /// A swiped card is still flying off: another drag would move its lift to a different card.
+    @State private var closingCard = false
     /// Counts tabs opened by pulling their card down; each one taps, a plain tap on the card doesn't.
     @State private var pullOpens = 0
     /// A card swiped up past the point where letting go closes it: a double pulse, then the ticks stop.
@@ -121,7 +125,7 @@ struct TabSwitcherView: View {
                 .offset(x: (underColumn ? -railWidth : railWidth) / 2 + 26)
             }
         }
-        .background(.regularMaterial)
+        .background(backdrop)
         // Dark like Safari's private browsing, so it's never mistaken for regular tabs.
         .environment(\.colorScheme, browser.space == BrowserModel.privateSpace ? .dark : colorScheme)
         .onAppear { centerSelected() }
@@ -214,16 +218,14 @@ struct TabSwitcherView: View {
             } else if space == BrowserModel.privateSpace, tabs.isEmpty {
                 PrivateEmptyPage().environment(\.colorScheme, .dark)
             } else if let zen, let current, tabs.isEmpty, !wide {
-                ZenSpacePage(space: current, essentials: zen.essentials(in: current), onOpen: open, onOpenTile: openTile,
-                             barButtonsWidth: topBarButtonsWidth)
+                ZenSpacePage(space: current, essentials: zen.essentials(in: current), onOpen: open, onOpenTile: openTile)
             } else {
                 // Only with pins to show: an empty column must not hold the deck's tucked cards back.
                 let pinsColumn = wide && current.map { !$0.tabs.isEmpty || !(zen?.essentials(in: $0).isEmpty ?? true) } == true
                 VStack(spacing: 0) {
                     if let zen, let current {
                         ZenSpaceHeader(space: current, essentials: zen.essentials(in: current), onOpen: open, onOpenTile: openTile,
-                                       barButtonsWidth: topBarButtonsWidth, pinsInRow: !wide,
-                                       closeAll: (browser.closable(in: space).count, { clear(space) }))
+                                       pinsInRow: !wide)
                     }
                     HStack(alignment: .top, spacing: 12) {
                         if pinsColumn, let zen, let current {
@@ -256,9 +258,8 @@ struct TabSwitcherView: View {
                             }
                         }
                     }
-                    // Room for an open folder's name over its card's title. Smaller beside the top bar's
-                    // buttons: the header's essentials moved down there, and the cards keep their size.
-                    .padding(.top, current == nil ? 0 : topBarButtonsWidth == nil ? 24 : 14)
+                    // Room for an open folder's name over its card's title.
+                    .padding(.top, current == nil ? 0 : 24)
                 }
             }
         }
@@ -318,7 +319,7 @@ struct TabSwitcherView: View {
             let step = cardWidth * 0.92
             let tuck = tuckLimit(keepsLeft, deck: geo.size.width, card: cardWidth)
             let layout = deckLayout
-            let focused = focusedSlot
+            let lifted = liftSlot ?? focusedSlot
             let position = pagePosition(in: layout) ?? progress
 
             ZStack {
@@ -330,9 +331,9 @@ struct TabSwitcherView: View {
                     let rel = CGFloat(slot) - position
                     // Swiping a card up to close: its title goes first so it never runs over the header,
                     // then the card shrinks a little and fades as it leaves. A folder's stack doesn't close.
-                    let lift = slot == focused && stack == nil ? min(liftOffset, 0) : 0
+                    let lift = slot == lifted && stack == nil ? min(liftOffset, 0) : 0
                     // Pulled down it follows at a third of the finger and grows a touch, toward the page.
-                    let pull = slot == focused ? max(liftOffset, 0) / 3 : 0
+                    let pull = slot == lifted ? max(liftOffset, 0) / 3 : 0
                     // Earlier tabs tuck in on the left. Layering follows deck order, like the app switcher:
                     // ordering by distance swapped the front card mid-scroll.
                     TabCard(tab: tab,
@@ -358,7 +359,7 @@ struct TabSwitcherView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(.rect)
-            .gesture(deckGesture(step: step, height: geo.size.height))
+            .gesture(deckGesture(step: step, size: geo.size, card: cardWidth, tuck: tuck))
             .haptic(.impact(weight: .light), trigger: pullOpens)
             // Soft and faint, so the double pulse at the closing point stands out from them.
             .haptic(.impact(flexibility: .soft, intensity: 0.35), trigger: closeStep) { _, new in new > 0 && !closeArmed }
@@ -408,6 +409,40 @@ struct TabSwitcherView: View {
     private func pagePosition(in layout: DeckLayout) -> CGFloat? {
         guard hiddenTab != nil, !holdsPosition, let slot = browser.selectedID.flatMap({ layout.slot[$0] }) else { return nil }
         return CGFloat(slot)
+    }
+
+    /// Behind every page, so colours crossfade as pages slide: drawn on each page, a workspace's tint
+    /// ended in a hard edge, and Private's dark scheme switched over at once when the slide settled.
+    private var backdrop: some View {
+        let items = switcherItems
+        let position = scrub ?? CGFloat(items.firstIndex { $0.id == selectionID } ?? 1)
+        let weight = { (i: Int) in Double(max(0, 1 - abs(position - CGFloat(i)))) }
+        let spaces = account.zenWorkspaces?.spaces ?? []
+        let privateIndex = items.firstIndex { $0.id == BrowserModel.privateSpace }
+        return ZStack(alignment: .top) {
+            // The system's scheme, not Private's dark one: Private darkens below in step with the slide.
+            DeckBackdrop(tab: backdropTab).environment(\.colorScheme, colorScheme)
+            if let privateIndex {
+                Color(white: 0.07).opacity(0.9 * weight(privateIndex))
+            }
+            // A wash of each workspace's theme colour, like Zen's own sidebar.
+            ForEach(items.indices.filter { weight($0) > 0 }, id: \.self) { i in
+                if let color = spaces.first(where: { $0.id == items[i].id })?.color {
+                    LinearGradient(colors: [color.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 320)
+                        .opacity(weight(i))
+                }
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    /// The front card's tab for the backdrop: only on a live deck, never a locked Private one.
+    private var backdropTab: BrowserTab? {
+        guard tabLayout == .deck, device == nil,
+              !(browser.space == BrowserModel.privateSpace && browser.privateLocked) else { return nil }
+        let layout = deckLayout
+        return layout.first.indices.contains(focusedSlot) ? layout.first[focusedSlot] : nil
     }
 
     private var focusedSlot: Int {
@@ -507,12 +542,17 @@ struct TabSwitcherView: View {
         )
     }
 
-    private func deckGesture(step: CGFloat, height: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8)
+    private func deckGesture(step: CGFloat, size: CGSize, card: CGFloat, tuck: CGFloat) -> some Gesture {
+        let height = size.height
+        return DragGesture(minimumDistance: 8)
             .onChanged { value in
+                if closingCard { return }
                 if dragAxis == nil {
                     dragAxis = abs(value.translation.width) > abs(value.translation.height) ? .horizontal : .vertical
                     dragOrigin = progress
+                    if dragAxis == .vertical {
+                        liftSlot = slot(at: value.startLocation.x, deck: size.width, card: card, step: step, tuck: tuck)
+                    }
                 }
                 if dragAxis == .horizontal, let origin = dragOrigin {
                     progress = rubberBand(origin - value.translation.width / step)
@@ -520,13 +560,14 @@ struct TabSwitcherView: View {
                     liftOffset = value.translation.height
                     let past = liftOffset < -Self.closeDistance
                     let step = past ? closeStep : max(0, Int(-liftOffset / Self.tickSpacing))
-                    if past != closeArmed || step != closeStep, deckLayout.stacks[focusedSlot] == nil {
+                    if past != closeArmed || step != closeStep, deckLayout.stacks[liftSlot ?? focusedSlot] == nil {
                         closeStep = step
                         closeArmed = past
                     }
                 }
             }
             .onEnded { value in
+                if closingCard { return }
                 defer { dragAxis = nil; dragOrigin = nil; closeStep = 0; closeArmed = false }
                 if dragAxis == .horizontal, let origin = dragOrigin {
                     let predicted = origin - value.predictedEndTranslation.width / step
@@ -538,14 +579,26 @@ struct TabSwitcherView: View {
                 let predicted = value.predictedEndTranslation.height
                 // A long drag flicked back the other way is called off; a jitter before a flick isn't.
                 let up = dy < -Self.closeDistance, down = dy > 90
-                if deckLayout.stacks[focusedSlot] == nil, (up && predicted < 0) || (!down && predicted < -400) {
-                    closeFocused(height: height, velocity: value.velocity.height)
+                let slot = liftSlot ?? focusedSlot
+                if deckLayout.stacks[slot] == nil, (up && predicted < 0) || (!down && predicted < -400) {
+                    close(slot, height: height, velocity: value.velocity.height)
                 } else if (down && predicted > 0) || (!up && predicted > 360) {
-                    openFocused()
+                    open(slot)
                 } else {
                     withAnimation(.snappy) { liftOffset = 0 }
                 }
             }
+    }
+
+    /// The topmost card under `x`, placed as the deck draws it; the front one if none is.
+    private func slot(at x: CGFloat, deck width: CGFloat, card: CGFloat, step: CGFloat, tuck: CGFloat) -> Int {
+        for slot in stride(from: deckLayout.count - 1, through: 0, by: -1) {
+            let rel = CGFloat(slot) - progress
+            let scale = rel < 0 ? max(0.86, 1 + rel * 0.05) : 1
+            let center = width / 2 + (rel < 0 ? max(rel * step * 0.25, tuck) : rel * step)
+            if abs(x - center) <= card * scale / 2 { return slot }
+        }
+        return focusedSlot
     }
 
     /// Resists dragging past the first and last card.
@@ -557,16 +610,16 @@ struct TabSwitcherView: View {
     }
 
     /// Pulling a card down opens it, as swiping one up closes it; it grows from where the pull left it.
-    private func openFocused() {
+    private func open(_ slot: Int) {
         let layout = deckLayout
-        guard layout.first.indices.contains(focusedSlot) else { return }
+        guard layout.first.indices.contains(slot) else { return }
         pullOpens += 1
-        if let stack = layout.stacks[focusedSlot] {
+        if let stack = layout.stacks[slot] {
             expand(stack)
             withAnimation(.snappy) { liftOffset = 0 }
             return
         }
-        browser.select(layout.first[focusedSlot])
+        browser.select(layout.first[slot])
         onOpen()
         // Dropped back once the page covers the deck: at once, the page grew from the card's old place.
         Task {
@@ -575,10 +628,11 @@ struct TabSwitcherView: View {
         }
     }
 
-    private func closeFocused(height: CGFloat, velocity: CGFloat) {
+    private func close(_ slot: Int, height: CGFloat, velocity: CGFloat) {
         let layout = deckLayout
-        guard layout.first.indices.contains(focusedSlot) else { return }
-        let tab = layout.first[focusedSlot]
+        guard layout.first.indices.contains(slot) else { return }
+        let tab = layout.first[slot]
+        closingCard = true
         // On at the flick's speed: an ease-in from rest stopped the card where the finger let go.
         let distance = -height - liftOffset
         withAnimation(moving(.interpolatingSpring(duration: 0.25, bounce: 0, initialVelocity: distance < 0 ? max(0, velocity / distance) : 0))) {
@@ -589,8 +643,10 @@ struct TabSwitcherView: View {
             withAnimation(.smooth(duration: 0.35)) {
                 browser.close(tab, inPlace: true)
                 liftOffset = 0
+                // The slot onChange then keeps the front card in front when an earlier one goes.
                 progress = max(0, min(progress.rounded(), CGFloat(deckLayout.count - 1)))
             }
+            closingCard = false
         }
     }
 
@@ -616,29 +672,17 @@ struct TabSwitcherView: View {
 
     private static let devicePrefix = "device:"
 
-    static let barHeight: CGFloat = 52
-    /// Said outright, not the system default, so the workspace header can rise exactly into the bar's row.
     static let barGap: CGFloat = 8
-
-    /// What the top bar's buttons take on the right, with a gap before the title; nil when they are elsewhere.
-    private var topBarButtonsWidth: CGFloat? {
-        guard railWidth == 0, !landscape else { return nil }
-        return 52 + (spaceFolders.isEmpty ? 0 : 62) + 12
-    }
 
     /// Follows the workspace's folders through withAnimation, so the button doesn't pop: the switcher picks
     /// a workspace with animations disabled, which silenced an animation modifier.
     @State private var showsFoldersButton = false
 
+    /// Empty: the buttons share the bottom bar, as in Lens, and the workspace's name is on the pill. Still a
+    /// bar, so grid cells fade under the status bar.
     private var topBar: some View {
-        HStack(spacing: 10) {
-            Spacer()
-            if railWidth == 0, !landscape {
-                foldersButton
-                settingsButton
-            }
-        }
-        .frame(minHeight: landscape ? 8 : Self.barHeight)
+        Color.clear
+        .frame(height: 8)
         .padding(.horizontal, 20)
         // Here, not on the body: the top bar is always on screen, and the body's chain was too long to type-check.
         .onAppear { showsFoldersButton = !spaceFolders.isEmpty }
@@ -650,7 +694,7 @@ struct TabSwitcherView: View {
     private var settingsButton: some View {
         Button("Settings", systemImage: "gear", action: onSettings)
             .labelStyle(.iconOnly)
-            .frame(width: 52, height: 52)
+            .frame(width: 48, height: 48)
             .glassEffect(.regular.interactive(), in: .circle)
             .contextMenu {
                 if account.zenWorkspaces != nil {
@@ -674,7 +718,7 @@ struct TabSwitcherView: View {
             // Deck order: by default the menu put the first folder nearest the button, at the bottom.
             .menuOrder(.fixed)
             .labelStyle(.iconOnly)
-            .frame(width: 52, height: 52)
+            .frame(width: 48, height: 48)
             .glassEffect(.regular.interactive(), in: .circle)
             .font(.title3)
             .foregroundStyle(.primary)
@@ -697,15 +741,22 @@ struct TabSwitcherView: View {
             .frame(width: 48, height: 48)
             .glassEffect(.regular.interactive(), in: .circle)
             .foregroundStyle(.primary)
+            // Was the workspace title's menu; the title is gone, the name being on the pill.
+            .contextMenu {
+                let locked = browser.space == BrowserModel.privateSpace && browser.privateLocked
+                let count = device == nil && !locked ? browser.closable(in: browser.space).count : 0
+                if count > 0 {
+                    Button("Close All \(count) Tabs", systemImage: "xmark.square", role: .destructive) { clear(browser.space) }
+                }
+            }
             .accessibilityIdentifier("overviewNewTab")
     }
 
     private var bottomBar: some View {
         // No GlassEffectContainer: inside one the switcher's drawn pill rendered under the glass, frosted.
         HStack(spacing: 10) {
-                // On its side the screen is short, and the top's edge sits under the status bar: all the
-                // buttons share the bottom bar, as in Safari's tab overview.
-                if landscape, railWidth == 0 {
+                // All the buttons share the bottom bar, as in Lens; the Duo's stand in its camera column.
+                if railWidth == 0 {
                     settingsButton
                     foldersButton
                 }
@@ -735,7 +786,7 @@ private struct TabCard: View {
     let imageHidden: Bool
     var heading: CardHeading = .tab
     var folderMenu: FolderMenu?
-    /// The chevron by a live card's title; off in previews.
+    /// The long-press menu of a live card; off in previews.
     var tabMenu: TabMenu?
     /// The Zen workspace the tab is in, for its folders; nil for this iPhone's tabs and private ones.
     var space: ZenWorkspaces.Space?
@@ -759,17 +810,7 @@ private struct TabCard: View {
                             Image(systemName: "moon.zzz").font(.caption).foregroundStyle(.secondary)
                                 .accessibilityLabel("Not Loaded")
                         }
-                        if tabMenu != nil {
-                            Image(systemName: "chevron.down")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                        }
                     }
-                    // The whole title opens the menu, not just the small chevron.
-                    .padding(.vertical, 6)
-                    .contentShape(.rect)
-                    .modifier(TitleMenu(tab: tab, space: space, local: localFolders != nil, menu: tabMenu))
-                    .padding(.vertical, -6)
                     // A folder's card names its folder above the title, without moving the card.
                     .overlay(alignment: .topLeading) {
                         if case .member(let folder) = heading {
@@ -782,10 +823,18 @@ private struct TabCard: View {
             .opacity(titleOpacity)
             CardImage(tab: tab, width: width, height: height)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onFrame($0) }
+                // On the picture alone, in its shape, as in the grid: a long press lifts the card, not its title.
                 .accessibilityElement()
                 .accessibilityLabel(tab.title)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("deckCard")
+                .contentShape(.contextMenuPreview, .rect(cornerRadius: CardImage.deckRadius, style: .continuous))
+                // After the element is made, so VoiceOver offers the menu on the card.
+                .contextMenu {
+                    if let tabMenu, heading.isTab {
+                        TabMenuItems(tab: tab, space: space, local: localFolders != nil, menu: tabMenu)
+                    }
+                }
                 .opacity(imageHidden ? 0 : 1)
         }
         .frame(width: width)
@@ -848,28 +897,9 @@ enum CardHeading: Equatable {
     case tab
     case stack(DeckFolder, count: Int)
     case member(DeckFolder)
-}
 
-/// A card's title as the button for its menu: folders, unloading and closing.
-private struct TitleMenu: ViewModifier {
-    let tab: BrowserTab
-    let space: ZenWorkspaces.Space?
-    let local: Bool
-    let menu: TabMenu?
-
-    func body(content: Content) -> some View {
-        if let menu {
-            Menu {
-                TabMenuItems(tab: tab, space: space, local: local, menu: menu)
-            } label: {
-                content
-            }
-            // The title keeps its own colours instead of the accent a menu's label takes.
-            .buttonStyle(.plain)
-        } else {
-            content
-        }
-    }
+    /// A stack stands for its folder, whose menu is on its name.
+    var isTab: Bool { if case .stack = self { false } else { true } }
 }
 
 /// What can be done with a tab: pins, folders, unloading and closing. Shared by the deck and the grid.
@@ -881,21 +911,29 @@ struct TabMenuItems: View {
     let menu: TabMenu
 
     var body: some View {
-        if tab.url != nil, !tab.fromZenFolder, !tab.isTile(in: account.zenWorkspaces) {
-            Button(tab.isPinned ? "Unpin Tab" : "Pin Tab", systemImage: tab.isPinned ? "pin.slash" : "pin") {
-                menu.editor.togglePin(tab)
-            }
-            if menu.editor.offersEssentials(tab) {
-                Button(tab.zenEssentialID == nil ? "Add to Essentials" : "Remove from Essentials",
-                       systemImage: tab.zenEssentialID == nil ? "star" : "star.slash") {
-                    menu.editor.toggleEssential(tab)
+        let pinnable = tab.url != nil && !tab.fromZenFolder && !tab.isTile(in: account.zenWorkspaces)
+        // A row of icons, as Lens and Safari put the actions used most at the top of a tab's menu.
+        ControlGroup {
+            if pinnable {
+                Button(tab.isPinned ? "Unpin" : "Pin", systemImage: tab.isPinned ? "pin.slash" : "pin") {
+                    menu.editor.togglePin(tab)
                 }
             }
+            if !tab.isPrivate, let url = tab.url, Bookmarks.isOpenable(url) {
+                let saved = Bookmarks.shared.contains(url)
+                Button(saved ? "Unsave" : "Save", systemImage: saved ? "bookmark.slash" : "bookmark") {
+                    Task { await Bookmarks.shared.toggle(url, title: tab.title) }
+                }
+            }
+            // Not private: a bare share sheet would hand the address to Fir's own extension and outlive the lock.
+            if !tab.isPrivate, let url = tab.url, ["http", "https"].contains(url.scheme?.lowercased()) {
+                ShareLink("Share", item: url)
+            }
         }
-        if !tab.isPrivate, let url = tab.url, Bookmarks.isOpenable(url) {
-            let saved = Bookmarks.shared.contains(url)
-            Button(saved ? "Remove Bookmark" : "Add Bookmark", systemImage: saved ? "bookmark.slash" : "bookmark") {
-                Task { if saved { await Bookmarks.shared.remove(url) } else { await Bookmarks.shared.add(url, title: tab.title) } }
+        if pinnable, menu.editor.offersEssentials(tab) {
+            Button(tab.zenEssentialID == nil ? "Add to Essentials" : "Remove from Essentials",
+                   systemImage: tab.zenEssentialID == nil ? "star" : "star.slash") {
+                menu.editor.toggleEssential(tab)
             }
         }
         if let space {
@@ -1123,7 +1161,7 @@ struct PinGrid: View {
                 }
                     .contextMenu {
                         if let url = item.url {
-                            Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = url }
+                            Button("Copy Link", systemImage: "link") { ActionFeedback.copy(url) }
                         }
                         if let title = removeTitle?(item.id) {
                             Button(title, systemImage: removeSymbol ?? (pinnedIDs.contains(item.id) ? "pin.slash" : "star.slash"),
@@ -1192,7 +1230,8 @@ struct CardImage: View {
     let tab: BrowserTab
     let width: CGFloat
     let height: CGFloat
-    var radius: CGFloat = 34
+    static let deckRadius: CGFloat = 34
+    var radius = deckRadius
 
     var body: some View {
         Group {
@@ -1217,5 +1256,61 @@ struct CardImage: View {
                 .fill(.black)
                 .shadow(color: .black.opacity(0.25), radius: 18, x: -6, y: 8)
         }
+    }
+}
+
+/// As in Lens: behind the deck, the front card's page blurred and dimmed, so the deck takes on the site's
+/// colours. Blurred once into a tiny image: a live blur over the whole screen ran on every deck frame.
+private struct DeckBackdrop: View {
+    let tab: BrowserTab?
+    @Environment(\.colorScheme) private var colorScheme
+    /// The last picture, held under the next one as it fades in: two half-faded pictures let the material flash through.
+    @State private var under: UIImage?
+    @State private var shown: UIImage?
+
+    var body: some View {
+        let image = tab?.snapshot.flatMap(Self.blurred)
+        ZStack {
+            Rectangle().fill(.regularMaterial)
+            if let under { picture(under) }
+            if let tab, let image {
+                picture(image)
+                    .id(tab.id)
+                    .transition(.opacity)
+            }
+        }
+        .ignoresSafeArea()
+        .animation(.smooth(duration: 0.4), value: tab?.id)
+        .task(id: tab?.id) {
+            under = shown
+            shown = image
+            try? await Task.sleep(for: .seconds(0.5))
+            if !Task.isCancelled { under = nil }
+        }
+    }
+
+    private func picture(_ image: UIImage) -> some View {
+        Image(uiImage: image).resizable().interpolation(.medium).scaledToFill()
+            // Darker in dark mode, as in Lens: at half, a white page left the deck a flat grey.
+            .overlay(Color(.systemBackground).opacity(colorScheme == .dark ? 0.72 : 0.5))
+            // One layer as it fades: faded apart, the picture showed before its dimming did, a flash.
+            .compositingGroup()
+    }
+
+    private static let cache = NSCache<UIImage, UIImage>()
+    private static let context = CIContext()
+
+    static func blurred(_ image: UIImage) -> UIImage? {
+        if let hit = cache.object(forKey: image) { return hit }
+        let size = CGSize(width: 48, height: 48 * image.size.height / max(image.size.width, 1))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        guard let input = CIImage(image: small) else { return nil }
+        let blur = input.clampedToExtent().applyingGaussianBlur(sigma: 4).cropped(to: input.extent)
+        guard let cg = context.createCGImage(blur, from: input.extent) else { return nil }
+        let result = UIImage(cgImage: cg)
+        cache.setObject(result, forKey: image)
+        return result
     }
 }

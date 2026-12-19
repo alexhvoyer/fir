@@ -71,7 +71,7 @@ struct SpaceSwitcher: View {
     private func strip(width: CGFloat, current: String, solid: Bool = false) -> some View {
             HStack(spacing: Self.spacing) {
                 ForEach(items) { item in
-                    label(item, selected: item.id == current, solid: solid)
+                    label(item, selected: item.id == current, solid: solid, cap: width)
                         // At rest the pill draws the selected title itself, crisp on its tint.
                         .opacity(position == nil && item.id == selection ? 0 : 1)
                         // A size ignores offsets and effects; the lens copy's equal labels don't write.
@@ -122,10 +122,14 @@ struct SpaceSwitcher: View {
         return result
     }
 
-    private func label(_ item: Item, selected: Bool, solid: Bool) -> some View {
+    /// A label is at most this share of the switcher: a long name's pill ran over the capsule's own rim.
+    private static let maxShare: CGFloat = 0.72
+
+    private func label(_ item: Item, selected: Bool, solid: Bool, cap width: CGFloat) -> some View {
         Text(item.title)
             .font(.headline)
             .lineLimit(1)
+            .frame(maxWidth: width > 0 ? width * Self.maxShare - 36 : nil)
             .padding(.horizontal, 18)
             .frame(height: 40)
             .foregroundStyle(solid ? Color(selected ? .label : .secondaryLabel) : selected ? .primary : .secondary)
@@ -239,6 +243,8 @@ private struct LensBody<Copy: View>: View, Animatable {
                     .font(.headline)
                     .lineLimit(1)
                     .foregroundStyle(Color(.label))
+                    // As the label's: a capped pill ends the name in an ellipsis.
+                    .padding(.horizontal, 18)
                     .transition(.identity)
             }
         }
@@ -263,34 +269,21 @@ struct ZenSpacePage: View {
     let essentials: [ZenWorkspaces.Tab]
     let onOpen: (URL) -> Void
     let onOpenTile: (String, URL, CGRect) -> Void
-    var barButtonsWidth: CGFloat?
 
     var body: some View {
         // Never on its side: a wide screen puts the pins in a column beside the lists instead.
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // Same title and spacing as ZenSpaceHeader, so switching to a space with tabs doesn't jump.
-                VStack(alignment: .leading, spacing: ZenSpaceTitle.spacing(barButtonsWidth)) {
-                    ZenSpaceTitle(space: space, barButtonsWidth: barButtonsWidth)
-                    if !essentials.isEmpty {
-                        PinGrid(urls: essentials.map { ($0.id, $0.url) },
-                                removeTitle: { _ in String(localized: "Remove from Essentials") }, onOpenTile: onOpenTile,
-                                onOpen: onOpen)
-                    }
+                if !essentials.isEmpty {
+                    PinGrid(urls: essentials.map { ($0.id, $0.url) },
+                            removeTitle: { _ in String(localized: "Remove from Essentials") }, onOpenTile: onOpenTile,
+                            onOpen: onOpen)
                 }
                 ZenSpaceSections(space: space, onOpen: onOpen)
             }
             .padding(.horizontal, 20)
         }
         .scrollIndicators(.hidden)
-        // Up as far as the header's title rises.
-        .padding(.top, -ZenSpaceTitle.rise(barButtonsWidth))
-        .background(alignment: .top) {
-            // A wash of the space's theme colour, like Zen's own sidebar.
-            LinearGradient(colors: [(space.color ?? .clear).opacity(0.35), .clear], startPoint: .top, endPoint: .center)
-                .ignoresSafeArea()
-                .padding(.horizontal, -ZenSpaceHeader.tintOverreach)
-        }
     }
 }
 
@@ -388,45 +381,24 @@ struct RemoteTabsPage: View {
     }
 }
 
-/// Above a workspace's tab deck: its title and every pinned site as one row of icons.
+/// Above a workspace's tab deck: every pinned site as one row of icons. No title: the name is on the pill.
 struct ZenSpaceHeader: View {
     let space: ZenWorkspaces.Space
     let essentials: [ZenWorkspaces.Tab]
     let onOpen: (URL) -> Void
     let onOpenTile: (String, URL, CGRect) -> Void
-    /// The width the top bar's buttons take on the right of the row the title shares; nil where the bar has
-    /// no buttons (the Duo's sit in its column, on its side in the bottom bar) and the title keeps its own place.
-    var barButtonsWidth: CGFloat?
     /// Off where the pins stand in a column beside the deck instead.
     var pinsInRow = true
-    /// Close All for the title's menu: how many tabs it changes, and the action.
-    var closeAll: (count: Int, action: () -> Void)?
-    @Environment(\.isLandscape) private var landscape
-
-    /// Past any side safe area, for the space's tint: the pager's mask trims it. Reaching the sides through
-    /// ignoresSafeArea alone lagged a slide, leaving a side untinted for a moment.
-    static let tintOverreach: CGFloat = 200
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ZenSpaceTitle.spacing(barButtonsWidth)) {
-            // On its side it rose off the screen anyway: hidden, not removed, so the deck keeps its height.
-            ZenSpaceTitle(space: space, barButtonsWidth: barButtonsWidth, closeAll: closeAll)
-                .opacity(landscape ? 0 : 1)
-                .accessibilityHidden(landscape)
+        VStack(alignment: .leading) {
             // On a wide screen the pins stand in a column beside the deck instead.
             if pinsInRow {
                 ZenSpacePins(space: space, essentials: essentials, onOpen: onOpen, onOpenTile: onOpenTile)
             }
         }
         .padding(.horizontal, 20)
-        // Up into the top bar's row, leaving the deck room for a folder's name above its cards.
-        .padding(.top, -ZenSpaceTitle.rise(barButtonsWidth))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(alignment: .top) {
-            LinearGradient(colors: [(space.color ?? .clear).opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-                .padding(.horizontal, -Self.tintOverreach)
-        }
     }
 }
 
@@ -504,49 +476,6 @@ private struct PinsKindSwitch: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
-}
-
-/// A Zen workspace's name, placed the same way by its header and by its page without tabs.
-struct ZenSpaceTitle: View {
-    let space: ZenWorkspaces.Space
-    /// What the top bar's buttons take on the right of the row the title shares; nil when they are elsewhere.
-    let barButtonsWidth: CGFloat?
-    /// With tabs to close, the title opens a menu, as a folder's name does.
-    var closeAll: (count: Int, action: () -> Void)?
-
-    var body: some View {
-        title
-            .font(.brandHeading(.title2))
-            .lineLimit(1)
-            // Centred on the top bar's buttons, whose row it shares, and clear of them.
-            .frame(minHeight: barButtonsWidth == nil ? nil : TabSwitcherView.barHeight, alignment: .leading)
-            .padding(.trailing, barButtonsWidth ?? 64)
-    }
-
-    @ViewBuilder private var title: some View {
-        let name = Text([space.icon, space.name].compactMap { $0 }.joined(separator: " "))
-        if let closeAll, closeAll.count > 0 {
-            Menu {
-                Button("Close All \(closeAll.count) Tabs", systemImage: "xmark.square", role: .destructive, action: closeAll.action)
-            } label: {
-                HStack(spacing: 6) {
-                    name
-                    Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                }
-                .contentShape(.rect)
-            }
-            .foregroundStyle(.primary)
-        } else {
-            name
-        }
-    }
-
-    /// How far the title's block rises above the top bar's bottom: into its row, or beside the Duo's empty bar.
-    static func rise(_ barButtonsWidth: CGFloat?) -> CGFloat {
-        barButtonsWidth == nil ? 40 : TabSwitcherView.barHeight + TabSwitcherView.barGap
-    }
-
-    static func spacing(_ barButtonsWidth: CGFloat?) -> CGFloat { barButtonsWidth == nil ? 12 : 16 }
 }
 
 /// The private deck before any private tab is open.
@@ -700,6 +629,7 @@ struct ZenFolderEditor {
     func togglePin(_ tab: BrowserTab) {
         let pin = !tab.isPinned
         withAnimation(.snappy) { browser.setPinned(pin, tab) }
+        ActionFeedback.show(pin ? .pinned : .unpinned)
         Task {
             if pin, let url = tab.url, let space = zenSpace(of: tab) {
                 tab.zenPinID = await account.addToZen(url, title: tab.title, in: space, essential: false)
@@ -723,9 +653,15 @@ struct ZenFolderEditor {
     func toggleEssential(_ tab: BrowserTab) {
         Task {
             if let id = tab.zenEssentialID {
-                if await account.removeFromZen(id) { tab.zenEssentialID = nil }
+                if await account.removeFromZen(id) {
+                    tab.zenEssentialID = nil
+                    ActionFeedback.show(.removedFromEssentials)
+                } else {
+                    ActionFeedback.failed()
+                }
             } else if let url = tab.url, offersEssentials(tab) {
                 tab.zenEssentialID = await account.addToZen(url, title: tab.title, in: zenSpace(of: tab), essential: true)
+                if tab.zenEssentialID == nil { ActionFeedback.failed() } else { ActionFeedback.show(.addedToEssentials) }
             }
             browser.save()
             await account.sync()

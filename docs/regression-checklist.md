@@ -52,7 +52,13 @@ timing, sync.
 ## Page and bar
 
 - `sim` The address bar shows the committed host. While a cross-origin page loads, it keeps the old one.
-- `sim` Search sheet from the bar grows out of the address capsule. With Reduce Motion it slides up as a plain sheet.
+- `sim` Upright iPhone, Search Sheet style: + and the address open the search panel with the keyboard, the page
+  stepping back, dimmed. Tapping the page, Cancel, Return or a pull down on the field closes it; a pull let go short
+  springs back with the keyboard up. The panel keeps its height when its list is pulled up. A pull down from the
+  list's top closes it, the page following; from a scrolled list it scrolls back first. A hardware keyboard (simulator typing) still shows the panel.
+- `sim` **(was broken)** Intelligence Search started from the panel over the deck opens its sheet.
+- `sim` Turn the phone with the panel up: search moves into the sheet. On the side and on iPad the search sheet grows
+  out of the address capsule; with Reduce Motion it slides up as a plain sheet.
 - `sim` **(was broken)** Dark mode on a light page: the search sheet and the page menu grow out of the bar's glass and
   melt back into it. Closing used to shrink into the bar as a black capsule.
 - `sim` With New Tab set to Start Page, tapping the address puts the field in the bar's place with no sheet; it rides
@@ -143,10 +149,14 @@ timing, sync.
 
 - `phone` Swipe a card up slowly: small ticks along the way, a double pulse past the closing point and then quiet,
   no jump of the card. Back below it the ticks return, and letting go there keeps the tab.
-- `sim` Swipe the deck sideways. Swipe a card up to close it. Pull a card down to open it.
+- `sim` Swipe the deck sideways. Swipe a card up to close it. Pull a card down to open it. Both work on a
+  neighbour showing at the side too: that card goes or opens, and the front card stays in front.
 - `sim` Tap a card: the page grows out of it. Close the page: it shrinks back onto the same card.
 - `sim` A Zen folder shows as a stack. Tap it to fan it out. Its title menu collapses it again.
-- `sim` A card's title menu offers pin, essentials and folder actions, and close.
+- `sim` A long press on a card lifts its picture alone and opens its menu: a row of Pin, Save and Share, then
+  essentials, folder actions and close. The title has no chevron. Swipes, close-up and pull-down still drag.
+- `sim` Copy Link, Pin, bookmark and essentials, from the page menu, card and grid menus, tiles and the link sheet,
+  show one capsule under the island above any sheet, with a haptic. Never over the app lock.
 - `sim` **(was broken)** Tap another workspace in the switcher (or swipe to Private) and press + at once: the new tab
   opens in that workspace, not the one being left. Same in Grid.
 - `sim` Essentials and pinned tiles are pale until opened. Tap one: a tab opens and the tile goes full. Switch away,
@@ -163,19 +173,22 @@ timing, sync.
 - `sim` **(was broken)** Duo outer screen, a pale essential for a site with a dark page: the screen never flashes white
   while the page grows. The icon sits mid-page on the theme's background, stays at least half a second from the tap and
   fades into the page, never cut. Offline, the error page shows at once, not after the icon.
-- `sim` In a workspace with folders, a folder button sits by Settings (left of it on iPhone, above it in the Duo's
-  column). Its menu lists the folders in deck order. Pick one: the deck fans it out and centres its first card, also
+- `sim` In a workspace with folders, a folder button sits right of Settings at the left of the bottom bar (above
+  it in the Duo's column). Its menu lists the folders in deck order. Pick one: the deck fans it out and centres its first card, also
   when another folder was open. No button in a workspace without folders, on a device page or in locked Private.
   Switching between a workspace with folders and one without, the button fades and scales in and out, never pops.
-- `sim` In a Zen workspace on iPhone, its title sits centred on the top buttons and stops short of them, a long name
-  ending in an ellipsis. The essentials start clear below the buttons; cards keep their size. On the Duo, whose
-  buttons sit in the column, the title keeps its own place with room above it, not pressed to the top edge.
-- `sim` **(was broken)** Switch between a Zen workspace with tabs and one without (its page of pins): the title and
-  the essentials stay at the same height, on iPhone and on the Duo. The empty page's title sat about 40 pt lower.
+- `sim` The overview has no top buttons and no workspace title, upright or on its side: the essentials row is at the
+  top, and Settings, folders, the switcher and + share the bottom bar. Switching between a Zen workspace with tabs
+  and one without (its page of pins), the essentials stay at the same height.
+- `sim` Behind the deck, the front card's page shows blurred and dimmed; swiping to a card of another colour
+  crossfades it without a jump or a moment of lighter background, light and dark. Grid, a device page and locked
+  Private show the plain material.
+- `sim` Drag the switcher slowly from a tinted Zen workspace to Private, in light and dark: the tint fades and the
+  background darkens with the finger, no vertical edge. A long workspace name ends in an ellipsis inside the capsule.
 - `sim` iPhone on its side and the open Duo: a Zen workspace's essentials and pinned tabs stand in a column on the
   left, inside the safe area (clear of the island either way round); the cards' tucked stack stays right of it, and
   folder headings keep their icon, count and chevron. A workspace without tabs lists its pinned tabs and folders
-  beside the column. iPhone upright and the closed Duo keep the row above the cards. No title on an iPhone on its side.
+  beside the column. iPhone upright and the closed Duo keep the row above the cards.
 - `sim` A workspace with both essentials and pinned tabs: a star/pin switch, as tall as the tiles, starts the row
   (stacked at the top of the column on a wide screen) and shows one kind at a time. The choice is kept per
   workspace across relaunches; it scrolls away with the tiles and comes back at the row's start. With only one
@@ -263,7 +276,7 @@ timing, sync.
 - `sim` In a test Zen workspace with a folder, open a folder tab and one more tab, then pick Close All 2 Tabs in the
   tabs-button menu. The page shrinks onto its card, then the cards leave: no blank tab, the folder tab is back to an
   unopened card, the deck stays on that workspace and its title has no chevron. Unopened folder tabs are not counted.
-- `sim` Open tabs again, then use the chevron on the workspace title in the deck: Close All clears it the same way.
+- `sim` Open tabs again, then touch and hold + in the overview: Close All clears it the same way.
   A workspace without folders shows its pinned list afterwards, and an essential opened there is pale again.
 - `sim` Close All among this iPhone's own tabs and in Private still leaves one blank tab.
 - `sim` With a pinned tab and a local folder among this iPhone's tabs, pick a test workspace in Settings > Workspaces >

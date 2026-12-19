@@ -338,7 +338,7 @@ struct StartPage: View {
                 }
                 .foregroundStyle(.primary)
                 .contextMenu {
-                    Button("Copy Link", systemImage: "link") { UIPasteboard.general.url = item.url }
+                    Button("Copy Link", systemImage: "link") { ActionFeedback.copy(item.url) }
                     if let unpin {
                         Button("Unpin", systemImage: "pin.slash", role: .destructive) { unpin(index) }
                     }

@@ -11,8 +11,6 @@ struct LinkSheet: View {
     @Environment(BrowserModel.self) private var browser
     @Environment(AccountService.self) private var account
     @State private var detent: PresentationDetent
-    @State private var imageSaved = 0
-    @State private var imageFailed = 0
     /// Still at the hold's peek: swapped in at another height, the sheet jumped there with no motion.
     @State private var rising: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -179,7 +177,7 @@ struct LinkSheet: View {
                         browser.openInBackground(url, in: BrowserModel.privateSpace)
                     }
                 }
-                Button("Copy Link", systemImage: "doc.on.doc") { UIPasteboard.general.url = url }
+                Button("Copy Link", systemImage: "doc.on.doc") { ActionFeedback.copy(url) }
                 ShareLink(item: url)
             }
             if let image = page.tab.linkImage {
@@ -193,14 +191,16 @@ struct LinkSheet: View {
         }
         .accessibilityLabel("More")
         .accessibilityIdentifier("linkSheetMore")
-        .sensoryFeedback(.success, trigger: imageSaved)
-        .sensoryFeedback(.error, trigger: imageFailed)
     }
 
     private func save(_ image: LinkImage) {
         let store = page.tab.webView.configuration.websiteDataStore
         Task {
-            if await ImageSaver.save(image.url, store: store, referer: image.page) { imageSaved += 1 } else { imageFailed += 1 }
+            if await ImageSaver.save(image.url, store: store, referer: image.page) {
+                ActionFeedback.show(.imageSaved)
+            } else {
+                ActionFeedback.failed()
+            }
         }
     }
 

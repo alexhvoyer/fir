@@ -127,10 +127,11 @@ struct BrowserView: View {
         (screen.width > screen.height || padToolbar) && !Self.sideRail(safeInsets)
     }
 
-    /// In start-page mode the address is edited in the bar, as in Safari, with no sheet to present first.
-    /// Landscape keeps the sheet: its bar is at the top.
-    static func searchIsInline(_ mode: NewTabView.Mode?, style: NewTabStyle, landscape: Bool) -> Bool {
-        mode == .edit && style == .page && !landscape
+    /// With the bar at the bottom, search needs no sheet: Start Page style edits the address in the bar, as in
+    /// Safari, and the rest goes in the panel on the keyboard. A bar at the top keeps the sheet.
+    static func searchLayout(_ mode: NewTabView.Mode?, style: NewTabStyle, barOnTop: Bool) -> NewTabView.Layout {
+        if barOnTop { return .sheet }
+        return mode == .edit && style == .page ? .bar : .panel
     }
 
     var body: some View {
@@ -179,16 +180,21 @@ struct BrowserView: View {
     }
 
     /// The one place that decides it: the page view takes this value, so overlay and sheet never disagree.
-    private var inlineSearch: Bool {
-        Self.searchIsInline(search, style: newTabStyle, landscape: barOnTop)
+    private var searchLayout: NewTabView.Layout {
+        Self.searchLayout(search, style: newTabStyle, barOnTop: barOnTop)
     }
 
-    /// Address editing in the bar's place, in start-page mode; the page view hides its bar meanwhile.
+    /// Search without a sheet: in the bar's place, the page view hiding its bar meanwhile, or the panel, over
+    /// the deck too. A locked private page's address must not show.
     @ViewBuilder private var inlineSearchView: some View {
-        if pageShown, !(browser.selected.isPrivate && browser.privateLocked), inlineSearch {
+        if let search, searchLayout != .sheet, pageShown || searchLayout == .panel,
+           !(search == .edit && browser.selected.isPrivate && browser.privateLocked) {
             // The field has come down onto the bar's place, laid out alike: swapped in one frame. A cross-fade
             // showed both glasses at once, a blink.
-            NewTabView(mode: .edit, inline: true, onOpen: showPageAtOnce) { search = nil }
+            // The page steps back as under the sheet, by the same rules as `recede()`.
+            NewTabView(mode: search, layout: searchLayout, recedes: pageShown && !swipedToNewTab && !reduceMotion,
+                       onOpen: showPageAtOnce) { self.search = nil }
+                .id(search.id)
                 .transition(.identity)
         }
     }
@@ -233,7 +239,7 @@ struct BrowserView: View {
 
             PageView(
                 search: $search,
-                inlineSearch: inlineSearch,
+                searchLayout: searchLayout,
                 sheetSource: sheetSource,
                 liveHidden: transitioning,
                 inFront: pageShown,
@@ -309,7 +315,7 @@ struct BrowserView: View {
         }
         .haptic(.impact(weight: .light), trigger: search) { old, new in old == nil && new != nil }
         .onChange(of: search) { old, new in
-            if old == nil, new != nil, !inlineSearch { recede() }
+            if old == nil, new != nil, searchLayout == .sheet { recede() }
             guard search == nil else { return }
             unrecede()
             // A cancelled new-tab search mustn't leave the deck on another workspace than the page's.
@@ -717,7 +723,7 @@ struct BrowserView: View {
         guard let request = browser.tabSwitch else { return }
         browser.tabSwitch = nil
         let tab = request.tab
-        if search != nil, !inlineSearch {
+        if search != nil, searchLayout == .sheet {
             if let tile = request.from, !tile.isEmpty, let image = tab.snapshot, !reduceMotion,
                tab.id != browser.selectedID, browser.tabs.contains(where: { $0 === tab }) {
                 return TileZoom.run(image, from: tile) {
@@ -1631,8 +1637,9 @@ private struct PageMask: Shape {
 private struct PageView: View {
     /// The search screen, shown by the root over everything.
     @Binding var search: NewTabView.Mode?
-    /// The search is in the bar's place, not in the sheet.
-    let inlineSearch: Bool
+    let searchLayout: NewTabView.Layout
+    /// The layout as it is now, for the sheet's closures, which keep the one they were made with.
+    @State private var liveLayout = NewTabView.Layout.sheet
     let sheetSource: Namespace.ID
     let liveHidden: Bool
     /// The page is in front, not hidden behind the deck.
@@ -1927,6 +1934,12 @@ private struct PageView: View {
             // Here, not on the bar: turning the phone rebuilds the bar, and its gesture never ends.
             .onChange(of: dragging) { if !dragging { cancelDrag() } }
             .onChange(of: landscape) { if dragAxis != nil { cancelDrag() } }
+            // The sheet ends in its dismissal; the bar and the panel end here, not on the bar, which the deck
+            // removes. A turn to landscape moves the search into the sheet without ending it.
+            .onChange(of: search == nil) {
+                if search == nil, searchLayout != .sheet { searchGone() }
+            }
+            .onChange(of: searchLayout, initial: true) { liveLayout = searchLayout }
         }
         .onChange(of: tab.isTouching) { fingerChanged() }
         // These sheets sit above the locked page's cover and would keep showing the private tab.
@@ -1937,6 +1950,8 @@ private struct PageView: View {
             reader = nil
             showPageSheet = false
             PageShare.dismiss()
+            // Dropped first, or the search ending below hands it back over the locked page.
+            browser.intelligenceRequest = nil
             intelligenceSearch = nil
             search = nil
         }
@@ -1944,12 +1959,9 @@ private struct PageView: View {
         .sheet(isPresented: $showDownloads) { NavigationStack { DownloadsView() } }
         // Presented here, beside the address capsule it grows out of: from the root the zoom found no
         // source and grew from the middle of the screen.
-        .sheet(item: sheetSearch, onDismiss: {
-            TileZoom.sheetGone()
-            intelligenceSearch = browser.intelligenceRequest
-            browser.intelligenceRequest = nil
-        }) { mode in
-            NewTabView(mode: mode, onOpen: onSearchOpen) { search = nil }
+        .sheet(item: sheetSearch, onDismiss: searchGone) { mode in
+            // Turned upright, the sheet goes and its keyboard with it: that is no close, the panel takes over.
+            NewTabView(mode: mode, onOpen: onSearchOpen) { if liveLayout == .sheet { search = nil } }
                 .background(SheetLeaving(action: onSearchLeave))
                 .modifier(ZoomFromSource(id: mode == .edit ? "address" : nil, namespace: sheetSource))
         }
@@ -2127,9 +2139,20 @@ private struct PageView: View {
         return (collapsed, expanded)
     }
 
-    /// The search the sheet shows: all but the one in the bar.
+    /// The search is in the bar's place, not in the sheet or the panel.
+    private var inlineSearch: Bool { searchLayout == .bar }
+
+    /// The search the sheet shows: none where the bar or the panel holds it.
     private var sheetSearch: Binding<NewTabView.Mode?> {
-        Binding(get: { inlineSearch ? nil : search }, set: { search = $0 })
+        // A turn upright drops the sheet for the panel: that dismissal must not end the search.
+        Binding(get: { searchLayout == .sheet ? search : nil }, set: { if $0 != nil || liveLayout == .sheet { search = $0 } })
+    }
+
+    /// Every way search ends, sheet or not: it hands over an Intelligence Search and lets a held tile grow.
+    private func searchGone() {
+        TileZoom.sheetGone()
+        intelligenceSearch = browser.intelligenceRequest
+        browser.intelligenceRequest = nil
     }
 
     private var bar: some View {
@@ -2145,13 +2168,6 @@ private struct PageView: View {
             .contentShape(.rect)
             // High priority so interactive glass on the buttons doesn't swallow the drag; taps still pass.
             .highPriorityGesture(liftGesture)
-            // The sheet hands over an Intelligence Search on its dismissal; the search in the bar has none.
-            // Ended, not moved to the sheet by a turn to landscape.
-            .onChange(of: inlineSearch) { was, _ in
-                guard was, search == nil else { return }
-                intelligenceSearch = browser.intelligenceRequest
-                browser.intelligenceRequest = nil
-            }
             // The field closing onto the bar lands the host, so the bar must show the host, not the announcement.
             .onChange(of: inlineSearch) { if inlineSearch { readerAnnounced = nil } }
             .onChange(of: sheetsDismissed) {

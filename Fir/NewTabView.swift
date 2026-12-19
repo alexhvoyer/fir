@@ -14,9 +14,14 @@ struct NewTabView: View {
         var id: String { self == .edit ? "edit" : "newTab" }
     }
 
+    /// Bar: the field in the bar's place. Panel: a card riding on the keyboard. Neither presents a sheet,
+    /// so the keyboard rises at once.
+    enum Layout { case sheet, bar, panel }
+
     let mode: Mode
-    /// Over the page in the bar's place instead of in a sheet: no sheet to present, so the keyboard rises at once.
-    var inline = false
+    var layout = Layout.sheet
+    /// The panel steps the page back behind it, as the sheet does.
+    var recedes = false
     /// Called after a tab was opened or switched to, as opposed to cancelling.
     let onOpen: () -> Void
     /// Hides this screen, opened or cancelled.
@@ -57,6 +62,16 @@ struct NewTabView: View {
     @State private var keyboardUp = false
     /// Where the bar's row starts on screen, past any side inset, for lining the field up with the page bar.
     @State private var inlineBarX: CGFloat = 0
+    /// How far a finger has pulled the panel down; the keyboard stays until it lets go.
+    @State private var panelDrag: CGFloat = 0
+    /// Risen on arrival, not on the keyboard's show notice: a hardware keyboard shows none.
+    @State private var panelUp = false
+    /// `recedes` as it was on arrival: a page shown later, opened from the deck, would get a frozen picture over it.
+    @State private var panelRecedes = false
+
+    private var inline: Bool { layout == .bar }
+    /// No sheet closes it from outside: it closes itself, going down with the keyboard.
+    private var overlaid: Bool { layout != .sheet }
     /// The page the search opened over, if any.
     @State private var openedOn: URL?
     @State private var canPaste = false
@@ -123,8 +138,10 @@ struct NewTabView: View {
     }
 
     @ViewBuilder private func presented(_ content: some View) -> some View {
-        if inline {
-            content
+        if layout == .panel {
+            selfClosing(panel(content))
+        } else if inline {
+            selfClosing(content
                 // Opaque only where it draws something: over a blank tab's own start page it lets that through.
                 // Under the keyboard too: its translucent edge showed the page through.
                 .background {
@@ -135,7 +152,15 @@ struct NewTabView: View {
                 // Not allowsHitTesting: turning it off wraps the content in a new view, and that move, caught in the
                 // keyboard's animation, dropped the start page and slid it back.
                 .overlay { if leaving { Color.clear.contentShape(.rect).ignoresSafeArea(edges: .top) } }
-                .safeAreaInset(edge: .bottom) { inlineBar }
+                .safeAreaInset(edge: .bottom) { inlineBar })
+        } else {
+            sheetContent(content)
+        }
+    }
+
+    /// Without a sheet to close it, the search follows its keyboard: focused on arrival, ended when it goes.
+    private func selfClosing(_ content: some View) -> some View {
+        content
                 .onAppear {
                     // Under the app lock the keyboard would sit above it and type into the hidden field.
                     if !LockWindow.isShown { focused = true }
@@ -155,7 +180,9 @@ struct NewTabView: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
                     if leaving { dismiss() }
                 }
-        } else {
+    }
+
+    private func sheetContent(_ content: some View) -> some View {
             content
             // While the sheet rises the finger's drag stops scrolling: both at once moved the content twice.
             .scrollDisabled(rising)
@@ -170,7 +197,86 @@ struct NewTabView: View {
                 guard !rising else { return }
                 dismiss()
             })
+    }
+
+    /// A card on the keyboard, field at its foot, over the dimmed page, as in Lens: no sheet to present.
+    private func panel(_ content: some View) -> some View {
+        GeometryReader { geo in
+            let low = min(geo.size.height * 0.45, 300)
+            let height = min(low, max(0, geo.size.height - 76))
+            let shown = panelUp && !leaving
+            content
+                .gesture(PanelPull(changed: { panelDrag = $0 }, ended: endPanelDrag))
+                // Bars, not a stack: rows fade out under the field and at the top edge, as in Lens.
+                .safeAreaBar(edge: .top) { Color.clear.frame(height: 28) }
+                // A blur alone left white cards cut sharp at the top: they fade out there too.
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                        Color.black
+                    }
+                }
+                .safeAreaBar(edge: .bottom) { panelField }
+                .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+                .frame(height: height + 100)
+            // To the glass's own corners: a plain clip let scrolled rows out past them.
+            .clipShape(.rect(cornerRadius: 32, style: .continuous))
+            .glassEffect(.regular, in: .rect(cornerRadius: 32, style: .continuous))
+            .padding(.horizontal, 8)
+            .padding(.bottom, 8)
+            // Up from below the screen beside the keyboard, and back down with it.
+            .offset(y: shown ? panelDrag : geo.size.height)
+            .onAppear {
+                panelRecedes = recedes
+                withAnimation(.smooth(duration: 0.35)) { panelUp = true }
+            }
+            .animation(.smooth(duration: 0.3), value: leaving)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .background {
+                Color.black.opacity(shown ? 0.3 : 0)
+                    .animation(.easeOut(duration: 0.25), value: shown)
+                    .contentShape(.rect)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: close)
+                    .accessibilityLabel("Close Search")
+                    .accessibilityAddTraits(.isButton)
+            }
+            // Under the dimming.
+            .background {
+                if panelRecedes {
+                    // Back in place as the panel is pulled down: all the way at the panel's full height.
+                    PanelRecess(progress: shown ? 1 - min(1, panelDrag / (height + 80)) : 0, tracking: shown && panelDrag > 0)
+                        .ignoresSafeArea()
+                }
+            }
         }
+        // On the whole overlay, as a sheet is: VoiceOver stays out of the page behind, and the scrub closes it.
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, close)
+    }
+
+    private var panelField: some View {
+        HStack(spacing: 12) {
+            searchField
+                .padding(.horizontal, 16)
+                .frame(height: 48)
+                .glassEffect(.regular.interactive(), in: .capsule)
+            Button("Cancel", action: close)
+                .foregroundStyle(.primary)
+        }
+        .padding(12)
+        .contentShape(.rect)
+        // Only a drag down; letting go short of the line, or flicking back, leaves it all as it was. High
+        // priority, or the field and Cancel kept the touch; taps still reach them. Global: measured in the
+        // moving row, the drag cancelled itself out.
+        .highPriorityGesture(DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .onChanged { panelDrag = max(0, $0.translation.height) }
+            .onEnded { endPanelDrag($0.translation.height, predicted: $0.predictedEndTranslation.height) })
+    }
+
+    private func endPanelDrag(_ translation: CGFloat, predicted: CGFloat) {
+        if translation > 110 || predicted > 260 { close() }
+        withAnimation(.smooth(duration: 0.3)) { panelDrag = 0 }
     }
 
     /// The tab's own start page is behind: a blank tab in start-page mode.
@@ -251,13 +357,13 @@ struct NewTabView: View {
 
     /// After a switch to an open tab: the root closes a sheet only once the page has grown over it.
     private func closeInline() {
-        if inline { close() }
+        if overlaid { close() }
     }
 
     /// In the bar, the keyboard carries the field back down first, as in Safari: removed at once, field and
     /// keyboard vanished in one frame.
     private func close() {
-        guard inline else { return dismiss() }
+        guard overlaid else { return dismiss() }
         // Dropping focus below calls back here.
         guard !leaving else { return }
         leaving = true
@@ -569,6 +675,8 @@ struct NewTabView: View {
     /// Swaps the low height for the full one and moves there. UIKit does it in one animation: SwiftUI's
     /// own change snapped. SwiftUI's state catches up after, with the same height, so nothing moves then.
     private func expand() {
+        // The panel keeps one height and scrolls; a pull down from the top closes it instead.
+        if layout == .panel { return }
         // Once: each scroll step calls this, and restarting the animation stalled it short of the top.
         guard !inline, !centered, !expanded, !rising, let sheet = Self.topSheet() else { return }
         rising = true
@@ -978,6 +1086,106 @@ private struct SheetKeyboard: UIViewControllerRepresentable {
                 if let field = field(in: subview) { return field }
             }
             return nil
+        }
+    }
+}
+
+/// A pull down on the panel's lists closes it, as on a sheet. It takes over only at a list's top, so
+/// scrolling still works, and the list stops while the panel follows the finger.
+private struct PanelPull: UIGestureRecognizerRepresentable {
+    let changed: (CGFloat) -> Void
+    let ended: (_ translation: CGFloat, _ predicted: CGFloat) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let y = pan.translation(in: pan.view).y
+        switch pan.state {
+        case .began, .changed: changed(max(0, y))
+        // A quarter second of the release speed, near what the field's drag predicts.
+        case .ended: ended(y, y + pan.velocity(in: pan.view).y / 4)
+        default: ended(0, 0)
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer, let view = pan.view else { return false }
+            let velocity = pan.velocity(in: view)
+            guard velocity.y > abs(velocity.x) else { return false }
+            // Every scroll view under the finger, not the nearest: a sideways row sits at its top inside a scrolled list.
+            var scrolls: [UIScrollView] = []
+            var hit = view.hitTest(pan.location(in: view), with: nil)
+            while let current = hit, current !== view {
+                if let scroll = current as? UIScrollView { scrolls.append(scroll) }
+                hit = current.superview
+            }
+            guard scrolls.allSatisfy({ $0.contentOffset.y <= -$0.adjustedContentInset.top + 1 }) else { return false }
+            // Turned off and on, a pan ends: the list springs back to its top and stays there.
+            for scroll in scrolls {
+                scroll.panGestureRecognizer.isEnabled = false
+                scroll.panGestureRecognizer.isEnabled = true
+            }
+            return true
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+}
+
+/// The page stepping back behind the search panel, as behind the sheet: a snapshot on Core Animation, whose
+/// spring runs on while the main thread builds the keyboard. Numbers as in `ScreenRecess`.
+private struct PanelRecess: UIViewRepresentable {
+    /// 0 in place, 1 stepped back.
+    let progress: CGFloat
+    /// A finger moves it: no spring.
+    let tracking: Bool
+
+    func makeUIView(context: Context) -> RecessView { RecessView() }
+
+    func updateUIView(_ view: RecessView, context: Context) {
+        guard view.progress != progress else { return }
+        view.progress = progress
+        if tracking { view.apply() } else { UIView.animate(springDuration: 0.4, bounce: 0, animations: view.apply) }
+    }
+
+    final class RecessView: UIView {
+        var progress: CGFloat = 0
+        private let snapshot = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController?.view?
+            .snapshotView(afterScreenUpdates: false)
+
+        init() {
+            super.init(frame: .zero)
+            backgroundColor = .black
+            isUserInteractionEnabled = false
+            guard let snapshot else { return }
+            snapshot.clipsToBounds = true
+            snapshot.layer.cornerCurve = .continuous
+            // Scaled about the bottom edge.
+            snapshot.layer.anchorPoint = CGPoint(x: 0.5, y: 1)
+            addSubview(snapshot)
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            snapshot?.bounds = bounds
+            snapshot?.layer.position = CGPoint(x: bounds.midX, y: bounds.maxY)
+        }
+
+        func apply() {
+            let scale = 1 - 0.08 * progress
+            snapshot?.transform = CGAffineTransform(scaleX: scale, y: scale)
+            snapshot?.layer.cornerRadius = 40 * progress
         }
     }
 }
