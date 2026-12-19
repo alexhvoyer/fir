@@ -5,6 +5,8 @@ description: Measure a Fir animation from a screen recording or a fresh simulato
 
 # Check an animation
 
+The rules for building motion right in the first place are in the `fir-motion` skill; this one measures the result.
+
 Look at frames; do not reason about the animation from code alone. Compare with a case that works, such as
 an old tab against a new one, or the swipe in the other direction.
 
