@@ -8,6 +8,10 @@ The card deck is Fir's default tab overview: the page shrinks onto its card, car
 ### Requirement: Deck layout and gestures
 Fir SHALL show a workspace's tabs as a deck of page-shaped cards: the focused card in front, later cards sliding in from the right over it, earlier cards tucked on the left. A Zen folder SHALL show as one stack that fans out into its cards when tapped.
 
+A swipe up SHALL let the user feel the point where letting go closes the card, by haptics alone (owner, 2026-12-19).
+
+Rejected: the card hopping higher past that point, because the owner found the jump looked off (2026-12-19).
+
 #### Scenario: Swiping through the deck
 - **WHEN** the user swipes the deck sideways
 - **THEN** the cards move with the finger and settle with one card in front
@@ -17,6 +21,14 @@ Fir SHALL show a workspace's tabs as a deck of page-shaped cards: the focused ca
 - **THEN** the card leaves and its tab closes; a folder's stack does not close this way
 - **WHEN** the user pulls the front card down
 - **THEN** its tab opens
+
+#### Scenario: Feeling where a swipe up closes
+- **WHEN** the user swipes a card up
+- **THEN** small ticks are felt every few points the card travels, close together but not continuous
+- **WHEN** the card passes the point where letting go closes it
+- **THEN** a double pulse, as the system's success haptic, is felt and the ticks stop; the card itself keeps following the finger
+- **WHEN** the user drags it back below that point
+- **THEN** the ticks come back, and letting go keeps the tab
 
 #### Scenario: Folder stack
 - **WHEN** the user taps a Zen folder's stack

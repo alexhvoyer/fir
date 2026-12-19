@@ -40,6 +40,12 @@ struct TabSwitcherView: View {
     @State private var liftOffset: CGFloat = 0
     /// Counts tabs opened by pulling their card down; each one taps, a plain tap on the card doesn't.
     @State private var pullOpens = 0
+    /// A card swiped up past the point where letting go closes it: a double pulse, then the ticks stop.
+    @State private var closeArmed = false
+    /// How many tick spacings a card swiped up has travelled; each step is felt, so the swipe has texture.
+    @State private var closeStep = 0
+    private static let closeDistance: CGFloat = 120
+    private static let tickSpacing: CGFloat = 6
     /// Another device's open tabs shown instead of a workspace; not a workspace, so not `browser.space`.
     @State private var device: String?
     /// The Zen folder laid out as separate cards; every other folder is a stack. The selected tab's opens.
@@ -354,6 +360,9 @@ struct TabSwitcherView: View {
             .contentShape(.rect)
             .gesture(deckGesture(step: step, height: geo.size.height))
             .haptic(.impact(weight: .light), trigger: pullOpens)
+            // Soft and faint, so the double pulse at the closing point stands out from them.
+            .haptic(.impact(flexibility: .soft, intensity: 0.35), trigger: closeStep) { _, new in new > 0 && !closeArmed }
+            .haptic(.success, trigger: closeArmed) { !$0 && $1 }
             // A new order keeps the selection, so nothing else brings its card back to the front.
             .onChange(of: tabOrder) { centerSelected(animated: false) }
         }
@@ -509,10 +518,16 @@ struct TabSwitcherView: View {
                     progress = rubberBand(origin - value.translation.width / step)
                 } else {
                     liftOffset = value.translation.height
+                    let past = liftOffset < -Self.closeDistance
+                    let step = past ? closeStep : max(0, Int(-liftOffset / Self.tickSpacing))
+                    if past != closeArmed || step != closeStep, deckLayout.stacks[focusedSlot] == nil {
+                        closeStep = step
+                        closeArmed = past
+                    }
                 }
             }
             .onEnded { value in
-                defer { dragAxis = nil; dragOrigin = nil }
+                defer { dragAxis = nil; dragOrigin = nil; closeStep = 0; closeArmed = false }
                 if dragAxis == .horizontal, let origin = dragOrigin {
                     let predicted = origin - value.predictedEndTranslation.width / step
                     let target = min(max(predicted.rounded(), 0), CGFloat(deckLayout.count - 1))
@@ -522,7 +537,7 @@ struct TabSwitcherView: View {
                 let dy = value.translation.height
                 let predicted = value.predictedEndTranslation.height
                 // A long drag flicked back the other way is called off; a jitter before a flick isn't.
-                let up = dy < -120, down = dy > 90
+                let up = dy < -Self.closeDistance, down = dy > 90
                 if deckLayout.stacks[focusedSlot] == nil, (up && predicted < 0) || (!down && predicted < -400) {
                     closeFocused(height: height, velocity: value.velocity.height)
                 } else if (down && predicted > 0) || (!up && predicted > 360) {

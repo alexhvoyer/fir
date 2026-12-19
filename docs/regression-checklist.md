@@ -141,6 +141,8 @@ timing, sync.
 
 ## Tab overview: Cards
 
+- `phone` Swipe a card up slowly: small ticks along the way, a double pulse past the closing point and then quiet,
+  no jump of the card. Back below it the ticks return, and letting go there keeps the tab.
 - `sim` Swipe the deck sideways. Swipe a card up to close it. Pull a card down to open it.
 - `sim` Tap a card: the page grows out of it. Close the page: it shrinks back onto the same card.
 - `sim` A Zen folder shows as a stack. Tap it to fan it out. Its title menu collapses it again.
