@@ -41,11 +41,15 @@ Rejected: a fifth tile in the page sheet's action row, because on narrow screens
 - **AND** tapping it again empties it and removes every bookmark of that address
 
 ### Requirement: Bookmark actions on cards and in search
-Fir SHALL offer Add Bookmark or Remove Bookmark in a tab card's menu, and list matching bookmarks in the search sheet as the user types, labelled "Bookmarks" beside the host.
+Fir SHALL offer Save or Unsave in the top row of a tab card's menu, and list matching bookmarks in search as the user types, labelled "Bookmarks" beside the host.
 
 #### Scenario: Search finds a bookmark
-- **WHEN** the user types part of a bookmarked page's title in the search sheet
+- **WHEN** the user types part of a bookmarked page's title in search
 - **THEN** the bookmark is listed with "Bookmarks" beside its host
+
+#### Scenario: Save from a card
+- **WHEN** the user long-presses a regular tab's card and taps Save
+- **THEN** the page is bookmarked and the confirmation capsule says Bookmark Added
 
 ### Requirement: No bookmarks from private tabs
 Fir MUST NOT offer a bookmark action for a private tab, because private browsing leaves nothing on disk. Changing this needs the owner's decision.

@@ -100,7 +100,7 @@ struct PageSheet: View {
                 fit = height
                 if wasTop { detent = top }
             }
-            // The address with its two actions in one capsule, as in Lens, instead of a title bar with a
+            // The address with its two actions in one capsule, instead of a title bar with a
             // button in each corner.
             .safeAreaInset(edge: .top) { address }
             .background(SwipeBackEnabler())
@@ -140,7 +140,7 @@ struct PageSheet: View {
 
     private var address: some View {
         HStack(spacing: 4) {
-            // The lock and address open the connection's details, as in Lens.
+            // The lock and address open the connection's details.
             NavigationLink {
                 ConnectionSecurityView(tab: tab)
             } label: {

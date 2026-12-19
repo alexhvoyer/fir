@@ -60,7 +60,7 @@ final class BrowserTab: NSObject, Identifiable {
     private(set) var pageThemeColor: UIColor?
     private(set) var canGoBack = false
     private(set) var canGoForward = false
-    /// The page looks like an article, so the bar offers Reader, as Safari and Lens do.
+    /// The page looks like an article, so the bar offers Reader, as Safari does.
     private(set) var isReaderable = false
     /// Set when a page of a site marked "Always Use Reader" finishes; the browser shows its reader.
     var readerRequest: URL?
@@ -1109,7 +1109,7 @@ extension BrowserTab: WKNavigationDelegate {
         }
     }
 
-    /// HTTPS-Only couldn't reach the site securely: asks before opening it over plain HTTP, as in Lens.
+    /// HTTPS-Only couldn't reach the site securely: asks before opening it over plain HTTP.
     private func offerInsecure(_ url: URL, remember: Bool = true) async {
         upgradedFrom = nil
         // A covered or dropped page may not ask: Continue would allow a site the user is not looking at.
@@ -1987,7 +1987,7 @@ final class BrowserModel {
         if !archivePending { ArchiveStore.save(archived) }
     }
 
-    /// Archives and clears tabs nobody has looked at in the chosen time, as Lens does. The tab in front
+    /// Archives and clears tabs nobody has looked at in the chosen time. The tab in front
     /// stays; private tabs close rather than being archived, and blank ones simply close.
     func sweepIdleTabs(now: Date = .now) {
         let archiveAfter = TabLifetime.archive.interval
@@ -2165,7 +2165,7 @@ enum HTTPSOnly {
     }
 }
 
-/// Experimental, as in Lens: a sideways swipe anywhere on a page goes back or forward, not only from the
+/// Experimental: a sideways swipe anywhere on a page goes back or forward, not only from the
 /// screen's edge. It looks like WebKit's own edge swipe: the page follows the finger over the one it goes
 /// to, drawn from the image kept when it was left. WebKit's edge swipe stays as it is.
 @MainActor

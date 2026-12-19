@@ -36,7 +36,7 @@ Rejected: closing only the front card on a swipe up, because the owner found it 
 ### Requirement: Long press on a card opens its menu
 A long press on a tab card in the deck SHALL open the system context menu, lifting the card alone in its rounded shape as its preview, with the tab menu that the deck and grid share. Tab cards SHALL have no chevron or menu on their title. A folder stack SHALL keep the menu on its name. The menu SHALL NOT stop the deck's sideways swipe or the card's up and down drags: a drag that starts before the menu opens SHALL stay a drag.
 
-Rejected: keeping the title menu next to the long press, because the owner chose one place for the menu as in Lens (2026-12-18).
+Rejected: keeping the title menu next to the long press, because the owner chose one place for the menu (2026-12-18).
 
 #### Scenario: Touch and hold a card
 - **WHEN** the user touches and holds the front card
@@ -51,7 +51,7 @@ Rejected: keeping the title menu next to the long press, because the owner chose
 - **THEN** no menu opens; the tap opens the tab as a tap on the card does
 
 ### Requirement: Backdrop from the front card
-Behind the card deck Fir SHALL show the front card's page, heavily blurred and dimmed (more in dark appearance), so the deck takes on the site's colours as Lens does, crossfading as another card comes to the front with no flash: the last picture stays under the next one until it has faded in. Without a picture, in Grid, on another device's page and in locked Private the plain material SHALL show.
+Behind the card deck Fir SHALL show the front card's page, heavily blurred and dimmed (more in dark appearance), so the deck takes on the site's colours, crossfading as another card comes to the front with no flash: the last picture stays under the next one until it has faded in. Without a picture, in Grid, on another device's page and in locked Private the plain material SHALL show.
 
 Rejected for now: the workspace colour across the whole deck, parked by the owner on 2026-12-15 for fear of noise when switching spaces; the backdrop follows the site, not the workspace.
 

@@ -186,7 +186,7 @@ struct NewTabView: View {
             content
             // While the sheet rises the finger's drag stops scrolling: both at once moved the content twice.
             .scrollDisabled(rising)
-            // At the top of the sheet, as in Lens: what's below scrolls under the keyboard.
+            // At the top of the sheet: what's below scrolls under the keyboard.
             .safeAreaInset(edge: .top) { searchBar }
             // One height at a time: low, then after a pull up only the full one, so a swipe down from
             // there closes rather than stopping half-way. Two from the start made the keyboard lift it to full.
@@ -199,7 +199,7 @@ struct NewTabView: View {
             })
     }
 
-    /// A card on the keyboard, field at its foot, over the dimmed page, as in Lens: no sheet to present.
+    /// A card on the keyboard, field at its foot, over the dimmed page: no sheet to present.
     private func panel(_ content: some View) -> some View {
         GeometryReader { geo in
             let low = min(geo.size.height * 0.45, 300)
@@ -207,7 +207,7 @@ struct NewTabView: View {
             let shown = panelUp && !leaving
             content
                 .gesture(PanelPull(changed: { panelDrag = $0 }, ended: endPanelDrag))
-                // Bars, not a stack: rows fade out under the field and at the top edge, as in Lens.
+                // Bars, not a stack: rows fade out under the field and at the top edge.
                 .safeAreaBar(edge: .top) { Color.clear.frame(height: 28) }
                 // A blur alone left white cards cut sharp at the top: they fade out there too.
                 .mask {
@@ -495,7 +495,7 @@ struct NewTabView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        // Scrolling keeps the keyboard, as in Lens; the sheet's own swipe down closes both.
+        // Scrolling keeps the keyboard; the sheet's own swipe down closes both.
         .scrollDismissesKeyboard(.never)
         // Any pull up once past the top, not only the first: back at the low height the list stays scrolled.
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: {

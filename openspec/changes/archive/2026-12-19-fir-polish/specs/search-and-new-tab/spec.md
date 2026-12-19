@@ -4,7 +4,7 @@
 On an upright iPhone, Search Sheet style SHALL show search as a panel that rises with the keyboard, not as a sheet. The field SHALL sit right above the keyboard. Above it, the panel SHALL hold what the search sheet showed: the start page rows when the field is empty, and results as the user types, scrolling within one fixed height that never grows. Over a page, the page SHALL step back behind the panel, dimmed, as behind the search sheet. The panel SHALL close on Cancel, a tap on the dimmed page, a drag down on the field, a drag down on its content from the content's top (a drag down elsewhere scrolls the content), putting the keyboard away, and on opening a result or tile. On closing, the panel SHALL go down with the keyboard. iPad and an iPhone on its side SHALL keep the search sheet. On the phone, the panel SHALL appear without the main-thread stall that the sheet causes, measured with FrameMeter against the sheet on the same build.
 
 Rejected: keeping the sheet and speeding it up, because keyboard prewarming and a lazy results list did not help (2026-11-04), and the 2026-11-10 phone pass found the remaining time in the sheet presentation and the keyboard.
-Rejected: growing the panel to the full screen on a pull up, because it could not then be swiped down closed (owner, 2026-12-18). Leaving the page in place was dropped the same day: the owner wanted the recede back, as in Lens.
+Rejected: growing the panel to the full screen on a pull up, because it could not then be swiped down closed (owner, 2026-12-18). Leaving the page in place was dropped the same day: the owner wanted the recede back.
 
 #### Scenario: New tab from the bar
 - **WHEN** Search Sheet style is on, the phone is upright and the user taps +

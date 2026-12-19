@@ -678,7 +678,7 @@ struct TabSwitcherView: View {
     /// a workspace with animations disabled, which silenced an animation modifier.
     @State private var showsFoldersButton = false
 
-    /// Empty: the buttons share the bottom bar, as in Lens, and the workspace's name is on the pill. Still a
+    /// Empty: the buttons share the bottom bar, and the workspace's name is on the pill. Still a
     /// bar, so grid cells fade under the status bar.
     private var topBar: some View {
         Color.clear
@@ -755,7 +755,7 @@ struct TabSwitcherView: View {
     private var bottomBar: some View {
         // No GlassEffectContainer: inside one the switcher's drawn pill rendered under the glass, frosted.
         HStack(spacing: 10) {
-                // All the buttons share the bottom bar, as in Lens; the Duo's stand in its camera column.
+                // All the buttons share the bottom bar; the Duo's stand in its camera column.
                 if railWidth == 0 {
                     settingsButton
                     foldersButton
@@ -912,7 +912,7 @@ struct TabMenuItems: View {
 
     var body: some View {
         let pinnable = tab.url != nil && !tab.fromZenFolder && !tab.isTile(in: account.zenWorkspaces)
-        // A row of icons, as Lens and Safari put the actions used most at the top of a tab's menu.
+        // A row of icons, as Safari puts the actions used most at the top of a tab's menu.
         ControlGroup {
             if pinnable {
                 Button(tab.isPinned ? "Unpin" : "Pin", systemImage: tab.isPinned ? "pin.slash" : "pin") {
@@ -1259,7 +1259,7 @@ struct CardImage: View {
     }
 }
 
-/// As in Lens: behind the deck, the front card's page blurred and dimmed, so the deck takes on the site's
+/// Behind the deck, the front card's page blurred and dimmed, so the deck takes on the site's
 /// colours. Blurred once into a tiny image: a live blur over the whole screen ran on every deck frame.
 private struct DeckBackdrop: View {
     let tab: BrowserTab?
@@ -1291,7 +1291,7 @@ private struct DeckBackdrop: View {
 
     private func picture(_ image: UIImage) -> some View {
         Image(uiImage: image).resizable().interpolation(.medium).scaledToFill()
-            // Darker in dark mode, as in Lens: at half, a white page left the deck a flat grey.
+            // Darker in dark mode: at half, a white page left the deck a flat grey.
             .overlay(Color(.systemBackground).opacity(colorScheme == .dark ? 0.72 : 0.5))
             // One layer as it fades: faded apart, the picture showed before its dimming did, a flash.
             .compositingGroup()

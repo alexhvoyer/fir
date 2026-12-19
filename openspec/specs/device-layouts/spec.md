@@ -133,7 +133,7 @@ When a page shrinks into its card or grows out of it, the page SHALL scale to co
 - **THEN** no black strip shows below the page, and on the Duo the page lands on its card without a sideways jump and nothing draws over the camera column
 
 ### Requirement: Tab overview settings on an iPhone on its side
-On an iPhone on its side, the tab overview SHALL put Settings (and the folders button) at the left of the bottom bar, and the settings sheet SHALL zoom out of that button and back into it.
+On an iPhone, upright and on its side, the tab overview SHALL put Settings (and the folders button) at the left of the bottom bar, and the settings sheet SHALL zoom out of that button and back into it.
 
 #### Scenario: Opening Settings from the landscape overview
 - **WHEN** the user taps Settings in the tab overview on an iPhone on its side

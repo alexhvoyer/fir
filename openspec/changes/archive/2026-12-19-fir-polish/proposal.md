@@ -2,7 +2,7 @@
 
 ## Why
 
-Next to the Lens browser, Fir feels slower and less consistent. On the phone, opening search stalls the main thread for 110-250 ms, and earlier attempts showed the system sheet and keyboard cause it: prewarming the keyboard and a lazy results list did not help. Quick actions like Copy Link or Pin also behave differently from place to place: some confirm, some stay silent. Card actions hide behind a small chevron by the title. The owner compared the two apps on 2026-12-18 and picked these three fixes first.
+Fir feels slower and less consistent than it should. On the phone, opening search stalls the main thread for 110-250 ms, and earlier attempts showed the system sheet and keyboard cause it: prewarming the keyboard and a lazy results list did not help. Quick actions like Copy Link or Pin also behave differently from place to place: some confirm, some stay silent. Card actions hide behind a small chevron by the title. The owner picked these three fixes first on 2026-12-18.
 
 ## What Changes
 

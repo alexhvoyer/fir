@@ -1,7 +1,7 @@
 # address-bar-and-page-sheet Specification
 
 ## Purpose
-The bottom bar collapses into a pill as the user scrolls, and the page sheet (from the menu button or a long press on the address) holds the page's actions and the site's settings. These requirements keep the bar steady at the end of a page, make the page sheet feel like Safari's and Lens's sheets, and stop a closing sheet from floating over the tab overview.
+The bottom bar collapses into a pill as the user scrolls, and the page sheet (from the menu button or a long press on the address) holds the page's actions and the site's settings. These requirements keep the bar steady at the end of a page, make the page sheet feel like Safari's sheet, and stop a closing sheet from floating over the tab overview.
 
 ## Requirements
 

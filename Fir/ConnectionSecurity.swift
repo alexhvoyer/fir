@@ -3,7 +3,7 @@ import SwiftUI
 import WebKit
 
 /// What the page sheet shows about the page's connection: whether it is encrypted, and the
-/// certificate WebKit accepted for it, as Lens and Yab show it.
+/// certificate WebKit accepted for it.
 struct ConnectionSecurityView: View {
     let tab: BrowserTab
     @State private var report: ConnectionReport?

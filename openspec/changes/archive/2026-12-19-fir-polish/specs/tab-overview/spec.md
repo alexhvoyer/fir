@@ -44,7 +44,7 @@ Rejected: clipping or masking the deck at the column, because everything under t
 ## ADDED Requirements
 
 ### Requirement: One bar of overview buttons
-The overview SHALL have no top row of buttons and no workspace title, as in Lens: the workspace's name is on the switcher pill. Its buttons SHALL share the bottom bar, upright and on its side: Settings and the folders button on the left, the switcher, and + on the right (on the Duo they stay in the camera column). Close All for the workspace SHALL be in the long-press menu of +, as well as in the tabs-button menu on a page.
+The overview SHALL have no top row of buttons and no workspace title: the workspace's name is on the switcher pill. Its buttons SHALL share the bottom bar, upright and on its side: Settings and the folders button on the left, the switcher, and + on the right (on the Duo they stay in the camera column). Close All for the workspace SHALL be in the long-press menu of +, as well as in the tabs-button menu on a page.
 
 Rejected: a title row with Settings and folders above the essentials, because with the bottom switcher it showed the workspace's name twice and made the overview look crowded (owner, 2026-12-19).
 

@@ -124,7 +124,7 @@ struct StartPage: View {
         } else {
             ScrollView { content }
                 .scrollIndicators(.hidden)
-                // The keyboard stays while scrolling, as in Lens.
+                // The keyboard stays while scrolling.
                 .scrollDismissesKeyboard(.never)
                 // Any pull up once past the top, not only the first: back at the low height the list stays scrolled.
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: {

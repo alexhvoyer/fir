@@ -2,11 +2,11 @@
 
 ## Why
 
-Fir's settings are spread over eleven pages, and a switch like Haptics or Pull-Down Actions is hard to find without knowing which page holds it. Lens has a Search Settings field at the foot of its list; the owner picked this from the Lens comparison on 2026-12-19.
+Fir's settings are spread over eleven pages, and a switch like Haptics or Pull-Down Actions is hard to find without knowing which page holds it. A search field at the foot of the list finds any of them; the owner asked for it on 2026-12-19.
 
 ## What Changes
 
-- The main Settings page gets a system search field (`.searchable`). On iOS 26 on iPhone the system places it at the bottom, as in Lens; on iPad it sits where the system puts it.
+- The main Settings page gets a system search field (`.searchable`). On iOS 26 on iPhone the system places it at the bottom; on iPad it sits where the system puts it.
 - Typing lists the settings that match, each with the page it lives on as a second line: switches, pickers and subpages, matched by their visible title and a few synonyms (for example "vibration" finds Haptics).
 - Tapping a result opens that page through the existing navigation path, so Back and the edge swipe behave as they do today.
 - An empty result shows the system's "No Results" view.

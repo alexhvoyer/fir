@@ -659,7 +659,7 @@ struct BrowserView: View {
         }
     }
 
-    /// Under the search sheet the screen steps back, like Lens. Not after a swipe to a new tab: that
+    /// Under the search sheet the screen steps back. Not after a swipe to a new tab: that
     /// page has already slid away. Not with Reduce Motion either.
     private func recede() {
         guard pageShown, !swipedToNewTab, !reduceMotion else { return }
@@ -1207,7 +1207,7 @@ private enum ScreenRecess {
         cover.addSubview(snapshot)
         root.addSubview(cover)
         self.cover = cover
-        // Scaled about the bottom edge; matched to a Lens recording.
+        // Scaled about the bottom edge; matched to a reference recording.
         let scale = 0.92
         UIView.animate(springDuration: 0.45, bounce: 0) {
             snapshot.transform = CGAffineTransform(translationX: 0, y: cover.bounds.height * (1 - scale) / 2)
@@ -1289,7 +1289,7 @@ private struct SheetLeaving: UIViewControllerRepresentable {
     }
 }
 
-/// As in Lens: for a few seconds after a tab closes, a capsule offers to put it back.
+/// For a few seconds after a tab closes, a capsule offers to put it back.
 private struct UndoCloseCapsule: View {
     @Environment(BrowserModel.self) private var browser
     @State private var restores = 0
@@ -2627,7 +2627,7 @@ private struct PageView: View {
                     hostOffsets[slot.tab] = slot.value.midX - width / 2
                     hostSlots[slot.tab] = slot.value.width
                 }
-            // Smart buttons, as in Lens: shown only while the page needs them.
+            // Smart buttons: shown only while the page needs them.
             // On a swipe neighbour too: they move the address, which landed in the wrong place without them.
             smartButtons(tab)
                 .shownAfterSearch(inlineSearch)

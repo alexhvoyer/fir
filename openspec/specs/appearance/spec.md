@@ -30,7 +30,7 @@ In the page menu, the icons of the list rows (Translate, Extensions, the site se
 - **THEN** the Translate icon is drawn in the accent like the other row icons, and the tiles above stay grey
 
 ### Requirement: Accent icons in Settings
-The rows of the main Settings page and of its search results SHALL show each page's outline symbol in the accent colour, with no coloured tile behind it, and SHALL follow a change of Accent Color at once (owner, 2026-12-19, after Lens).
+The rows of the main Settings page and of its search results SHALL show each page's outline symbol in the accent colour, with no coloured tile behind it, and SHALL follow a change of Accent Color at once (owner, 2026-12-19).
 
 Rejected: the coloured tiles of the iOS Settings app (looked dated to the owner), symbols each in its own colour, and grey symbols (2026-12-19).
 
