@@ -20,7 +20,7 @@
 
 ## 4. Checks
 
-- [ ] 4.1 Update `FirUITests` queries that open search through the sheet, and run the smoke suite on its own erased simulator. Verify: suite passes.
+- [x] 4.1 Update `FirUITests` queries that open search through the sheet, and run the smoke suite on its own erased simulator. Verify: suite passes. Done 2026-12-19: no query needed a change, since the tests find the field by its label, which the panel keeps; 11 of 11 passed.
 - [x] 4.2 Add the panel, card menu and capsule checks to `docs/regression-checklist.md`, including the iPad sheet and a link sheet copy.
 - [x] 4.3 Run `fir-security-reviewer` (search, private tabs, lock, a new window) and /code-review, and resolve their findings. Verify: each finding fixed or answered.
 - [x] 4.4 Update memories and specs that name the search sheet as the phone's search (`zentabs-search-recede`, `zentabs-search-sheet-drag`, `zentabs-perf-measurements`). Verify: `openspec validate lens-polish` passes.
