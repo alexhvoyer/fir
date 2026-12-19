@@ -11,6 +11,9 @@ struct SettingsView: View {
     /// Starts on Workspaces when opened from the deck's settings button; Back leads to the rest.
     @State private var path: [Page]
     @State private var showWhatsNew = false
+    /// Kept here, not in the list, so Back from a result's page finds the same results.
+    @State private var query = ""
+    @Environment(\.hasSideColumn) private var hasSideColumn
 
     enum Page: Hashable { case general, search, appearance, sync, workspaces, tabs, history, passwords, downloads, privacy, extensions }
 
@@ -23,40 +26,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                Section {
-                    link("General", icon: "gearshape", color: .gray, page: .general)
-                    link("Search", icon: "magnifyingglass", color: .blue, page: .search)
-                    link("Appearance", icon: "circle.lefthalf.filled", color: .indigo, page: .appearance)
-                }
-                Section {
-                    link("Sync", icon: "arrow.triangle.2.circlepath", color: .orange, page: .sync,
-                         detail: account.email ?? (account.isSignedIn ? String(localized: "Signed in") : String(localized: "Off")))
-                    if account.isSignedIn {
-                        link("Workspaces", icon: "square.grid.2x2.fill", color: .mint, page: .workspaces,
-                             detail: account.zenWorkspaces.map { "\($0.spaces.count)" })
-                    }
-                    link("Tabs", icon: "square.on.square", color: Palette.pine, page: .tabs)
-                    link("History", icon: "clock", color: .teal, page: .history)
-                    link("Passwords", icon: "key.fill", color: .gray, page: .passwords)
-                    link("Downloads", icon: "arrow.down.circle.fill", color: .blue, page: .downloads)
-                }
-                Section {
-                    link("Privacy & Security", icon: "hand.raised.fill", color: .green, page: .privacy)
-                    link("Extensions", icon: "puzzlepiece.extension.fill", color: .purple, page: .extensions)
-                }
-                Section {
-                    LabeledContent("Version", value: Bundle.main.shortVersion)
-                    Button("What's New") { showWhatsNew = true }
-                    Button("Show Onboarding") {
-                        onShowOnboarding()
-                        dismiss()
-                    }
-                    Text("Fir is an independent app, not affiliated with Zen or Mozilla. Sync uses Mozilla application-services (MPL-2.0).")
-                        .font(.footnote).foregroundStyle(.secondary)
-                } header: {
-                    Text("About")
-                }
+                if query.trimmingCharacters(in: .whitespaces).isEmpty { sections } else { results }
             }
+            .searchable(text: $query, prompt: "Search Settings")
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Page.self, destination: destination)
@@ -69,6 +41,61 @@ struct SettingsView: View {
         }
         // The sheet's own edge swipe closed all of Settings from a subpage; there it now goes back.
         .interactiveDismissDisabled(!path.isEmpty)
+    }
+
+    @ViewBuilder private var sections: some View {
+        Section {
+            link(.general)
+            link(.search)
+            link(.appearance)
+        }
+        Section {
+            link(.sync, detail: account.email ?? (account.isSignedIn ? String(localized: "Signed in") : String(localized: "Off")))
+            if account.isSignedIn {
+                link(.workspaces, detail: account.zenWorkspaces.map { "\($0.spaces.count)" })
+            }
+            link(.tabs)
+            link(.history)
+            link(.passwords)
+            link(.downloads)
+        }
+        Section {
+            link(.privacy)
+            link(.extensions)
+        }
+        Section {
+            LabeledContent("Version", value: Bundle.main.shortVersion)
+            Button("What's New") { showWhatsNew = true }
+            Button("Show Onboarding") {
+                onShowOnboarding()
+                dismiss()
+            }
+            Text("Fir is an independent app, not affiliated with Zen or Mozilla. Sync uses Mozilla application-services (MPL-2.0).")
+                .font(.footnote).foregroundStyle(.secondary)
+        } header: {
+            Text("About")
+        }
+    }
+
+    @ViewBuilder private var results: some View {
+        let found = SettingsIndex.results(for: query, in: .init(signedIn: account.isSignedIn, sideColumn: hasSideColumn,
+                                                                 blocksAds: ContentBlocker.shared.isEnabled))
+        if found.isEmpty {
+            ContentUnavailableView.search(text: query)
+        } else {
+            ForEach(found) { entry in
+                NavigationLink(value: entry.page) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(entry.title)
+                            Text(entry.page.title).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        PageIcon(page: entry.page)
+                    }
+                }
+            }
+        }
     }
 
     @ViewBuilder private func destination(_ page: Page) -> some View {
@@ -87,18 +114,61 @@ struct SettingsView: View {
         }
     }
 
-    private func link(_ title: LocalizedStringKey, icon: String, color: Color, page: Page, detail: String? = nil) -> some View {
+    private func link(_ page: Page, detail: String? = nil) -> some View {
         NavigationLink(value: page) {
             Label {
-                LabeledContent(title, value: detail ?? "")
+                LabeledContent { Text(detail ?? "") } label: { Text(page.title) }
             } icon: {
-                Image(systemName: icon)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
-                    .background(color.gradient, in: .rect(cornerRadius: 7))
+                PageIcon(page: page)
             }
         }
+    }
+}
+
+extension SettingsView.Page {
+    var title: LocalizedStringResource {
+        switch self {
+        case .general: "General"
+        case .search: "Search"
+        case .appearance: "Appearance"
+        case .sync: "Sync"
+        case .workspaces: "Workspaces"
+        case .tabs: "Tabs"
+        case .history: "History"
+        case .passwords: "Passwords"
+        case .downloads: "Downloads"
+        case .privacy: "Privacy & Security"
+        case .extensions: "Extensions"
+        }
+    }
+
+    fileprivate var icon: (symbol: String, color: Color) {
+        switch self {
+        case .general: ("gearshape", .gray)
+        case .search: ("magnifyingglass", .blue)
+        case .appearance: ("circle.lefthalf.filled", .indigo)
+        case .sync: ("arrow.triangle.2.circlepath", .orange)
+        case .workspaces: ("square.grid.2x2.fill", .mint)
+        case .tabs: ("square.on.square", Palette.pine)
+        case .history: ("clock", .teal)
+        case .passwords: ("key.fill", .gray)
+        case .downloads: ("arrow.down.circle.fill", .blue)
+        case .privacy: ("hand.raised.fill", .green)
+        case .extensions: ("puzzlepiece.extension.fill", .purple)
+        }
+    }
+}
+
+/// A settings page's symbol on its coloured tile, as in the iOS Settings app.
+private struct PageIcon: View {
+    let page: SettingsView.Page
+
+    var body: some View {
+        Image(systemName: page.icon.symbol)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(page.icon.color.gradient, in: .rect(cornerRadius: 7))
     }
 }
 
