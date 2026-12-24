@@ -56,6 +56,13 @@ Rejected: LazyVGrid or LazyVStack, because their cells kept a page's picture hid
 - **WHEN** a tab closes and the cells after it reflow
 - **THEN** each cell slides into its new place, from the start of a row to the end of the previous one
 
+### Requirement: Grid cells redraw on their own
+A grid cell SHALL be rebuilt only when its own tab, size, folder choices or state changes, not each time a page opens or closes. What a kept cell does on a tap SHALL read system settings live, such as Reduce Motion.
+
+#### Scenario: Reduce Motion turned on with the grid open
+- **WHEN** the user turns on Reduce Motion and then closes a cell by its button
+- **THEN** the tab closes at once, without the cell flying off
+
 ### Requirement: Folders in the grid
 A closed Zen folder SHALL show in the grid as one cell: its front tab with a pile behind it, and the folder name with its tab count. Tapping it SHALL open the folder into its own section headed by the folder's name, with its cards sliding out of the pile and the following cells moving to make room; collapsing SHALL slide them back. When the overview centres on the selected tab, that tab's folder SHALL be open, because a closed pile has no frame for its other tabs.
 
@@ -104,6 +111,10 @@ When the user switches workspaces in Grid, a workspace sliding in that holds the
 #### Scenario: Switching away and back
 - **WHEN** a workspace has more tabs than fit, and the user swipes the bar to another workspace and back
 - **THEN** the grid slides in already on the selected cell and stays put as the switch settles
+
+#### Scenario: Opening a tab after a visit to another workspace
+- **WHEN** the user drags the switcher to another workspace and back, then opens a tab and closes it
+- **THEN** the page grows out of the tab's cell and shrinks back onto it, not from or to the side the cell slid off to
 
 ### Requirement: Order Tabs By
 Fir SHALL offer Settings > Tabs > Order Tabs By with Opened (the default) and Recently Used. The setting SHALL apply to the overview only (deck, grid and the cards beside the page during a lift); swiping the address bar, key commands and the tab count SHALL keep the opened order. Folders SHALL lead in both orders. Recently Used SHALL put tabs oldest first, with the tab in use last, on the right, so cards slide in from the right over earlier ones.

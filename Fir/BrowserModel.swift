@@ -630,8 +630,12 @@ final class BrowserTab: NSObject, Identifiable {
         }
     }
 
-    /// Refreshes the deck card's image. WebKit renders it in its own process, so the main thread and
-    /// any running animation are never held up.
+    /// Snapshots asked for, and the one shown: a check finishing late must not bring back an older picture.
+    @ObservationIgnored private var snapshotCount = 0
+    @ObservationIgnored private var shownSnapshot = 0
+
+    /// Refreshes the deck card's image. Only taking it is left to the main thread: checking it there cost
+    /// up to 14 ms on the phone, in the middle of a transition.
     func refreshSnapshot() {
         idleSnapshot?.cancel()
         idleSnapshot = nil
@@ -641,16 +645,23 @@ final class BrowserTab: NSObject, Identifiable {
         config.rect = webView.bounds
         config.afterScreenUpdates = false
         config.snapshotWidth = NSNumber(value: Double(webView.bounds.width))
+        snapshotCount += 1
+        let count = snapshotCount
         webView.takeSnapshot(with: config) { [weak self] image, _ in
-            // On the phone WebKit sometimes hands back only the page's background, which turned the
-            // card black or white; the last good image stays instead.
-            guard let self, let image, !Self.isBlank(image) else { return }
-            snapshot = image
-            // Only a listed tab keeps its picture on disk: a sheet page, open or dropped, would orphan it.
-            guard !isPrivate, model?.tabs.contains(where: { $0 === self }) == true else { return }
-            let id = id
-            Task.detached(priority: .utility) {
-                if let jpeg = image.jpegData(compressionQuality: 0.8) { SessionStore.saveSnapshot(jpeg, for: id) }
+            guard let image else { return }
+            Task {
+                // On the phone WebKit sometimes hands back only the page's background, which turned the
+                // card black or white; the last good image stays instead.
+                let blank = await Task.detached(priority: .userInitiated) { Self.isBlank(image) }.value
+                guard let self, !blank, count > self.shownSnapshot else { return }
+                self.shownSnapshot = count
+                self.snapshot = image
+                // Only a listed tab keeps its picture on disk: a sheet page, open or dropped, would orphan it.
+                guard !self.isPrivate, self.model?.tabs.contains(where: { $0 === self }) == true else { return }
+                let id = self.id
+                Task.detached(priority: .utility) {
+                    if let jpeg = image.jpegData(compressionQuality: 0.8) { SessionStore.saveSnapshot(jpeg, for: id) }
+                }
             }
         }
     }

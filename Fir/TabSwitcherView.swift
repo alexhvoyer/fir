@@ -1,5 +1,20 @@
 import SwiftUI
 
+/// Where the deck stands and how far a card is lifted. Observed, not view state: only the cards read it on each step
+/// of a drag, while as state it rebuilt the bars, the pins and the backdrop too.
+@Observable @MainActor private final class DeckScroll {
+    /// Fractional index of the card at the center of the screen.
+    var progress: CGFloat = 0 {
+        didSet {
+            let nearest = Int(progress.rounded())
+            if nearest != self.nearest { self.nearest = nearest }
+        }
+    }
+    /// The whole index, for what changes only with the front card.
+    private(set) var nearest = 0
+    var lift: CGFloat = 0
+}
+
 /// Tab overview: an overlapping card deck (classic iOS app switcher style) of one workspace's tabs, or
 /// a grid of them.
 /// A switcher at the bottom flips between this iPhone's own tabs and each synced Zen workspace.
@@ -33,11 +48,9 @@ struct TabSwitcherView: View {
     /// selected tab only once the page covers it.
     var holdsPosition = false
 
-    /// Fractional index of the card at the center of the screen.
-    @State private var progress: CGFloat = 0
+    @State private var scroll = DeckScroll()
     @State private var dragOrigin: CGFloat?
     @State private var dragAxis: Axis?
-    @State private var liftOffset: CGFloat = 0
     /// The card an up or down drag moves: the one under the finger, not only the front one.
     @State private var liftSlot: Int?
     /// A swiped card is still flying off: another drag would move its lift to a different card.
@@ -158,13 +171,13 @@ struct TabSwitcherView: View {
             // Only when a card joined or left a stack. A reorder keeps the count, and following the old
             // slot's card then landed on the wrong one.
             guard Set(old.values).count != Set(new.values).count else { return }
-            let focused = Int(progress.rounded())
+            let focused = Int(scroll.progress.rounded())
             // The lowest of a stack's cards: where the stack stood.
             guard let slot = old.filter({ $0.value == focused }).compactMap({ new[$0.key] }).min() else {
-                progress = min(progress, CGFloat(max(0, deckLayout.count - 1)))
+                scroll.progress = min(scroll.progress, CGFloat(max(0, deckLayout.count - 1)))
                 return
             }
-            withAnimation(moving(.smooth(duration: 0.35))) { progress = CGFloat(slot) }
+            withAnimation(moving(.smooth(duration: 0.35))) { scroll.progress = CGFloat(slot) }
         }
         // A workspace gone from the list (signed out, deleted) would leave an empty deck under no title.
         .onChange(of: switcherItems.map(\.id)) { _, ids in
@@ -220,7 +233,7 @@ struct TabSwitcherView: View {
             browser.space = id == Self.localSpace ? nil : id
             // In the same update, so the live deck takes over from its preview without a jump.
             let layout = deckLayout
-            progress = CGFloat(browser.selectedID.flatMap { layout.slot[$0] } ?? max(0, layout.count - 1))
+            scroll.progress = CGFloat(browser.selectedID.flatMap { layout.slot[$0] } ?? max(0, layout.count - 1))
         }
     }
 
@@ -345,7 +358,7 @@ struct TabSwitcherView: View {
             let layout = deckLayout
             let focused = focusedSlot
             let lifted = liftSlot ?? focused
-            let position = pagePosition(in: layout) ?? progress
+            let position = pagePosition(in: layout) ?? scroll.progress
 
             ZStack {
                 // Over (offset, tab) pairs: ForEach straight over the tabs left the deck frozen mid-swipe.
@@ -356,9 +369,9 @@ struct TabSwitcherView: View {
                     let rel = CGFloat(slot) - position
                     // Swiping a card up to close: its title goes first so it never runs over the header,
                     // then the card shrinks a little and fades as it leaves. A folder's stack doesn't close.
-                    let lift = slot == lifted && stack == nil ? min(liftOffset, 0) : 0
+                    let lift = slot == lifted && stack == nil ? min(scroll.lift, 0) : 0
                     // Pulled down it follows at a third of the finger and grows a touch, toward the page.
-                    let pull = slot == lifted ? max(liftOffset, 0) / 3 : 0
+                    let pull = slot == lifted ? max(scroll.lift, 0) / 3 : 0
                     // Earlier tabs tuck in on the left. Layering follows deck order, like the app switcher:
                     // ordering by distance swapped the front card mid-scroll.
                     TabCard(tab: tab,
@@ -421,7 +434,7 @@ struct TabSwitcherView: View {
         }
         let layout = deckLayout
         withAnimation(hiddenTab == nil && animated ? moving(.spring(response: 0.4, dampingFraction: 0.9)) : nil) {
-            progress = CGFloat(browser.selectedID.flatMap { layout.slot[$0] } ?? max(0, layout.count - 1))
+            scroll.progress = CGFloat(browser.selectedID.flatMap { layout.slot[$0] } ?? max(0, layout.count - 1))
         }
     }
 
@@ -471,7 +484,7 @@ struct TabSwitcherView: View {
     }
 
     private var focusedSlot: Int {
-        min(max(Int(progress.rounded()), 0), deckLayout.count - 1)
+        min(max(scroll.nearest, 0), deckLayout.count - 1)
     }
 
     /// Fans a folder's stack out into its cards, starting where the stack stood.
@@ -500,7 +513,7 @@ struct TabSwitcherView: View {
         let before = deckLayout.slot
         withAnimation(moving(.spring(response: 0.42, dampingFraction: 0.86))) {
             expandedFolder = id
-            progress = CGFloat(deckLayout.slot[tab.id] ?? 0)
+            scroll.progress = CGFloat(deckLayout.slot[tab.id] ?? 0)
         }
         jumpedFolder = before != deckLayout.slot
         folderJump = FolderJump(id: id)
@@ -511,9 +524,9 @@ struct TabSwitcherView: View {
             expandedFolder = nil
             let layout = deckLayout
             if let first = browser.spaceTabs.first(where: { browser.folder(of: $0)?.id == folder.id }) {
-                progress = CGFloat(layout.slot[first.id] ?? 0)
+                scroll.progress = CGFloat(layout.slot[first.id] ?? 0)
             } else {
-                progress = min(progress, CGFloat(layout.count - 1))
+                scroll.progress = min(scroll.progress, CGFloat(layout.count - 1))
             }
         }
     }
@@ -527,7 +540,7 @@ struct TabSwitcherView: View {
     private func clear(_ space: String?) {
         withAnimation(.smooth(duration: 0.35)) {
             browser.closeAll(in: space)
-            progress = max(0, min(progress.rounded(), CGFloat(deckLayout.count - 1)))
+            scroll.progress = max(0, min(scroll.progress.rounded(), CGFloat(deckLayout.count - 1)))
         }
     }
 
@@ -541,7 +554,7 @@ struct TabSwitcherView: View {
             close: { tab in
                 withAnimation(.smooth(duration: 0.35)) {
                     browser.close(tab, inPlace: true)
-                    progress = max(0, min(progress.rounded(), CGFloat(deckLayout.count - 1)))
+                    scroll.progress = max(0, min(scroll.progress.rounded(), CGFloat(deckLayout.count - 1)))
                 }
             }
         )
@@ -581,17 +594,17 @@ struct TabSwitcherView: View {
                 if dragAxis == nil {
                     CardMenuHost.finishLanding()
                     dragAxis = abs(value.translation.width) > abs(value.translation.height) ? .horizontal : .vertical
-                    dragOrigin = progress
+                    dragOrigin = scroll.progress
                     if dragAxis == .vertical {
                         liftSlot = slot(at: value.startLocation.x, deck: size.width, card: card, step: step, tuck: tuck)
                     }
                 }
                 if dragAxis == .horizontal, let origin = dragOrigin {
-                    progress = rubberBand(origin - value.translation.width / step)
+                    scroll.progress = rubberBand(origin - value.translation.width / step)
                 } else {
-                    liftOffset = value.translation.height
-                    let past = liftOffset < -Self.closeDistance
-                    let step = past ? closeStep : max(0, Int(-liftOffset / Self.tickSpacing))
+                    scroll.lift = value.translation.height
+                    let past = scroll.lift < -Self.closeDistance
+                    let step = past ? closeStep : max(0, Int(-scroll.lift / Self.tickSpacing))
                     if past != closeArmed || step != closeStep, deckLayout.stacks[liftSlot ?? focusedSlot] == nil {
                         closeStep = step
                         closeArmed = past
@@ -604,7 +617,7 @@ struct TabSwitcherView: View {
                 if dragAxis == .horizontal, let origin = dragOrigin {
                     let predicted = origin - value.predictedEndTranslation.width / step
                     let target = min(max(predicted.rounded(), 0), CGFloat(deckLayout.count - 1))
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { progress = target }
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { scroll.progress = target }
                     return
                 }
                 let dy = value.translation.height
@@ -617,7 +630,7 @@ struct TabSwitcherView: View {
                 } else if (down && predicted > 0) || (!up && predicted > 360) {
                     open(slot)
                 } else {
-                    withAnimation(.snappy) { liftOffset = 0 }
+                    withAnimation(.snappy) { scroll.lift = 0 }
                 }
             }
     }
@@ -625,7 +638,7 @@ struct TabSwitcherView: View {
     /// The topmost card under `x`, placed as the deck draws it; the front one if none is.
     private func slot(at x: CGFloat, deck width: CGFloat, card: CGFloat, step: CGFloat, tuck: CGFloat) -> Int {
         for slot in stride(from: deckLayout.count - 1, through: 0, by: -1) {
-            let rel = CGFloat(slot) - progress
+            let rel = CGFloat(slot) - scroll.progress
             let scale = rel < 0 ? max(0.86, 1 + rel * 0.05) : 1
             let center = width / 2 + (rel < 0 ? max(rel * step * 0.25, tuck) : rel * step)
             if abs(x - center) <= card * scale / 2 { return slot }
@@ -648,7 +661,7 @@ struct TabSwitcherView: View {
         pullOpens += 1
         if let stack = layout.stacks[slot] {
             expand(stack)
-            withAnimation(.snappy) { liftOffset = 0 }
+            withAnimation(.snappy) { scroll.lift = 0 }
             return
         }
         browser.select(layout.first[slot])
@@ -656,7 +669,7 @@ struct TabSwitcherView: View {
         // Dropped back once the page covers the deck: at once, the page grew from the card's old place.
         Task {
             try? await Task.sleep(for: .milliseconds(600))
-            withAnimation(nil) { liftOffset = 0 }
+            withAnimation(nil) { scroll.lift = 0 }
         }
     }
 
@@ -666,17 +679,17 @@ struct TabSwitcherView: View {
         let tab = layout.first[slot]
         closingCard = true
         // On at the flick's speed: an ease-in from rest stopped the card where the finger let go.
-        let distance = -height - liftOffset
+        let distance = -height - scroll.lift
         withAnimation(moving(.interpolatingSpring(duration: 0.25, bounce: 0, initialVelocity: distance < 0 ? max(0, velocity / distance) : 0))) {
-            liftOffset = -height
+            scroll.lift = -height
         } completion: {
             // One animated update: the card leaves while still off screen (resetting its lift first
             // made it pop back), and every later card slides into the gap.
             withAnimation(.smooth(duration: 0.35)) {
                 browser.close(tab, inPlace: true)
-                liftOffset = 0
+                scroll.lift = 0
                 // The slot onChange then keeps the front card in front when an earlier one goes.
-                progress = max(0, min(progress.rounded(), CGFloat(deckLayout.count - 1)))
+                scroll.progress = max(0, min(scroll.progress.rounded(), CGFloat(deckLayout.count - 1)))
             }
             closingCard = false
         }
@@ -898,19 +911,38 @@ private struct TabCard: View {
             }
             .padding(.leading, 6)
             .opacity(titleOpacity)
-            CardImage(tab: tab, width: width, height: height)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onFrame($0) }
-                // On the picture alone, in its shape, as in the grid: a long press lifts the card, not its title.
-                .accessibilityElement()
-                .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityIdentifier("deckCard")
-                // After the element is made, so VoiceOver offers the menu on the card.
-                .modifier(CardContextMenu(card: CardImage(tab: tab, width: width, height: height, shadow: false),
-                                          menu: heading.isTab ? tabMenu : nil, space: space, local: localFolders != nil))
-                .opacity(imageHidden ? 0 : 1)
+            TabCardPicture(tab: tab, width: width, height: height, hidden: imageHidden,
+                           tabMenu: heading.isTab ? tabMenu : nil, space: space, localFolders: localFolders, onFrame: onFrame)
+                .equatable()
         }
         .frame(width: width)
+    }
+}
+
+/// A deck card's picture with its menu, apart from the title: that fades on every frame of a drag, and the menu was
+/// built again each time.
+private struct TabCardPicture: View {
+    let tab: BrowserTab
+    let width: CGFloat
+    let height: CGFloat
+    let hidden: Bool
+    let tabMenu: TabMenu?
+    let space: ZenWorkspaces.Space?
+    let localFolders: [LocalFolder]?
+    let onFrame: (CGRect) -> Void
+
+    var body: some View {
+        CardImage(tab: tab, width: width, height: height)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onFrame($0) }
+            // On the picture alone, in its shape, as in the grid: a long press lifts the card, not its title.
+            .accessibilityElement()
+            .accessibilityLabel(tab.title)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("deckCard")
+            // After the element is made, so VoiceOver offers the menu on the card.
+            .modifier(CardContextMenu(card: CardImage(tab: tab, width: width, height: height, shadow: false),
+                                      menu: tabMenu, space: space, local: localFolders != nil))
+            .opacity(hidden ? 0 : 1)
     }
 }
 
@@ -1245,6 +1277,15 @@ extension TabCard: Equatable {
     }
 }
 
+/// Equal when its inputs are, as the card itself.
+extension TabCardPicture: Equatable {
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.tab === b.tab && a.width == b.width && a.height == b.height && a.hidden == b.hidden
+            && (a.tabMenu == nil) == (b.tabMenu == nil)
+            && a.space?.id == b.space?.id && a.space?.folders == b.space?.folders && a.localFolders == b.localFolders
+    }
+}
+
 /// A card's picture of its page, with its corners and shadow; also drawn over a shrinking page.
 struct CardImage: View {
     let tab: BrowserTab
@@ -1289,24 +1330,41 @@ private struct DeckBackdrop: View {
     @Environment(\.colorScheme) private var colorScheme
     /// The last picture, held under the next one as it fades in: two half-faded pictures let the material flash through.
     @State private var under: UIImage?
-    @State private var shown: UIImage?
+    @State private var shown: (tab: BrowserTab.ID, image: UIImage)?
+
+    /// The picture to blur: another tab's, or the same tab's newer one.
+    private struct Source: Equatable {
+        let tab: BrowserTab.ID?
+        let image: UIImage?
+    }
 
     var body: some View {
-        let image = tab?.snapshot.flatMap(Self.blurred)
         ZStack {
             Rectangle().fill(.regularMaterial)
-            if let under { picture(under) }
-            if let tab, let image {
-                picture(image)
-                    .id(tab.id)
+            // In at once: fading in as well, it let the material flash through.
+            if let under { picture(under).transition(.asymmetric(insertion: .identity, removal: .opacity)).zIndex(1) }
+            if let shown {
+                picture(shown.image)
+                    .id(shown.tab)
                     .transition(.opacity)
+                    // Kept as it leaves: without one it fell behind the material, a grey jump in one frame.
+                    .zIndex(2)
             }
         }
         .ignoresSafeArea()
-        .animation(.smooth(duration: 0.4), value: tab?.id)
-        .task(id: tab?.id) {
-            under = shown
-            shown = image
+        .animation(.smooth(duration: 0.4), value: shown?.tab)
+        .task(id: Source(tab: tab?.id, image: tab?.snapshot)) {
+            // Off the main thread: a page's fresh picture comes as it shrinks to its card, and blurring it there dropped frames.
+            var next: (tab: BrowserTab.ID, image: UIImage)?
+            if let tab, let image = tab.snapshot, let blurred = await Self.blurred(image) { next = (tab.id, blurred) }
+            guard !Task.isCancelled else { return }
+            if next == nil {
+                under = nil
+            } else if next?.tab != shown?.tab, under == nil {
+                // Not in mid-fade: the picture on its way in would stand full at once.
+                under = shown?.image
+            }
+            shown = next
             try? await Task.sleep(for: .seconds(0.5))
             if !Task.isCancelled { under = nil }
         }
@@ -1320,10 +1378,10 @@ private struct DeckBackdrop: View {
             .compositingGroup()
     }
 
-    private static let cache = NSCache<UIImage, UIImage>()
-    private static let context = CIContext()
+    nonisolated(unsafe) private static let cache = NSCache<UIImage, UIImage>()
+    nonisolated private static let context = CIContext()
 
-    static func blurred(_ image: UIImage) -> UIImage? {
+    @concurrent nonisolated private static func blurred(_ image: UIImage) async -> UIImage? {
         if let hit = cache.object(forKey: image) { return hit }
         let size = CGSize(width: 48, height: 48 * image.size.height / max(image.size.width, 1))
         let format = UIGraphicsImageRendererFormat()

@@ -28,7 +28,6 @@ struct TabGrid: View {
     /// A cell keeps its identity across sections, so a folder opening fans its cards out of the pile
     /// and moves its neighbours, instead of the rows crossfading.
     @Namespace private var cells
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Smaller than the deck's: a cell is under half the screen wide. The page's mask lands on it.
     static let radius: CGFloat = 22
@@ -199,6 +198,7 @@ struct TabGrid: View {
             browser.select(tab)
             onOpen()
         }
+        .equatable()
         .id(tab.id)
     }
 
@@ -206,7 +206,8 @@ struct TabGrid: View {
     /// Unmarked, a cell still here (Undo, a Zen unload) slides back.
     private func close(_ tab: BrowserTab) {
         guard let tabMenu, !closing.contains(tab.id) else { return }
-        guard !reduceMotion else { return tabMenu.close(tab) }
+        // Read live: a kept cell's closure still holds the environment it was made with.
+        guard !UIAccessibility.isReduceMotionEnabled else { return tabMenu.close(tab) }
         closing.insert(tab.id)
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(GridCell.flightTime))
@@ -240,8 +241,9 @@ private struct GridPicture: View {
             if !hidden { CardImage(tab: tab, width: width, height: height, radius: TabGrid.radius) }
         }
         .frame(width: width, height: height)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-            if live { onFrame(frame) }
+        // With `live`: a grid sliding in goes live only once it stands still, and the page grew out of its old place.
+        .onGeometryChange(for: CGRect?.self) { live ? $0.frame(in: .global) : nil } action: { frame in
+            if let frame { onFrame(frame) }
         }
     }
 }
@@ -356,6 +358,17 @@ private struct GridCell: View {
         // It flies on from where the finger let it go.
         flingVelocity = velocity
         onClose()
+    }
+}
+
+/// Equal when its inputs are: the closures only act on the tab, so a kept copy acts the same. A page opening or
+/// closing rebuilt every cell and its menu, not only its own.
+extension GridCell: Equatable {
+    nonisolated static func == (a: Self, b: Self) -> Bool {
+        a.tab === b.tab && a.width == b.width && a.height == b.height && a.hidden == b.hidden && a.live == b.live
+            && (a.tabMenu == nil) == (b.tabMenu == nil)
+            && a.space?.id == b.space?.id && a.space?.folders == b.space?.folders
+            && a.leaving == b.leaving && a.flight == b.flight
     }
 }
 

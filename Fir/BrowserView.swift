@@ -49,7 +49,7 @@ struct BrowserView: View {
     /// The tab a committed swipe is sliding in, until it is in front.
     @State private var landing: BrowserTab?
     @State private var screen: CGRect = .zero
-    @State private var cardFrames: [BrowserTab.ID: CGRect] = [:]
+    @State private var cardFrames = CardFrames()
     /// The deck's settings sheet, and whether it opens on Workspaces.
     @State private var settings: SettingsSheet?
     @State private var showDownloads = false
@@ -211,7 +211,7 @@ struct BrowserView: View {
             TabSwitcherView(
                 hiddenTab: pageShown ? browser.selectedID : nil,
                 coveredTabs: Set(deckNeighbours.map(\.tab.id)),
-                onCardFrame: { cardFrames[$0] = $1 },
+                onCardFrame: { cardFrames.all[$0] = $1 },
                 onOpen: { openPage() },
                 onOpenFrom: { openPage(from: $0) },
                 onNewTab: startNewTab,
@@ -543,7 +543,7 @@ struct BrowserView: View {
         let card = currentCard
         // Deck order puts a stack's front card first, then its deeper ones.
         return Array(browser.overviewTabs(in: browser.selected.spaceID)
-            .compactMap { tab in cardFrames[tab.id].map { (tab: tab, frame: $0) } }
+            .compactMap { tab in cardFrames.all[tab.id].map { (tab: tab, frame: $0) } }
             .filter { $0.tab.id != browser.selectedID && $0.frame.minX > card.minX + 1 && $0.frame.minX < card.maxX }
             .prefix(4))
     }
@@ -551,7 +551,7 @@ struct BrowserView: View {
     private var cardRadius: CGFloat { tabLayout == .grid ? TabGrid.radius : 34 }
 
     private var currentCard: CGRect {
-        heldCard ?? cardFrames[browser.selectedID ?? UUID()] ?? Self.fallbackCard(in: page)
+        heldCard ?? cardFrames.all[browser.selectedID ?? UUID()] ?? Self.fallbackCard(in: page)
     }
 
     /// Covers the card both ways, cropped top-left like the card's picture: by width alone, a landscape page
@@ -922,6 +922,12 @@ struct BrowserView: View {
     }
 }
 
+
+/// Where the overview's cards are. Observed, not view state: they move on every frame of a drag, and only a
+/// transition draws by them.
+@Observable @MainActor private final class CardFrames {
+    var all: [BrowserTab.ID: CGRect] = [:]
+}
 
 extension EnvironmentValues {
     /// Wider than tall, from the root's own size: the size class read compact on a portrait iPhone.

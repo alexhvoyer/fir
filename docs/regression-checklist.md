@@ -151,6 +151,8 @@ timing, sync.
   no jump of the card. Back below it the ticks return, and letting go there keeps the tab.
 - `sim` Swipe the deck sideways. Swipe a card up to close it. Pull a card down to open it. Both work on a
   neighbour showing at the side too: that card goes or opens, and the front card stays in front.
+- `phone` **(was broken)** Swipe back and forth through the deck: it stays smooth. FrameMeter shows at most a
+  late frame or two with nothing loading; the bars, pins and card menus were rebuilt on every step.
 - `sim` Tap a card: the page grows out of it. Close the page: it shrinks back onto the same card.
 - `sim` A Zen folder shows as a stack. Tap it to fan it out. Its title menu collapses it again.
 - `sim` **(was broken)** Touch and hold the front card, close the menu, then at once tap the card, swipe the deck, or
@@ -191,6 +193,8 @@ timing, sync.
 - `sim` Behind the deck, the front card's page shows blurred and dimmed; swiping to a card of another colour
   crossfades it without a jump or a moment of lighter background, light and dark. Grid, a device page and locked
   Private show the plain material.
+- `sim` **(was broken)** In dark, swipe from a light page's card to a blank new tab's and back, slowly, then back and
+  forth in one drag: the background changes evenly. It turned grey or dark in one frame.
 - `sim` Drag the switcher slowly from a tinted Zen workspace to Private, in light and dark: the tint fades and the
   background darkens with the finger, no vertical edge. A long workspace name ends in an ellipsis inside the capsule.
 - `sim` iPhone on its side and the open Duo: a Zen workspace's essentials and pinned tabs stand in a column on the
@@ -232,6 +236,8 @@ timing, sync.
   cell and showed its page behind the grid.
 - `phone` **(was broken)** With more tabs than fit, swipe the bar to another workspace and back: the grid slides in
   already on the selected cell and stays put as the switch settles. It came in at the top, then jumped to the cell.
+- `sim` **(was broken)** Drag the switcher slowly to another workspace and back, open a tab, close it: the page grows
+  out of its cell and lands on it. It came from off screen, where the cell had slid. Needs a grid that doesn't scroll.
 - `sim` Swipe a cell left past a third of its width: it slides off and closes. A shorter swipe returns it.
 - `sim` A flick back to the right keeps the tab, however far the cell went.
 - `sim` A cell dragged right follows with growing resistance and springs back; it never closes that way.
@@ -244,6 +250,7 @@ timing, sync.
 - `sim` **(was broken)** Titles scrolled under the bottom bar fade out instead of showing through the glass.
 - `sim` A closed folder is one cell with a pile behind it. Tap it to open; the folder name's menu collapses it.
 - `sim` A Zen folder tab shows the unload button (moon) only once it has been opened. Unloading keeps the cell.
+- `sim` With the grid open, turn on Reduce Motion, come back and close a cell by its button: it goes at once, no fly-off.
 - `sim` Grid scrolls vertically while a horizontal swipe is not in progress.
 - `sim` **(was broken)** Touch and hold a cell: the menu lifts the card alone in its rounded shape, nothing cut and no
   grey box around the title. The cell's own 4% press growth and a menu over card and title both clipped the lift.
