@@ -76,6 +76,8 @@ struct TabGrid: View {
                 }
                 .scrollDisabled(!live)
                 .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+                // A card still landing from its menu would hang over the cells moving away.
+                .onScrollPhaseChange { _, phase in if phase == .interacting { CardMenuHost.finishLanding() } }
                 .onAppear {
                     centreNeighbour(in: proxy)
                     reveal(in: proxy)
@@ -275,6 +277,9 @@ private struct GridCell: View {
         VStack(spacing: 8) {
             // No selected outline, as in the deck (owner's choice).
             GridPicture(tab: tab, width: width, height: height, hidden: hidden, live: live, onFrame: onFrame)
+                // On the picture alone: around the title too, the lift took the card's shadow in and cut it square.
+                .modifier(CardContextMenu(card: CardImage(tab: tab, width: width, height: height, radius: TabGrid.radius, shadow: false),
+                                          menu: hidden ? nil : tabMenu, space: space, local: tab.spaceID == nil))
                 .overlay(alignment: .topTrailing) {
                     // A Zen folder's tab only unloads here, as its swipe does in the deck; closing is in the menu.
                     if tabMenu != nil, !hidden, !tab.fromZenFolder || tab.wasOpened {
@@ -286,14 +291,6 @@ private struct GridCell: View {
                             .frame(width: 28, height: 28)
                             .background(.regularMaterial, in: .circle)
                             .padding(8)
-                    }
-                }
-                // The menu lifts the card alone, in its shape: around the title too, it took the card's shadow
-                // into the lift and cut it square.
-                .contentShape(.contextMenuPreview, .rect(cornerRadius: TabGrid.radius, style: .continuous))
-                .contextMenu {
-                    if let tabMenu {
-                        TabMenuItems(tab: tab, space: space, local: tab.spaceID == nil, menu: tabMenu)
                     }
                 }
             HStack(spacing: 6) {

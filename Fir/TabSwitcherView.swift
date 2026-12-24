@@ -117,8 +117,8 @@ struct TabSwitcherView: View {
         .overlay(alignment: .bottomTrailing) {
             if railWidth > 0 {
                 VStack(spacing: 10) {
-                    foldersButton
                     settingsButton
+                    moreButton
                     newTabButton
                 }
                 .frame(width: 52)
@@ -133,7 +133,10 @@ struct TabSwitcherView: View {
         .onChange(of: browser.selectedID) { if !holdsPosition { centerSelected() } }
         .onChange(of: holdsPosition) { if !holdsPosition { centerSelected() } }
         // Another workspace's deck arrives already in place; a closed card's neighbours slide over.
-        .onChange(of: browser.space) { centerSelected(animated: false) }
+        .onChange(of: browser.space) {
+            centerSelected(animated: false)
+            if let folder = pendingFolder { pendingFolder = nil; showFolder(folder) }
+        }
         .onChange(of: browser.spaceTabs.map(\.id)) { old, new in
             // A new tab growing out of the front card: the deck stays put under it, as for an old one.
             // On screen too: closing another card must not spring the deck back to the selected one.
@@ -182,13 +185,34 @@ struct TabSwitcherView: View {
 
     /// The fractional switcher position while workspaces slide; nil at rest.
     @State private var scrub: CGFloat?
+    /// VoiceOver can't swipe the deck, so side cards keep their menu actions for it.
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    /// Picked before the switcher committed its workspace: jumped to once that recentres the deck.
+    @State private var pendingFolder: String?
 
     private var selectionID: String { device.map { Self.devicePrefix + $0 } ?? browser.space ?? Self.localSpace }
+
+    /// The workspace on screen: the switcher shows its target at once but commits it only when its spring stops,
+    /// a second or more later. Nil for another device's tabs.
+    private var shownSpace: String?? {
+        let id = scrub.flatMap { switcherItems.indices.contains(Int($0.rounded())) ? switcherItems[Int($0.rounded())].id : nil }
+            ?? selectionID
+        if id.hasPrefix(Self.devicePrefix) { return nil }
+        return .some(id == Self.localSpace ? nil : id)
+    }
+
+    /// Commits the workspace on screen before acting on it, so an action never lands on the one being left.
+    private func commitShownSpace() {
+        if let scrub, switcherItems.indices.contains(Int(scrub.rounded())) {
+            select(switcherItems[Int(scrub.rounded())].id)
+        }
+    }
 
     private func select(_ id: String) {
         // A switcher spring ending after a tap opened a page: under the page the overview shows that tab's workspace,
         // or it shrinks onto no card.
-        guard hiddenTab == nil else { return }
+        // Committed already by a button: again, the spring's end undid the folder jump made since.
+        guard hiddenTab == nil, id != selectionID else { return }
         if id.hasPrefix(Self.devicePrefix) {
             device = String(id.dropFirst(Self.devicePrefix.count))
         } else {
@@ -319,7 +343,8 @@ struct TabSwitcherView: View {
             let step = cardWidth * 0.92
             let tuck = tuckLimit(keepsLeft, deck: geo.size.width, card: cardWidth)
             let layout = deckLayout
-            let lifted = liftSlot ?? focusedSlot
+            let focused = focusedSlot
+            let lifted = liftSlot ?? focused
             let position = pagePosition(in: layout) ?? progress
 
             ZStack {
@@ -342,7 +367,7 @@ struct TabSwitcherView: View {
                             imageHidden: tab.id == hiddenTab || coveredTabs.contains(tab.id),
                             heading: layout.heading[tab.id] ?? .tab,
                             folderMenu: folderMenu,
-                            tabMenu: tabMenu,
+                            tabMenu: slot == focused || voiceOver ? tabMenu : nil,
                             space: zenSpace(of: tab),
                             localFolders: tab.spaceID == nil ? browser.localFolders : nil,
                             onFrame: { onCardFrame(tab.id, $0) })
@@ -457,13 +482,19 @@ struct TabSwitcherView: View {
     /// The shown workspace's folders, in deck order, for the folders button.
     private var spaceFolders: [DeckFolder] {
         // Nothing from a locked Private space, not even folder names.
-        guard device == nil, !(browser.space == BrowserModel.privateSpace && browser.privateLocked) else { return [] }
+        guard let space = shownSpace, !(space == BrowserModel.privateSpace && browser.privateLocked) else { return [] }
         var seen = Set<String>()
-        return browser.spaceTabs.compactMap { browser.folder(of: $0) }
+        return browser.tabs(in: space).compactMap { browser.folder(of: $0) }
             .filter { seen.insert($0.id).inserted }
     }
 
     /// Opens a folder from the folders button and brings it into view: folders sit first, far from the selected tab.
+    private func showFolderInShownSpace(_ id: String) {
+        let before = browser.space
+        commitShownSpace()
+        if browser.space == before { showFolder(id) } else { pendingFolder = id }
+    }
+
     private func showFolder(_ id: String) {
         guard let tab = browser.spaceTabs.first(where: { browser.folder(of: $0)?.id == id }) else { return }
         let before = deckLayout.slot
@@ -548,6 +579,7 @@ struct TabSwitcherView: View {
             .onChanged { value in
                 if closingCard { return }
                 if dragAxis == nil {
+                    CardMenuHost.finishLanding()
                     dragAxis = abs(value.translation.width) > abs(value.translation.height) ? .horizontal : .vertical
                     dragOrigin = progress
                     if dragAxis == .vertical {
@@ -674,9 +706,9 @@ struct TabSwitcherView: View {
 
     static let barGap: CGFloat = 8
 
-    /// Follows the workspace's folders through withAnimation, so the button doesn't pop: the switcher picks
+    /// Follows the menu's contents through withAnimation, so the button doesn't pop: the switcher picks
     /// a workspace with animations disabled, which silenced an animation modifier.
-    @State private var showsFoldersButton = false
+    @State private var showsMoreButton = false
 
     /// Empty: the buttons share the bottom bar, and the workspace's name is on the pill. Still a
     /// bar, so grid cells fade under the status bar.
@@ -685,9 +717,12 @@ struct TabSwitcherView: View {
         .frame(height: 8)
         .padding(.horizontal, 20)
         // Here, not on the body: the top bar is always on screen, and the body's chain was too long to type-check.
-        .onAppear { showsFoldersButton = !spaceFolders.isEmpty }
-        .onChange(of: spaceFolders.isEmpty) { _, empty in
-            withAnimation(.spring(duration: 0.3)) { showsFoldersButton = !empty }
+        .onAppear { showsMoreButton = hasMoreMenu }
+        .onChange(of: scrub == nil) { _, still in if !still { CardMenuHost.finishLanding() } }
+        .onChange(of: hasMoreMenu) { _, has in
+            // Under a page the menu just closed is that page's, and its button stays.
+            if !has, hiddenTab == nil { LeavingMenu.hide() }
+            withAnimation(.spring(duration: 0.3)) { showsMoreButton = has }
         }
     }
 
@@ -706,34 +741,34 @@ struct TabSwitcherView: View {
             .matchedTransitionSource(id: "settings", in: sheetSource)
     }
 
-    /// A visible button, like Safari's tab groups button: folders sit first, far from the tab the overview opens on.
-    @ViewBuilder private var foldersButton: some View {
-        let folders = spaceFolders
-        if showsFoldersButton {
-            Menu("Folders", systemImage: "folder") {
-                ForEach(folders, id: \.id) { folder in
-                    Button(folder.name) { showFolder(folder.id) }
-                }
-            }
-            // Deck order: by default the menu put the first folder nearest the button, at the bottom.
-            .menuOrder(.fixed)
-            .labelStyle(.iconOnly)
-            .frame(width: 48, height: 48)
-            .glassEffect(.regular.interactive(), in: .circle)
-            .font(.title3)
-            .foregroundStyle(.primary)
-            .accessibilityIdentifier("spaceFolders")
+    private var canUnloadOthers: Bool {
+        guard let space = shownSpace, space != BrowserModel.privateSpace else { return false }
+        return !browser.unloadable(in: space).isEmpty
+    }
+
+    private var closeAllCount: Int {
+        guard let space = shownSpace, !(space == BrowserModel.privateSpace && browser.privateLocked) else { return 0 }
+        return browser.closable(in: space).count
+    }
+
+    private var hasMoreMenu: Bool { canUnloadOthers || closeAllCount > 0 || !spaceFolders.isEmpty }
+
+    /// Always in sight, unlike the long-press menus nobody guessed. Folders last, nearest the finger.
+    @ViewBuilder private var moreButton: some View {
+        if showsMoreButton {
+            EquatableView(content: OverviewMoreMenu(
+                canUnload: canUnloadOthers, closeCount: closeAllCount, folders: spaceFolders,
+                unload: { commitShownSpace(); browser.unloadOthers(in: browser.space) },
+                closeAll: { commitShownSpace(); clear(browser.space) },
+                showFolder: showFolderInShownSpace))
             .transition(.scale(scale: 0.5).combined(with: .opacity))
         }
     }
 
     private var newTabButton: some View {
         Button("New Tab", systemImage: "plus") {
-            // The switcher shows its target at once but commits it when its spring stops; a tab opened
-            // before that went to the workspace being left.
-            if let scrub, switcherItems.indices.contains(Int(scrub.rounded())) {
-                select(switcherItems[Int(scrub.rounded())].id)
-            }
+            // A tab opened before the switcher committed went to the workspace being left.
+            commitShownSpace()
             onNewTab()
         }
             .labelStyle(.iconOnly)
@@ -743,10 +778,12 @@ struct TabSwitcherView: View {
             .foregroundStyle(.primary)
             // Was the workspace title's menu; the title is gone, the name being on the pill.
             .contextMenu {
-                let locked = browser.space == BrowserModel.privateSpace && browser.privateLocked
-                let count = device == nil && !locked ? browser.closable(in: browser.space).count : 0
+                let count = closeAllCount
                 if count > 0 {
-                    Button("Close All \(count) Tabs", systemImage: "xmark.square", role: .destructive) { clear(browser.space) }
+                    Button("Close All \(count) Tabs", systemImage: "xmark.square", role: .destructive) {
+                        commitShownSpace()
+                        clear(browser.space)
+                    }
                 }
             }
             .accessibilityIdentifier("overviewNewTab")
@@ -758,7 +795,7 @@ struct TabSwitcherView: View {
                 // All the buttons share the bottom bar; the Duo's stand in its camera column.
                 if railWidth == 0 {
                     settingsButton
-                    foldersButton
+                    moreButton
                 }
                 // With only this iPhone's tabs there is nothing to switch between.
                 if switcherItems.count > 1 {
@@ -775,6 +812,46 @@ struct TabSwitcherView: View {
     }
 }
 
+/// Its own equatable view: the overview redraws every second or so, and the menu needn't rebuild with it.
+private struct OverviewMoreMenu: View, Equatable {
+    let canUnload: Bool
+    let closeCount: Int
+    let folders: [DeckFolder]
+    let unload: () -> Void
+    let closeAll: () -> Void
+    let showFolder: (String) -> Void
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.canUnload == b.canUnload && a.closeCount == b.closeCount && a.folders == b.folders
+    }
+
+    var body: some View {
+        Menu {
+            if canUnload {
+                Button("Unload Other Tabs", systemImage: "moon.zzz", action: unload)
+            }
+            if closeCount > 0 {
+                Button("Close All \(closeCount) Tabs", systemImage: "xmark.square", role: .destructive, action: closeAll)
+            }
+            if !folders.isEmpty {
+                Divider()
+                ForEach(folders, id: \.id) { folder in
+                    Button(folder.name) { showFolder(folder.id) }
+                }
+            }
+        } label: {
+            Label("More", systemImage: "ellipsis").labelStyle(.iconOnly).font(.title3).frame(width: 35, height: 35)
+        }
+        // Fixed: by default the menu put its last item at the top, away from the button.
+        .menuOrder(.fixed)
+        // Glass button style, not glassEffect(.interactive()): the interactive glass took every other tap from the menu.
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .foregroundStyle(.primary)
+        .accessibilityIdentifier("overviewMore")
+    }
+}
+
 private struct TabCard: View {
     let tab: BrowserTab
     let width: CGFloat
@@ -786,7 +863,7 @@ private struct TabCard: View {
     let imageHidden: Bool
     var heading: CardHeading = .tab
     var folderMenu: FolderMenu?
-    /// The long-press menu of a live card; off in previews.
+    /// The long-press menu of the front card: a tucked card jumped over its neighbours as the system lifted it.
     var tabMenu: TabMenu?
     /// The Zen workspace the tab is in, for its folders; nil for this iPhone's tabs and private ones.
     var space: ZenWorkspaces.Space?
@@ -828,13 +905,9 @@ private struct TabCard: View {
                 .accessibilityLabel(tab.title)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("deckCard")
-                .contentShape(.contextMenuPreview, .rect(cornerRadius: CardImage.deckRadius, style: .continuous))
                 // After the element is made, so VoiceOver offers the menu on the card.
-                .contextMenu {
-                    if let tabMenu, heading.isTab {
-                        TabMenuItems(tab: tab, space: space, local: localFolders != nil, menu: tabMenu)
-                    }
-                }
+                .modifier(CardContextMenu(card: CardImage(tab: tab, width: width, height: height, shadow: false),
+                                          menu: heading.isTab ? tabMenu : nil, space: space, local: localFolders != nil))
                 .opacity(imageHidden ? 0 : 1)
         }
         .frame(width: width)
@@ -900,59 +973,6 @@ enum CardHeading: Equatable {
 
     /// A stack stands for its folder, whose menu is on its name.
     var isTab: Bool { if case .stack = self { false } else { true } }
-}
-
-/// What can be done with a tab: pins, folders, unloading and closing. Shared by the deck and the grid.
-struct TabMenuItems: View {
-    @Environment(AccountService.self) private var account
-    let tab: BrowserTab
-    let space: ZenWorkspaces.Space?
-    let local: Bool
-    let menu: TabMenu
-
-    var body: some View {
-        let pinnable = tab.url != nil && !tab.fromZenFolder && !tab.isTile(in: account.zenWorkspaces)
-        // A row of icons, as Safari puts the actions used most at the top of a tab's menu.
-        ControlGroup {
-            if pinnable {
-                Button(tab.isPinned ? "Unpin" : "Pin", systemImage: tab.isPinned ? "pin.slash" : "pin") {
-                    menu.editor.togglePin(tab)
-                }
-            }
-            if !tab.isPrivate, let url = tab.url, Bookmarks.isOpenable(url) {
-                let saved = Bookmarks.shared.contains(url)
-                Button(saved ? "Unsave" : "Save", systemImage: saved ? "bookmark.slash" : "bookmark") {
-                    Task { await Bookmarks.shared.toggle(url, title: tab.title) }
-                }
-            }
-            // Not private: a bare share sheet would hand the address to Fir's own extension and outlive the lock.
-            if !tab.isPrivate, let url = tab.url, ["http", "https"].contains(url.scheme?.lowercased()) {
-                ShareLink("Share", item: url)
-            }
-        }
-        if pinnable, menu.editor.offersEssentials(tab) {
-            Button(tab.zenEssentialID == nil ? "Add to Essentials" : "Remove from Essentials",
-                   systemImage: tab.zenEssentialID == nil ? "star" : "star.slash") {
-                menu.editor.toggleEssential(tab)
-            }
-        }
-        if let space {
-            FolderMenuItems(tab: tab, space: space, editor: menu.editor) { menu.newFolder(tab) }
-            Divider()
-        } else if local {
-            LocalFolderMenuItems(tab: tab, browser: menu.editor.browser) { menu.newFolder(tab) }
-            Divider()
-        }
-        if tab.fromZenFolder {
-            if tab.wasOpened {
-                Button("Unload Tab", systemImage: "moon.zzz") { menu.close(tab) }
-            }
-            // Out of Zen's folder too: the swipe only unloads, this is the way to get rid of it.
-            Button("Close Tab", systemImage: "xmark", role: .destructive) { menu.editor.closeAndRemoveFromFolder(tab) }
-        } else {
-            Button("Close Tab", systemImage: "xmark", role: .destructive) { menu.close(tab) }
-        }
-    }
 }
 
 /// What a card's title menu can do: folders, and closing.
@@ -1232,6 +1252,7 @@ struct CardImage: View {
     let height: CGFloat
     static let deckRadius: CGFloat = 34
     var radius = deckRadius
+    var shadow = true
 
     var body: some View {
         Group {
@@ -1252,9 +1273,11 @@ struct CardImage: View {
         .clipShape(.rect(cornerRadius: radius, style: .continuous))
         // Shadow of a plain shape behind the card: on the clipped snapshot it was redrawn every frame.
         .background {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(.black)
-                .shadow(color: .black.opacity(0.25), radius: 18, x: -6, y: 8)
+            if shadow {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(.black)
+                    .shadow(color: .black.opacity(0.25), radius: 18, x: -6, y: 8)
+            }
         }
     }
 }

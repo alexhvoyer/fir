@@ -606,6 +606,7 @@ struct BrowserView: View {
     /// From its card, or from `source` for a tab that has none yet, as an essential's tile.
     private func openPage(from source: CGRect? = nil) {
         FrameMeter.mark("open page")
+        CardMenuHost.finishLanding()
         let a = CGPoint(x: page.midX, y: page.midY)
         if let source {
             heldCard = source
@@ -626,6 +627,7 @@ struct BrowserView: View {
         // Let the deck lay out the card first so the page grows out of its real frame.
         Task {
             await Task.yield()
+            LeavingMenu.hide()
             withAnimation(cardMorph) { progress = 0; follow = .zero } completion: {
                 // A close during the grow keeps the deck still until the page is back on its card.
                 guard id == transitionID else { return }
@@ -790,6 +792,7 @@ struct BrowserView: View {
 
     private func closePage() {
         FrameMeter.mark("close page")
+        LeavingMenu.hide(atOnce: true)
         beginTransition()
         transitionID += 1
         let id = transitionID

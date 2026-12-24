@@ -153,7 +153,14 @@ timing, sync.
   neighbour showing at the side too: that card goes or opens, and the front card stays in front.
 - `sim` Tap a card: the page grows out of it. Close the page: it shrinks back onto the same card.
 - `sim` A Zen folder shows as a stack. Tap it to fan it out. Its title menu collapses it again.
-- `sim` A long press on a card lifts its picture alone and opens its menu: a row of Pin, Save and Share, then
+- `sim` **(was broken)** Touch and hold the front card, close the menu, then at once tap the card, swipe the deck, or
+  pick Pin, a folder or Close Tab: no copy of the card hangs over the page or the deck. While it lifts and lands the card
+  is one opaque picture: no second copy at its old place, nothing shows through, no dimmed frame. Same in Grid.
+  Holding a side card opens no menu (it does with VoiceOver).
+- `sim` **(was broken)** Open "..." in the overview, close it, then at once tap a card, or tap Private in the switcher:
+  "..." shrinks away with the overview and never stays over the page or the switcher. Same on a page: hold the tabs
+  button, close its menu, tap the button at once: its count does not stay over +.
+- `sim` A long press on the front card lifts its picture alone and opens its menu: a row of Pin, Save and Share, then
   essentials, folder actions and close. The title has no chevron. Swipes, close-up and pull-down still drag.
 - `sim` Copy Link, Pin, bookmark and essentials, from the page menu, card and grid menus, tiles and the link sheet,
   show one capsule under the island above any sheet, with a haptic. Never over the app lock.
@@ -173,12 +180,13 @@ timing, sync.
 - `sim` **(was broken)** Duo outer screen, a pale essential for a site with a dark page: the screen never flashes white
   while the page grows. The icon sits mid-page on the theme's background, stays at least half a second from the tap and
   fades into the page, never cut. Offline, the error page shows at once, not after the icon.
-- `sim` In a workspace with folders, a folder button sits right of Settings at the left of the bottom bar (above
-  it in the Duo's column). Its menu lists the folders in deck order. Pick one: the deck fans it out and centres its first card, also
-  when another folder was open. No button in a workspace without folders, on a device page or in locked Private.
-  Switching between a workspace with folders and one without, the button fades and scales in and out, never pops.
+- `sim` A "..." button sits right of Settings at the left of the bottom bar (between Settings and + in the Duo's
+  column). Its menu has Unload Other Tabs, Close All, then the folders in deck order. Pick a folder: the deck fans it out and centres its first card, also
+  when another folder was open. No button on a device page, in locked or empty Private.
+  Switching to one of those, the button fades and scales out at once, never pops. Right after a switch, the menu acts
+  on the workspace on screen.
 - `sim` The overview has no top buttons and no workspace title, upright or on its side: the essentials row is at the
-  top, and Settings, folders, the switcher and + share the bottom bar. Switching between a Zen workspace with tabs
+  top, and Settings, "...", the switcher and + share the bottom bar. Switching between a Zen workspace with tabs
   and one without (its page of pins), the essentials stay at the same height.
 - `sim` Behind the deck, the front card's page shows blurred and dimmed; swiping to a card of another colour
   crossfades it without a jump or a moment of lighter background, light and dark. Grid, a device page and locked

@@ -46,7 +46,13 @@ enum PageShare {
     static func present(_ url: URL, of tab: BrowserTab) {
         let page = !tab.isPrivate && BrowserTab.sameOrigin(tab.webView.url, tab.pageURL)
         let link = SharedLink(url: url, isPrivate: tab.isPrivate)
-        let items: [Any] = page ? [link, tab.webView] : [link]
+        present(page ? [link, tab.webView] : [link])
+    }
+
+    /// The address alone, from a card: its tab may have no web view yet. Never for private tabs.
+    static func present(link url: URL) { present([url]) }
+
+    private static func present(_ items: [Any]) {
         guard let top = PageDialog.topViewController() else { return }
         let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         sheet.anchorPopover(centredIn: top)
