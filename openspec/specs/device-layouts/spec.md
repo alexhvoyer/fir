@@ -30,7 +30,7 @@ On a full-width iPad, upright too, and on wide screens in landscape, the tab ove
 - **THEN** its essentials and pins stand in a column left of the deck or grid
 
 ### Requirement: Side column beside a camera column
-When the screen has a camera column down one side only, as on both of the iPhone Duo's screens, Fir SHALL put its buttons in that column, level with the bar: + and Tabs on a page, and Settings and + (and the folders button when the workspace has folders) in the tab overview. This SHALL apply on the Duo's inner screen in landscape too, so the buttons stay put when the device opens. An iPhone on its side, inset on both sides, SHALL NOT count as having a side column. Both of the tab overview's column buttons MUST respond to taps.
+When the screen has a camera column down one side only, as on both of the iPhone Duo's screens, Fir SHALL put its buttons in that column, level with the bar: + and Tabs on a page, and Settings, More (when its menu has items) and + in the tab overview, in that order. This SHALL apply on the Duo's inner screen in landscape too, so the buttons stay put when the device opens. An iPhone on its side, inset on both sides, SHALL NOT count as having a side column. Both of the tab overview's column buttons MUST respond to taps.
 
 Rejected: Safari's layout on the Duo (a top bar with the page under the column), because the buttons jumped from the column to the top when the phone opened. The HIG asks for controls to stay on the side on the inner display in landscape. Do not bring the top bar back on the Duo.
 
@@ -133,7 +133,7 @@ When a page shrinks into its card or grows out of it, the page SHALL scale to co
 - **THEN** no black strip shows below the page, and on the Duo the page lands on its card without a sideways jump and nothing draws over the camera column
 
 ### Requirement: Tab overview settings on an iPhone on its side
-On an iPhone, upright and on its side, the tab overview SHALL put Settings (and the folders button) at the left of the bottom bar, and the settings sheet SHALL zoom out of that button and back into it.
+On an iPhone, upright and on its side, the tab overview SHALL put Settings (and More) at the left of the bottom bar, and the settings sheet SHALL zoom out of that button and back into it.
 
 #### Scenario: Opening Settings from the landscape overview
 - **WHEN** the user taps Settings in the tab overview on an iPhone on its side
