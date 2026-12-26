@@ -98,6 +98,13 @@ timing, sync.
 - `sim` **(was broken)** Close the page menu and lift to the tab overview at once. The address capsule must not stay
   over the switcher.
 - `sim` **(was broken)** With an add-on installed, the bar's buttons don't overlap the address text.
+- `sim` **(was broken)** Tap a field at the bottom of a page as tall as the screen (a chat page, Google's AI Mode): it
+  comes up above the keyboard, and closing the keyboard puts the page back. It stayed under the keys. Same upright on
+  iPad. A field in a fixed footer stays above the keyboard while the page scrolls. (UI test)
+- `sim` **(was broken)** Find on Page, a word in the page's last line: the match shows above the find bar, upright and on
+  the side.
+- `sim` **(was broken)** Find on Page, then the search key: only the find bar is at the bottom, with nothing of Fir's bar
+  under it. Closing find, a link that opens a new tab, or a link from another app brings Fir's bar back. (UI test: the bar coming back)
 - `sim` The bar collapses on scroll and expands on tap or when a new page starts loading.
 - `phone` **(was broken)** Scroll to the very end of a long page and hold: the bar stays as it is and the page stays
   still (the bar flipped between pill and full and the page shook; the simulator never showed it).

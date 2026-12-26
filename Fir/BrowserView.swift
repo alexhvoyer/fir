@@ -2193,6 +2193,9 @@ private struct PageView: View {
         return (collapsed, expanded)
     }
 
+    /// The find bar is at the bottom of the screen; a bar at the top stays clear of it.
+    private var yieldsToFind: Bool { browser.selected.isFinding && !landscape }
+
     /// The search is in the bar's place, not in the sheet or the panel.
     private var inlineSearch: Bool { searchLayout == .bar }
 
@@ -2218,13 +2221,15 @@ private struct PageView: View {
             .padding(.top, 8)
             // The search field stands in its place while editing.
             .opacity(inlineSearch ? 0 : morphsToOverview ? 1 : chromeOpacity)
+            // So does the system's find bar, whose glass over the bar's showed both.
+            .animation(.easeOut(duration: 0.2)) { $0.opacity(yieldsToFind ? 0 : 1) }
             .allowsHitTesting(!inlineSearch)
             .contentShape(.rect)
             // High priority so interactive glass on the buttons doesn't swallow the drag; taps still pass.
             .highPriorityGesture(liftGesture)
             // Let go as the overview's bar, it lets touches through to the real one. Not sooner: it carries the lift
             // itself. After the gesture, or that still caught them.
-            .allowsHitTesting(lifting || !showsOverviewBar)
+            .allowsHitTesting(lifting || !showsOverviewBar && !yieldsToFind)
             // The field closing onto the bar lands the host, so the bar must show the host, not the announcement.
             .onChange(of: inlineSearch) { if inlineSearch { readerAnnounced = nil } }
             .onChange(of: sheetsDismissed) {
@@ -3286,7 +3291,7 @@ private struct WebHost: UIViewRepresentable {
             selected.isHidden = true
             container.addSubview(selected)
         }
-        for case let webView as WKWebView in container.subviews {
+        for case let webView as PageWebView in container.subviews {
             // Behind the deck a newly selected page is shown a moment later: at once, as after closing the
             // selected tab, WebKit's work stalled the deck's animation.
             let shows = webView === selected && (inFront || !webView.isHidden)
@@ -3298,7 +3303,7 @@ private struct WebHost: UIViewRepresentable {
                 webView.setMinimumViewportInset(viewport.min, maximumViewportInset: viewport.max)
             }
             // Not every step of a bar collapse: a hidden page gets its final insets when it is shown.
-            if webView !== selected, webView.obscuredContentInsets.top != insets.top { InsetAnimator.apply(insets, to: webView) }
+            if webView !== selected, webView.obscuredContentInsets.top != insets.top { webView.setBarInsets(insets) }
         }
         if !inFront, selected.isHidden { context.coordinator.showSoon(selected) } else { context.coordinator.cancelShow() }
         context.coordinator.insets.move(selected, to: insets)
@@ -3309,23 +3314,13 @@ private struct WebHost: UIViewRepresentable {
 /// re-lays out fixed footers in one jump while the pill is still moving.
 final class InsetAnimator {
     private var link: CADisplayLink?
-    private weak var webView: WKWebView?
+    private weak var webView: PageWebView?
     private var from = UIEdgeInsets.zero
     private var to = UIEdgeInsets.zero
     private var start: CFTimeInterval = 0
     private static let duration: CFTimeInterval = 0.3
 
-    static func apply(_ insets: UIEdgeInsets, to webView: WKWebView) {
-        // Obscured insets only shrink WebKit's layout viewport; the scroll view needs the same insets,
-        // or a pull down at the top bounces back to zero and leaves the page under the status bar.
-        if webView.obscuredContentInsets != insets { webView.obscuredContentInsets = insets }
-        if webView.scrollView.contentInset != insets {
-            webView.scrollView.contentInset = insets
-            webView.scrollView.verticalScrollIndicatorInsets = insets
-        }
-    }
-
-    func move(_ webView: WKWebView, to insets: UIEdgeInsets) {
+    func move(_ webView: PageWebView, to insets: UIEdgeInsets) {
         guard insets != to || self.webView !== webView else { return }
         let current = webView.obscuredContentInsets
         // Only the bottom changes with the bar; a new tab or rotation takes the insets at once.
@@ -3339,7 +3334,7 @@ final class InsetAnimator {
             link = nil
             self.webView = webView
             to = insets
-            Self.apply(insets, to: webView)
+            webView.setBarInsets(insets)
             return
         }
         from = current
@@ -3359,7 +3354,7 @@ final class InsetAnimator {
         let eased = 1 - pow(1 - t, 3)
         var insets = to
         insets.bottom = (from.bottom + (to.bottom - from.bottom) * eased).rounded()
-        Self.apply(insets, to: webView)
+        webView.setBarInsets(insets)
         if t >= 1 {
             link.invalidate()
             self.link = nil

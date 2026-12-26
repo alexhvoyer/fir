@@ -9,7 +9,7 @@ final class BrowserTab: NSObject, Identifiable {
     let id: UUID
     /// Made on first use for restored and Zen folder tabs: one per tab at launch held the first frame up
     /// for about 120 ms with twenty tabs.
-    @ObservationIgnored private var loadedWebView: WKWebView? {
+    @ObservationIgnored private var loadedWebView: PageWebView? {
         didSet { if holdsPage != (loadedWebView != nil) { holdsPage = loadedWebView != nil } }
     }
     /// Observed in place of the web view, which many views read: only cards marking an unloaded tab follow it.
@@ -17,7 +17,7 @@ final class BrowserTab: NSObject, Identifiable {
     /// Opening it loads the page again: unloaded, restored and not opened since, or a folder tab never opened.
     var reloadsWhenOpened: Bool { url != nil && !holdsPage }
 
-    var webView: WKWebView {
+    var webView: PageWebView {
         if let loadedWebView { return loadedWebView }
         let made = Self.makeWebView(dataStore: .default())
         loadedWebView = made
@@ -26,7 +26,7 @@ final class BrowserTab: NSObject, Identifiable {
     }
 
     /// The web view if the tab has one yet; for code that visits every tab and must not make them all.
-    var existingWebView: WKWebView? { loadedWebView }
+    var existingWebView: PageWebView? { loadedWebView }
     private(set) var snapshot: UIImage?
     /// The Zen workspace this tab is in; nil for this iPhone's own tabs.
     private(set) var spaceID: String?
@@ -56,6 +56,8 @@ final class BrowserTab: NSObject, Identifiable {
     private(set) var estimatedProgress = 0.0
     /// What shows around the page while WebKit's swipe moves it, so a hard flick shows no other colour.
     private(set) var pageBackground: UIColor?
+    /// The system's find bar is up, in the place of Fir's own.
+    private(set) var isFinding = false
     /// The page's theme-color, which Safari tints its iPad toolbar with.
     private(set) var pageThemeColor: UIColor?
     private(set) var canGoBack = false
@@ -175,7 +177,7 @@ final class BrowserTab: NSObject, Identifiable {
         id = UUID()
         self.spaceID = spaceID
         restoredTitle = nil
-        let webView = WKWebView(frame: .zero, configuration: configuration)
+        let webView = PageWebView(frame: .zero, configuration: configuration)
         ContentBlocker.shared.attach(webView, addRules: false)
         loadedWebView = Self.configure(webView)
         holdsPage = true
@@ -232,7 +234,7 @@ final class BrowserTab: NSObject, Identifiable {
     /// Private tabs leave nothing on disk: not their session, snapshots or site icons.
     var isPrivate: Bool { spaceID == BrowserModel.privateSpace }
 
-    private static func makeWebView(dataStore: WKWebsiteDataStore) -> WKWebView {
+    private static func makeWebView(dataStore: WKWebsiteDataStore) -> PageWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = dataStore
         config.applicationNameForUserAgent = userAgentSuffix
@@ -242,7 +244,7 @@ final class BrowserTab: NSObject, Identifiable {
         config.allowsPictureInPictureMediaPlayback = true
         config.userContentController.addUserScript(Self.pictureInPictureReturn)
         config.userContentController.addUserScript(Self.pressedLink)
-        let webView = WKWebView(frame: .zero, configuration: config)
+        let webView = PageWebView(frame: .zero, configuration: config)
         ContentBlocker.shared.attach(webView)
         PasswordAutofill.shared.attach(webView)
         CameraClearance.shared.attach(webView)
@@ -280,7 +282,7 @@ final class BrowserTab: NSObject, Identifiable {
         }, { capture: true, passive: true });
         """, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient)
 
-    private static func configure(_ webView: WKWebView) -> WKWebView {
+    private static func configure(_ webView: PageWebView) -> PageWebView {
         webView.allowsBackForwardNavigationGestures = true
         SwipeAnywhere.attach(to: webView)
         webView.isFindInteractionEnabled = true
@@ -342,6 +344,9 @@ final class BrowserTab: NSObject, Identifiable {
             webView.observe(\.canGoBack) { [weak self] web, _ in MainActor.assumeIsolated { self?.canGoBack = web.canGoBack } },
             webView.observe(\.canGoForward) { [weak self] web, _ in
                 MainActor.assumeIsolated { self?.canGoForward = web.canGoForward }
+            },
+            webView.observe(\.isFinding, options: [.initial]) { [weak self] web, _ in
+                MainActor.assumeIsolated { self?.isFinding = web.isFinding }
             },
             webView.scrollView.observe(\.contentOffset) { [weak self] scroll, _ in
                 MainActor.assumeIsolated {

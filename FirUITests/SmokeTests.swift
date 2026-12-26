@@ -230,6 +230,39 @@ final class SmokeTests: XCTestCase {
         app.buttons["Unpin"].firstMatch.tap()
     }
 
+    /// A field at the end of a page as tall as the screen comes up over the keyboard.
+    func testFieldAtPageEndClearsKeyboard() {
+        launch(layout: "deck")
+        open("chat-k")
+
+        let field = app.webViews.textViews["Message"]
+        XCTAssert(field.waitForExistence(timeout: 5))
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssert(keyboard.waitForExistence(timeout: 5), "a tap in the field brings the keyboard")
+        let clears = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { field.frame.maxY <= keyboard.frame.minY }
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [clears], timeout: 5), .completed, "the field is above the keyboard")
+    }
+
+    /// Fir's bar, hidden while find is up, comes back when it closes.
+    func testBarReturnsAfterFind() {
+        launch(layout: "deck", extra: ["-barActions", "find"])
+        open("n")
+
+        app.buttons["Find on Page"].firstMatch.tap()
+        let close = app.buttons["find.doneButton"].firstMatch
+        XCTAssert(close.waitForExistence(timeout: 5), "find opens")
+        // The search key puts the keyboard away and leaves the find bar in the place of Fir's.
+        app.typeText("Line\n")
+        XCTAssert(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the find bar stays without the keyboard")
+        close.tap()
+        XCTAssert(waitHittable(address), "Fir's bar comes back")
+        address.tap()
+        XCTAssert(searchField.waitForExistence(timeout: 5), "and takes taps")
+    }
+
     /// Settings opens from the tab overview and closes.
     func testSettingsOpenAndClose() {
         launch(layout: "grid")

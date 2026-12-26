@@ -32,11 +32,16 @@ final class PageServer: @unchecked Sendable {
             // localhost is another site than 127.0.0.1, for tests of what a pinned tab does with links.
             let link = name.hasPrefix("site-")
                 ? "<p><a href=\"http://localhost:\(PageServer.shared.port)/\(name)-elsewhere\">Other site</a></p>" : ""
+            // As tall as the screen with the field at its end, as chat pages are.
+            let chat = name.hasPrefix("chat-")
+            let style = chat ? "body{margin:0;height:100dvh;display:flex;flex-direction:column;justify-content:space-between}" : ""
             // Long enough to scroll, so the bar can collapse as on a real page.
+            let content = chat ? "<textarea aria-label=\"Message\"></textarea>"
+                : String(repeating: "<p>Line of text.</p>", count: 80)
             let body = """
                 <!doctype html><html><head><meta name="viewport" content="width=device-width">
-                <title>Page \(name)</title></head>
-                <body><h1>Fir test page \(name)</h1>\(link)\(String(repeating: "<p>Line of text.</p>", count: 80))</body></html>
+                <title>Page \(name)</title><style>\(style)</style></head>
+                <body><h1>Fir test page \(name)</h1>\(link)\(content)</body></html>
                 """
             let response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
                 + "Content-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n" + body
