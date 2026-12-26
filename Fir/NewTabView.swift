@@ -421,77 +421,11 @@ struct NewTabView: View {
 
     private var results: some View {
         List {
-            // A keyword search on top, picked out as Go's target, in place of the completed address.
-            if let quick = quickSearch {
-                Button { open(target) } label: {
-                    ResultRow(symbol: "magnifyingglass", title: quick.query, detail: String(localized: "Search \(quick.site.title)"))
-                }
-                .foregroundStyle(.primary)
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.primary.opacity(0.08).clipShape(.rect(cornerRadius: 18, style: .continuous)))
-            }
-            // The completed address on top, picked out as Go's target, as Safari's Top Hit.
-            if let autofill, !showsStartPage, chip == nil {
-                Button { open(autofill.url) } label: {
-                    HStack(spacing: 12) {
-                        SiteIcon(host: autofill.url.host(), size: 30)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(autofill.title ?? autofill.text).lineLimit(1)
-                            Text(autofill.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
-                }
-                .foregroundStyle(.primary)
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.primary.opacity(0.08).clipShape(.rect(cornerRadius: 18, style: .continuous)))
-            }
-            if offersIntelligenceSearch {
-                Button(action: startIntelligenceSearch) {
-                    ResultRow(symbol: "sparkles", title: String(localized: "Intelligence Search"), detail: query)
-                }
-                .foregroundStyle(.primary)
-                .listRowBackground(Color.clear)
-            }
-            if !suggestions.isEmpty, suggestionsSource == (chip?.id ?? engine.rawValue) {
-                Section {
-                    header("\(chip?.title ?? engine.name) Suggestions")
-                    ForEach(suggestions, id: \.self) { text in
-                        HStack(spacing: 12) {
-                            Button { open(searchURL(for: text)) } label: {
-                                ResultRow(symbol: "magnifyingglass", title: text)
-                            }
-                            // Into the field without searching, as in Safari: a start to keep typing from.
-                            Button("Use \(text)", systemImage: "arrow.up.left.circle") { query = text }
-                                .labelStyle(.iconOnly)
-                                .imageScale(.large)
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.primary)
-                        .listRowBackground(Color.clear)
-                    }
-                }
-            }
-            let found = matches
-            if !found.isEmpty {
-                Section {
-                    header("History and Tabs")
-                    ForEach(found) { match in
-                        Button { select(match) } label: {
-                            ResultRow(symbol: match.symbol, title: match.title,
-                                      detail: [match.url.host(), match.place].compactMap { $0 }.joined(separator: " · "))
-                        }
-                        .foregroundStyle(.primary)
-                        .listRowBackground(Color.clear)
-                    }
-                }
-            }
-            if !account.isSignedIn {
-                Button("Sign in to see tabs from Zen", systemImage: "person.crop.circle") { showSignIn = true }
-                    .listRowBackground(Color.clear)
-            }
+            // Own insets in the panel, as the start page's: on iOS 27.4 the system's ran rows to its right edge.
+            resultRows
+                .listRowInsets(.horizontal, layout == .panel ? 20 : nil)
+                // The insets leave the separator where the system had it.
+                .alignmentGuide(.listRowSeparatorTrailing) { $0.width }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -500,6 +434,80 @@ struct NewTabView: View {
         // Any pull up once past the top, not only the first: back at the low height the list stays scrolled.
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: {
             if $1 > $0, $1 > 40 { expand() }
+        }
+    }
+
+    @ViewBuilder private var resultRows: some View {
+        // A keyword search on top, picked out as Go's target, in place of the completed address.
+        if let quick = quickSearch {
+            Button { open(target) } label: {
+                ResultRow(symbol: "magnifyingglass", title: quick.query, detail: String(localized: "Search \(quick.site.title)"))
+            }
+            .foregroundStyle(.primary)
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.primary.opacity(0.08).clipShape(.rect(cornerRadius: 18, style: .continuous)))
+        }
+        // The completed address on top, picked out as Go's target, as Safari's Top Hit.
+        if let autofill, !showsStartPage, chip == nil {
+            Button { open(autofill.url) } label: {
+                HStack(spacing: 12) {
+                    SiteIcon(host: autofill.url.host(), size: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(autofill.title ?? autofill.text).lineLimit(1)
+                        Text(autofill.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .foregroundStyle(.primary)
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.primary.opacity(0.08).clipShape(.rect(cornerRadius: 18, style: .continuous)))
+        }
+        if offersIntelligenceSearch {
+            Button(action: startIntelligenceSearch) {
+                ResultRow(symbol: "sparkles", title: String(localized: "Intelligence Search"), detail: query)
+            }
+            .foregroundStyle(.primary)
+            .listRowBackground(Color.clear)
+        }
+        if !suggestions.isEmpty, suggestionsSource == (chip?.id ?? engine.rawValue) {
+            Section {
+                header("\(chip?.title ?? engine.name) Suggestions")
+                ForEach(suggestions, id: \.self) { text in
+                    HStack(spacing: 12) {
+                        Button { open(searchURL(for: text)) } label: {
+                            ResultRow(symbol: "magnifyingglass", title: text)
+                        }
+                        // Into the field without searching, as in Safari: a start to keep typing from.
+                        Button("Use \(text)", systemImage: "arrow.up.left.circle") { query = text }
+                            .labelStyle(.iconOnly)
+                            .imageScale(.large)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.primary)
+                    .listRowBackground(Color.clear)
+                }
+            }
+        }
+        let found = matches
+        if !found.isEmpty {
+            Section {
+                header("History and Tabs")
+                ForEach(found) { match in
+                    Button { select(match) } label: {
+                        ResultRow(symbol: match.symbol, title: match.title,
+                                  detail: [match.url.host(), match.place].compactMap { $0 }.joined(separator: " · "))
+                    }
+                    .foregroundStyle(.primary)
+                    .listRowBackground(Color.clear)
+                }
+            }
+        }
+        if !account.isSignedIn {
+            Button("Sign in to see tabs from Zen", systemImage: "person.crop.circle") { showSignIn = true }
+                .listRowBackground(Color.clear)
         }
     }
 

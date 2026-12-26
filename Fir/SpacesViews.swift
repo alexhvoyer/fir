@@ -47,11 +47,7 @@ struct SpaceSwitcher: View {
                 .haptic(.selection, trigger: current)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { stripWidth = $0 }
         }
-        .mask {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18),
-                                   .init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
-                           startPoint: .leading, endPoint: .trailing)
-        }
+        .mask { Self.edgeFade }
         .contentShape(.capsule)
         .gesture(drag)
         // Cancelled mid-drag: settle on whatever is under the lens rather than staying half-way.
@@ -75,7 +71,8 @@ struct SpaceSwitcher: View {
                         // At rest the pill draws the selected title itself, crisp on its tint.
                         .opacity(position == nil && item.id == selection ? 0 : 1)
                         // A size ignores offsets and effects; the lens copy's equal labels don't write.
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded() } action: { w in
+                        // Rounded up: a pill a fraction too narrow cut its title short.
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded(.up) } action: { w in
                             guard !solid, widths[item.id] != w else { return }
                             widths[item.id] = w
                         }
@@ -107,7 +104,13 @@ struct SpaceSwitcher: View {
         return a + (b - a) * (f - f.rounded(.down))
     }
 
-    private static let spacing: CGFloat = 4
+    fileprivate static let spacing: CGFloat = 4
+
+    fileprivate static var edgeFade: some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.18),
+                               .init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
+                       startPoint: .leading, endPoint: .trailing)
+    }
 
     /// Each label's centre along the strip, from the widths. Centres measured in the strip's coordinate
     /// space moved with the drag, and with two writers (strip and lens copy) layout could loop forever.
@@ -123,7 +126,7 @@ struct SpaceSwitcher: View {
     }
 
     /// A label is at most this share of the switcher: a long name's pill ran over the capsule's own rim.
-    private static let maxShare: CGFloat = 0.72
+    fileprivate static let maxShare: CGFloat = 0.72
 
     private func label(_ item: Item, selected: Bool, solid: Bool, cap width: CGFloat) -> some View {
         Text(item.title)
@@ -207,6 +210,53 @@ struct SpaceSwitcher: View {
 
     private func nearest(_ x: CGFloat) -> String {
         items.min { abs((centers[$0.id] ?? .infinity) - x) < abs((centers[$1.id] ?? .infinity) - x) }?.id ?? selection
+    }
+}
+
+/// The switcher at rest, for the page's bar to turn into. The selected label is centred by the layout, not by measured
+/// widths, which come a frame late.
+struct SpaceSwitcherStill {
+    let bar: OverviewBar
+    let width: CGFloat
+
+    private var title: String { bar.labels.indices.contains(bar.selected) ? bar.labels[bar.selected] : "" }
+
+    private func label(_ title: String) -> some View {
+        Text(title)
+            .font(.headline)
+            .lineLimit(1)
+            .frame(maxWidth: max(0, width * SpaceSwitcher.maxShare - 36))
+            .fixedSize()
+            // Never animated: growing from nothing as a page came in, the text kept its animation running for good.
+            .transaction(value: width) { $0.animation = nil }
+            .padding(.horizontal, 18)
+            .frame(height: 40)
+    }
+
+    /// The other labels, drawn in the bar's glass.
+    var labels: some View {
+        label(title).hidden()
+            .overlay(alignment: .leading) {
+                HStack(spacing: SpaceSwitcher.spacing) { ForEach(bar.labels.prefix(bar.selected).indices, id: \.self) { label(bar.labels[$0]) } }
+                    .fixedSize()
+                    .alignmentGuide(.leading) { $0[.trailing] + SpaceSwitcher.spacing }
+            }
+            .overlay(alignment: .trailing) {
+                HStack(spacing: SpaceSwitcher.spacing) { ForEach(bar.labels.indices.dropFirst(bar.selected + 1), id: \.self) { label(bar.labels[$0]) } }
+                    .fixedSize()
+                    .alignmentGuide(.trailing) { $0[.leading] - SpaceSwitcher.spacing }
+            }
+            .foregroundStyle(.secondary)
+            .frame(width: width, height: 48)
+            .mask { SpaceSwitcher.edgeFade }
+    }
+
+    /// The selected workspace's pill, drawn over the glass.
+    var pill: some View {
+        label(title)
+            .foregroundStyle(Color(.label))
+            .background { Capsule().fill(Color(.label).opacity(0.14)) }
+            .frame(width: width, height: 48)
     }
 }
 

@@ -108,6 +108,16 @@ timing, sync.
 - `sim` Swipe the bar sideways to move to the next and previous tab. Past the last tab a new tab slides in.
 - `sim` Call off a swipe halfway: the page returns and the tab doesn't change.
 - `sim` Lift the page with the bar into the tab overview. Fling it back down to call it off.
+- `sim` Lift slowly: the address capsule splits into round drops that become Settings, More and the workspace switcher,
+  and symbols swap about half-way, never two on top of each other. Drag back: it merges and looks as it did at rest.
+  With and without a back button, with a collapsed bar, light, dark and Private.
+- `sim` Swipe the bar to another tab and wait two seconds: the corners of the page are square and the page
+  menu opens.
+- `sim` Swipe the bar to another tab and lift at once: the tab that slid in goes up, not the one that left.
+- `sim` Right after letting go into the overview, tap Settings, More or +, or swipe the switcher: the overview takes it.
+- `phone` The same lift at full frame rate, and no button stays pressed in size.
+- `phone` **(was broken)** Type in the search panel: rows and their lines end as far from the right edge as from the left.
+  On iOS 27.4 they ran to the edge; the simulator on 27.0 never showed it.
 - `sim` A second swipe during the first one's landing still counts.
 - `sim` Edge swipe goes back and forward in history, using WebKit's own gesture.
 - `sim` Pull a page down from its top: a row of three actions shows above it, Reload picked. Let go straight down to reload; pull,

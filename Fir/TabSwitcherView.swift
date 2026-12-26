@@ -24,6 +24,7 @@ struct TabSwitcherView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isLandscape) private var landscape
     @Environment(\.isPadToolbar) private var padToolbar
+    @Environment(\.isBarOnTop) private var barOnTop
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The tab whose page is layered on top; its card stays hidden so it isn't drawn twice.
     let hiddenTab: BrowserTab.ID?
@@ -47,6 +48,8 @@ struct TabSwitcherView: View {
     /// A page is growing out of its card: the deck stays put, as in Safari, and centres on the
     /// selected tab only once the page covers it.
     var holdsPosition = false
+    /// Reports what the bottom bar shows, for the page's bar to turn into.
+    var onBar: (OverviewBar) -> Void = { _ in }
 
     @State private var scroll = DeckScroll()
     @State private var dragOrigin: CGFloat?
@@ -802,6 +805,8 @@ struct TabSwitcherView: View {
             .accessibilityIdentifier("overviewNewTab")
     }
 
+    private var underPageBar: Bool { hiddenTab != nil && railWidth == 0 && !barOnTop }
+
     private var bottomBar: some View {
         // No GlassEffectContainer: inside one the switcher's drawn pill rendered under the glass, frosted.
         HStack(spacing: 10) {
@@ -822,6 +827,13 @@ struct TabSwitcherView: View {
         // Same size and place as the page's bar, so going to the deck reads as one bar changing.
         .padding(.horizontal, 16)
         .padding(.trailing, underColumn ? railWidth : 0)
+        // Under a page, that page's bar turns into this one: seen through its glass, this one doubled every button.
+        // Not zero: it takes the taps while a page lands.
+        .opacity(underPageBar ? 0.002 : 1)
+        .accessibilityHidden(underPageBar)
+        .onChange(of: OverviewBar(labels: switcherItems.map(\.title),
+                                  selected: switcherItems.firstIndex { $0.id == selectionID } ?? 1,
+                                  hasMore: showsMoreButton), initial: true) { onBar($1) }
     }
 }
 
