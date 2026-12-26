@@ -339,10 +339,21 @@ timing, sync.
 - `phone` With a private tab in front, a link from another app opens in a regular sheet, never private.
 - `phone` With Lock Fir on, leaving Fir with the link sheet up and coming back shows the lock over the sheet.
 - `phone` With Open Links in a Sheet off, a link from another app opens in a new tab in front of any open sheet.
-- `sim` A link to another app (for example the App Store) asks first. Tapped `tel` and `facetime` links don't ask:
-  iOS confirms the call itself.
-- `sim` **(was broken)** A tapped `mailto` or `sms` link asks before opening Mail or Messages. It used to open them
-  at once.
+- `sim` A link to another app (for example `maps://`) asks with Open Once, Always Open, Never Open and Cancel. Always
+  Open: the next one opens at once on any site; it isn't kept if no app opened. Never Open: a tapped link shows "App
+  Link Blocked", a script's link nothing. An App Store link offers no Always Open.
+- `sim` A tapped `https` link to a site with an installed app (`maps.apple.com`) opens that app at once, with no question.
+- `phone` Tapped `tel` and `facetime` links don't ask: iOS confirms the call itself.
+- `phone` **(was broken)** A tapped `mailto` or `sms` link asks before opening Mail or Messages until an answer is
+  saved. It used to open them at once.
+- `sim` With Always Open saved for `maps`: a page opening it on a timer, reloading itself, or opening several windows
+  from one tap gets Maps once, then one question at a time. A page that came from another app asks first. A link in an
+  iframe opens nothing. A private tab asks with Cancel and Open.
+- `sim` Settings > Privacy & Security > Opening Other Apps: changing or deleting an answer counts for the next link
+  without a reload; the edge swipe goes back one page.
+- `sim` A Violentmonkey script that sets `location.href` to an app's link follows the saved answer. With `GM_openInTab`
+  it does too, but leaves an empty tab behind, and the next one asks until the page is tapped.
+- `phone` With Lock Fir on and Always Open saved, a page on a timer opens nothing while the lock is up.
 - `phone` Share on a page offers Add to Home Screen. Private tabs share only the URL.
 - `sim` Long-press a link: the glance opens at once with no menu, and a plain tap still follows the link. A long
   press inside a glance opens a glance over it. A regular long press is in history even if swiped away.

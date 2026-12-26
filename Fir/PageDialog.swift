@@ -7,10 +7,20 @@ enum PageDialog {
     /// Returns nil when cancelled, or when iOS drops or removes the alert: the page waits on the answer.
     static func present(_ message: String, host: String, cancel: String?, field: String? = nil,
                         confirm: String = String(localized: "OK")) async -> String? {
+        await ask(message, host: host, cancel: cancel, field: field, options: [confirm])?.text
+    }
+
+    /// The index of the picked option, listed in order above Cancel; nil as for `present`.
+    static func choose(_ message: String, host: String, options: [String]) async -> Int? {
+        await ask(message, host: host, cancel: String(localized: "Cancel"), field: nil, options: options)?.option
+    }
+
+    private static func ask(_ message: String, host: String, cancel: String?, field: String?,
+                            options: [String]) async -> (option: Int, text: String)? {
         guard let presenter = topViewController() else { return nil }
         return await withCheckedContinuation { continuation in
             var answered = false
-            let answer: (String?) -> Void = { result in
+            let answer: ((option: Int, text: String)?) -> Void = { result in
                 guard !answered else { return }
                 answered = true
                 continuation.resume(returning: result)
@@ -20,9 +30,12 @@ enum PageDialog {
             if let cancel {
                 alert.addAction(UIAlertAction(title: cancel, style: .cancel) { _ in answer(nil) })
             }
-            alert.addAction(UIAlertAction(title: confirm, style: .default) { [weak alert] _ in
-                answer(alert?.textFields?.first?.text ?? "")
-            })
+            for (index, option) in options.enumerated() {
+                alert.addAction(UIAlertAction(title: option, style: .default) { [weak alert] _ in
+                    answer((index, alert?.textFields?.first?.text ?? ""))
+                })
+            }
+            if options.count > 1 { alert.preferredAction = alert.actions.first { $0.title == options[0] } }
             // A turn later, so a tapped button's handler answers first.
             alert.onDisappear = { DispatchQueue.main.async { answer(nil) } }
             presenter.present(alert, animated: true)

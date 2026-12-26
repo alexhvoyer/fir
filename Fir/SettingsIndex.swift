@@ -94,6 +94,7 @@ enum SettingsIndex {
         Entry(title: "Hide Annoyances", page: .privacy, synonyms: ["newsletter", "popups"], shown: { $0.blocksAds }),
         Entry(title: "Filter Lists", page: .privacy, synonyms: ["easylist", "regional"], shown: { $0.blocksAds }),
         Entry(title: "HTTPS-Only Mode", page: .privacy, synonyms: ["secure", "ssl"]),
+        Entry(title: "Opening Other Apps", page: .privacy, synonyms: ["app links", "always open", "never open"]),
         Entry(title: "Global Privacy Control", page: .privacy, synonyms: ["gpc", "do not sell"],
               shown: { _ in if #available(iOS 27.0, *) { true } else { false } }),
         Entry(title: "Harden Private Tabs", page: .privacy, synonyms: ["lockdown", "incognito"],

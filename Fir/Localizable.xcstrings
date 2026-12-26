@@ -2210,6 +2210,86 @@
         }
       }
     },
+    "Always Open" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir siempre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toujours ouvrir"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri sempre"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sempre abrir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всегда открывать"
+          }
+        }
+      }
+    },
+    "Always Open lets any site open that app without asking. Delete an answer to be asked again. Private tabs always ask." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit „Immer öffnen“ kann jede Website diese App ohne Nachfrage öffnen. Löschen Sie eine Antwort, um wieder gefragt zu werden. Private Tabs fragen immer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con \"Abrir siempre\", cualquier sitio puede abrir esa app sin preguntar. Elimina una respuesta para que Fir vuelva a preguntar. Las pestañas privadas siempre preguntan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec « Toujours ouvrir », n'importe quel site peut ouvrir cette app sans demander. Supprimez une réponse pour que Fir demande à nouveau. Les onglets privés demandent toujours."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con \"Apri sempre\" qualsiasi sito può aprire quell'app senza chiedere. Elimina una risposta per ricevere di nuovo la domanda. I pannelli privati chiedono sempre."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com \"Sempre abrir\", qualquer site pode abrir esse app sem perguntar. Apague uma resposta para que o Fir volte a perguntar. As abas privadas sempre perguntam."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Всегда открывать» разрешает любому сайту открывать это приложение без вопроса. Удалите ответ, чтобы Fir снова спрашивал. Приватные вкладки спрашивают всегда."
+          }
+        }
+      }
+    },
     "Always Use Reader" : {
       "localizations" : {
         "de" : {
@@ -2446,6 +2526,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Значок приложения"
+          }
+        }
+      }
+    },
+    "App Link Blocked" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Link blockiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace a app bloqueado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lien vers une app bloqué"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link all'app bloccato"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link para app bloqueado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылка в приложение заблокирована"
           }
         }
       }
@@ -6656,6 +6776,46 @@
         }
       }
     },
+    "Fir asks each time a page opens another app. Answers you choose to keep show up here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir fragt jedes Mal, wenn eine Seite eine andere App öffnet. Antworten, die Sie behalten, erscheinen hier."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir pregunta cada vez que una página abre otra app. Las respuestas que guardes aparecerán aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir demande chaque fois qu'une page ouvre une autre app. Les réponses que vous gardez apparaissent ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir chiede ogni volta che una pagina apre un'altra app. Le risposte che scegli di mantenere appaiono qui."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Fir pergunta sempre que uma página abre outro app. As respostas que você mantiver aparecem aqui."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fir спрашивает каждый раз, когда страница открывает другое приложение. Ответы, которые вы сохраните, появятся здесь."
+          }
+        }
+      }
+    },
     "Fir can't block or change network requests, so parts of this add-on won't work." : {
       "localizations" : {
         "de" : {
@@ -10382,6 +10542,46 @@
         }
       }
     },
+    "Never Open" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No abrir nunca"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne jamais ouvrir"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non aprire mai"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nunca abrir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Никогда не открывать"
+          }
+        }
+      }
+    },
     "New Folder" : {
       "localizations" : {
         "de" : {
@@ -11058,6 +11258,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "В этом пространстве нет закреплённых вкладок и папок. Вкладки, открытые здесь, остаются в нём, только на этом iPhone."
+          }
+        }
+      }
+    },
+    "No Saved Answers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine gespeicherten Antworten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay respuestas guardadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune réponse enregistrée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna risposta salvata"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma resposta salva"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет сохранённых ответов"
           }
         }
       }
@@ -11982,6 +12222,46 @@
         }
       }
     },
+    "Open \"%@\" links in another app?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“-Links in einer anderen App öffnen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Abrir los enlaces \"%@\" en otra app?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les liens « %@ » dans une autre app ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprire i link \"%@\" in un'altra app?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir links \"%@\" em outro app?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывать ссылки «%@» в другом приложении?"
+          }
+        }
+      }
+    },
     "Open Links in a Sheet" : {
       "localizations" : {
         "de" : {
@@ -12058,6 +12338,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть адрес"
+          }
+        }
+      }
+    },
+    "Open Once" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einmal öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir una vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir une fois"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri una volta"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir uma vez"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть один раз"
           }
         }
       }
@@ -12538,6 +12858,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "По открытию"
+          }
+        }
+      }
+    },
+    "Opening Other Apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen anderer Apps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir otras apps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouverture d'autres apps"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apertura di altre app"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir outros apps"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открытие других приложений"
           }
         }
       }

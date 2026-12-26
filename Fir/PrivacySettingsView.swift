@@ -36,6 +36,9 @@ struct PrivacySettingsView: View {
             } footer: {
                 Text("Always connects securely, and asks before opening a site that doesn't support it.")
             }
+            Section {
+                NavigationLink("Opening Other Apps") { AppLinksView() }
+            }
             if #available(iOS 27.0, *) {
                 Section {
                     Toggle("Global Privacy Control", isOn: $globalPrivacyControl)

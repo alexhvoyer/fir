@@ -105,7 +105,11 @@ final class BrowserTab: NSObject, Identifiable {
     @ObservationIgnored private var upgradeTimeout: Task<Void, Never>?
     /// Dialogs since the page committed; see `mayShowDialog`.
     @ObservationIgnored private var dialogsThisPage = 0
-    @ObservationIgnored private var lastTap = Date.distantPast
+    @ObservationIgnored fileprivate var lastTap = Date.distantPast
+    /// One app per tap or load of the user's: a page looping an Always Open link would throw them out of Fir each time.
+    @ObservationIgnored fileprivate var mayOpenAppUnasked = true
+    /// A page looping a link stacked its questions, and the ones below still asked after an answer.
+    @ObservationIgnored private var asksToOpenApp = false
     /// iOS reclaimed this hidden tab's page; it reloads when next shown.
     @ObservationIgnored private var needsReload = false
     /// The window came from a subframe, which may not open other apps; over once it has a page.
@@ -459,7 +463,16 @@ final class BrowserTab: NSObject, Identifiable {
         !["about", "data", "blob", "file", "javascript"].contains(url.scheme?.lowercased() ?? "")
     }
 
-    @objc private func tapped() { lastTap = .now }
+    @objc private func tapped() {
+        lastTap = .now
+        mayOpenAppUnasked = true
+    }
+
+    /// One tap can open several tabs: they share its one open.
+    fileprivate func takeUnaskedOpen(from opener: BrowserTab) {
+        mayOpenAppUnasked = opener.mayOpenAppUnasked
+        opener.mayOpenAppUnasked = false
+    }
 
     func stopUpgrade() {
         upgradeTimeout?.cancel()
@@ -490,6 +503,7 @@ final class BrowserTab: NSObject, Identifiable {
 
     /// A page that never loaded has nothing for WebKit to reload.
     func reload() {
+        mayOpenAppUnasked = true
         if pageURL == nil, let url { load(url) } else { webView.reload() }
     }
 
@@ -504,14 +518,16 @@ final class BrowserTab: NSObject, Identifiable {
 
     func dismissLoadFailure() { loadFailure = nil }
 
-    func load(_ url: URL) {
+    /// `byUser` is false for an add-on's load, which gets no new open of another app without a question.
+    func load(_ url: URL, byUser: Bool = true) {
         guard Self.isLoadable(url) else { return }
         if keepsToSite(leaving: url), let model {
-            model.open(url, in: spaceID)
+            model.open(url, in: spaceID, openedBy: byUser ? nil : self)
             return
         }
         stopUpgrade()
         loadFailure = nil
+        if byUser { mayOpenAppUnasked = true }
         requestedURL = url
         pendingURL = nil
         unloadedHistory = nil
@@ -519,6 +535,8 @@ final class BrowserTab: NSObject, Identifiable {
     }
 
     func loadIfNeeded() {
+        // The page comes back by itself, so it asks before leaving Fir: at launch it would throw the user out at once.
+        if needsReload || pendingURL != nil { mayOpenAppUnasked = false }
         if needsReload {
             needsReload = false
             webView.reload()
@@ -989,21 +1007,62 @@ extension BrowserTab: WKNavigationDelegate {
         if scheme == "webkit-extension" { return (.cancel, preferences) }
         // Fir's own scheme is for its widget and share extension; a page could bounce a private tab's link through it.
         if scheme == "firbrowser" { return (.cancel, preferences) }
-        // Only the page itself may hand off, after asking. Tapped call links skip it: iOS confirms calls itself.
+        // Only the page itself may hand off, whatever answer is saved.
         // No target frame is a new window, decided for the frame that opened it.
         // Optional: nil at runtime for a load the app started, whatever the API says.
         let source: WKFrameInfo? = navigationAction.sourceFrame
         guard !openedBySubframe, source?.isMainFrame != false, navigationAction.targetFrame?.isMainFrame ?? true else {
             return (.cancel, preferences)
         }
-        let quiet = ["tel", "facetime", "facetime-audio"].contains(scheme)
         // WebKit reports a scripted click as a link click too, so a real tap is checked as well.
-        if !(quiet && navigationAction.navigationType == .linkActivated && Date.now.timeIntervalSince(lastTap) < 1) {
-            guard mayShowDialog(), await PageDialog.present(String(localized: "Open this page in another app?"), host: pageURL?.host() ?? scheme,
-                                           cancel: String(localized: "Cancel"), confirm: String(localized: "Open")) != nil else { return (.cancel, preferences) }
-        }
-        await UIApplication.shared.open(url)
+        let justTapped = Date.now.timeIntervalSince(lastTap) < 1
+        // A new window has no page yet: the question names the site that opened it.
+        let host = pageURL?.host() ?? source.map(dialogHost) ?? ""
+        await openApp(url, scheme: scheme, host: host.isEmpty ? AppLinks.label(scheme) : host,
+                      tapped: justTapped && navigationAction.navigationType == .linkActivated, justTapped: justTapped)
         return (.cancel, preferences)
+    }
+
+    /// Opens another app's link as the user answered for its scheme, or asks.
+    private func openApp(_ url: URL, scheme: String, host: String, tapped: Bool, justTapped: Bool) async {
+        let links = AppLinks.shared
+        switch AppLinks.decide(scheme, saved: links.answers[scheme], isPrivate: isPrivate, tapped: tapped,
+                               mayOpenUnasked: mayOpenAppUnasked) {
+        case .refuse:
+            // Only after a tap: a script could keep the capsule on screen.
+            guard justTapped, showsDialogs else { return }
+            lastTap = .distantPast
+            ActionFeedback.show(.appLinkBlocked)
+        case .open:
+            // Under the lock Fir is active too, and a question would wait there unseen.
+            guard showsDialogs, !LockWindow.isShown, UIApplication.shared.applicationState == .active else { return }
+            mayOpenAppUnasked = false
+            await UIApplication.shared.open(url)
+        case .ask(let choices):
+            guard !asksToOpenApp, mayShowDialog() else { return }
+            asksToOpenApp = true
+            defer { asksToOpenApp = false }
+            // The answer covers this link only; the page's next one waits for a tap.
+            mayOpenAppUnasked = false
+            guard choices.count > 1 else {
+                guard await PageDialog.present(String(localized: "Open this page in another app?"), host: host,
+                                               cancel: String(localized: "Cancel"), confirm: String(localized: "Open")) != nil else { return }
+                await UIApplication.shared.open(url)
+                return
+            }
+            let options = choices.map {
+                switch $0 {
+                case .once: String(localized: "Open Once")
+                case .always: String(localized: "Always Open")
+                case .never: String(localized: "Never Open")
+                }
+            }
+            guard let picked = await PageDialog.choose(String(localized: "Open \"\(AppLinks.label(scheme))\" links in another app?"),
+                                                       host: host, options: options) else { return }
+            if choices[picked] == .never { return links.save(.never, for: scheme) }
+            // Kept only once an app took it: a link no app here opens says nothing about one installed later.
+            if await UIApplication.shared.open(url), choices[picked] == .always { links.save(.always, for: scheme) }
+        }
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
@@ -1143,6 +1202,7 @@ extension BrowserTab: WKNavigationDelegate {
         }
         if let lastCrash, Date.now.timeIntervalSince(lastCrash) < 10 { return }
         lastCrash = .now
+        mayOpenAppUnasked = false
         webView.reload()
     }
 }
@@ -1669,6 +1729,9 @@ final class BrowserModel {
         let tab = BrowserTab(popupWith: configuration, spaceID: opener.spaceID)
         tab.openerID = opener.id
         tab.openedBySubframe = bySubframe
+        // The tap that opened it counts there too.
+        tab.lastTap = opener.lastTap
+        tab.takeUnaskedOpen(from: opener)
         tabs.append(tab)
         select(tab)
         save()
@@ -1693,9 +1756,12 @@ final class BrowserModel {
             let target = sheetPages.first.flatMap { $0.source == nil ? $0.target : nil } ?? .space(space)
             closeSheetPages()
             let tab = sheetTab(url, in: target.space)
+            // A page could go round through an app that sends the user back here, so these ask first.
+            tab.mayOpenAppUnasked = false
             sheetPages = [SheetPage(tab: tab, source: nil, target: target, home: .space(space))]
         } else {
             open(url, in: space)
+            selected.mayOpenAppUnasked = false
         }
         linksOpened += 1
     }
@@ -1705,6 +1771,8 @@ final class BrowserModel {
         searchRequested = nil
         closeSheetPages()
         open(url, in: defaultSpace ?? (selected.isPrivate ? nil : selected.spaceID))
+        // Any app can send this link, not only the extension.
+        selected.mayOpenAppUnasked = false
         linksOpened += 1
     }
 
@@ -1788,13 +1856,15 @@ final class BrowserModel {
 
     /// In exactly that workspace; nil is this iPhone's own tabs, never "the current one", which was
     /// Private for links from other apps arriving while a private tab was in front.
-    func open(_ url: URL?, in spaceID: String?) {
+    /// `openedBy` is the tab an add-on opened it over, nil when the user did.
+    func open(_ url: URL?, in spaceID: String?, openedBy opener: BrowserTab? = nil) {
         // A blank tab in front gives way to the page, as a pin's does; Close All left one beside it.
         let current = selected
         // Not a page's popup: it has no URL until its opener writes to it.
         let blank = url != nil && current.url == nil && current.openerID == nil && !current.isPinned
             && current.localPinID == nil && current.spaceID == spaceID ? current : nil
         let tab = BrowserTab(url: url, spaceID: spaceID, dataStore: dataStore(for: spaceID))
+        if let opener { tab.takeUnaskedOpen(from: opener) }
         tabs.append(tab)
         select(tab)
         if let blank { discard(blank) }

@@ -418,7 +418,7 @@ extension ExtensionManager: WKWebExtensionControllerDelegate {
             completionHandler(Self.showPage(url, of: extensionContext), nil)
             return
         }
-        browser?.open(configuration.url, in: browser?.defaultSpace)
+        browser?.open(configuration.url, in: browser?.defaultSpace, openedBy: browser?.selected)
         completionHandler(browser?.selected, nil)
     }
 
@@ -537,7 +537,7 @@ extension BrowserTab: WKWebExtensionTab {
     }
 
     func loadURL(_ url: URL, for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
-        load(url)
+        load(url, byUser: false)
         completionHandler(nil)
     }
 

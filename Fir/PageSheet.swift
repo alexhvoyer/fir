@@ -186,7 +186,7 @@ struct PageSheet: View {
             Button("Copy Link", systemImage: "link") { ActionFeedback.copy(tab.pageURL) }
             .frame(width: 36, height: 40)
             Button("Reload", systemImage: "arrow.clockwise") {
-                tab.webView.reload()
+                tab.reload()
                 reloads += 1
             }
             .symbolEffect(.rotate, value: reloads)

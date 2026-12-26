@@ -8,6 +8,7 @@ enum ActionFeedback {
     /// A closed set, so page text can never reach the capsule.
     enum Kind: Equatable {
         case linkCopied, pinned, unpinned, bookmarked, unbookmarked, addedToEssentials, removedFromEssentials, imageSaved
+        case appLinkBlocked
 
         var title: String {
             switch self {
@@ -20,6 +21,7 @@ enum ActionFeedback {
             case .addedToEssentials: String(localized: "Added to Essentials")
             case .removedFromEssentials: String(localized: "Removed from Essentials")
             case .imageSaved: String(localized: "Saved to Photos")
+            case .appLinkBlocked: String(localized: "App Link Blocked")
             }
         }
 
@@ -33,6 +35,7 @@ enum ActionFeedback {
             case .addedToEssentials: "star.fill"
             case .removedFromEssentials: "star.slash"
             case .imageSaved: "photo"
+            case .appLinkBlocked: "nosign"
             }
         }
     }
@@ -47,7 +50,7 @@ enum ActionFeedback {
     private static var hideTask: Task<Void, Never>?
 
     static func show(_ kind: Kind) {
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        UINotificationFeedbackGenerator().notificationOccurred(kind == .appLinkBlocked ? .error : .success)
         AccessibilityNotification.Announcement(kind.title).post()
         // Under the lock nothing about the app shows, not even this.
         guard !LockWindow.isShown, let window = prepareWindow() else { return }

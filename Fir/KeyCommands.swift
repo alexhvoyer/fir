@@ -30,7 +30,7 @@ struct KeyCommands: Commands {
         // Into the system's own View menu: a menu of that name of our own showed twice.
         CommandGroup(after: .toolbar) {
             Group {
-                Button("Reload") { onPage { browser.selected.webView.reload() } }
+                Button("Reload") { onPage { browser.selected.reload() } }
                     .keyboardShortcut("r")
                 Button("Find on Page") {
                     onPage { browser.selected.webView.findInteraction?.presentFindNavigator(showingReplace: false) }
