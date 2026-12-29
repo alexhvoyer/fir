@@ -123,6 +123,8 @@ timing, sync.
 - `sim` Swipe the bar to another tab and lift at once: the tab that slid in goes up, not the one that left.
 - `sim` Right after letting go into the overview, tap Settings, More or +, or swipe the switcher: the overview takes it.
 - `phone` The same lift at full frame rate, and no button stays pressed in size.
+- `phone` **(was broken)** Lift slowly on a heavy page such as x.com and keep the finger moving: the page follows
+  evenly. In a recording every other frame repeated until the finger let go.
 - `phone` **(was broken)** Type in the search panel: rows and their lines end as far from the right edge as from the left.
   On iOS 27.4 they ran to the edge; the simulator on 27.0 never showed it.
 - `sim` A second swipe during the first one's landing still counts.

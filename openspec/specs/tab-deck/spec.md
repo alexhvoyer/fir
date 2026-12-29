@@ -180,6 +180,8 @@ A step of a deck swipe or a card lift SHALL redraw only the cards: the bars, the
 
 Rejected: the deck's position and the cards' frames as view state of the overview and the browser view, because each step rebuilt both whole; on the phone a 3-second swipe with nothing loading had 4-6 late frames, and 0-1 without it (2026-12-24).
 
+Rejected: a lifted page's progress as view state of the browser view, because each step of the finger rebuilt the whole screen, and the bar with its glass went on being rebuilt after it had finished changing; that was the largest part of a slow lift's work (simulator, main thread per frame in the second half of a lift: 4.3 ms against 2.6 ms; not measured on a phone, 2026-12-29).
+
 Rejected: the same change for the workspace slide, because on the phone it dropped more frames than before (6-9 against 2-3 in 3 seconds, 2026-12-24).
 
 #### Scenario: Swiping through the deck

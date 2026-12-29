@@ -19,11 +19,12 @@ struct BrowserView: View {
     @State private var startPageTop: CGFloat = 0
     @State private var pageShown = true
     /// Shrink toward the card: 0 = full screen, 1 = card size and crop.
-    @State private var progress: CGFloat = 0
+    private var progress: CGFloat { get { rise.progress } nonmutating set { rise.progress = newValue } }
     /// Translation applied after scaling; follows the finger, then carries the page onto its card.
-    @State private var follow: CGSize = .zero
+    private var follow: CGSize { get { rise.follow } nonmutating set { rise.follow = newValue } }
     /// Global point the page scales about: where the finger grabbed it, or the screen's centre.
-    @State private var anchor: CGPoint?
+    private var anchor: CGPoint? { get { rise.anchor } nonmutating set { rise.anchor = newValue } }
+    @State private var rise = PageRise()
     /// The card a new tab grows from, held for the whole transition: its own card is placed only later.
     @State private var heldCard: CGRect?
     /// `heldCard` is an essential's tile, not a card: no deck card lies beside it.
@@ -234,7 +235,7 @@ struct BrowserView: View {
             .equatable()
             .onChange(of: opening) { if !$1 { overviewBar = deckBar } }
             // While a page grows or settles it takes no touches, and they fell through to the card under it.
-            .allowsHitTesting(!pageShown || progress > 0)
+            .allowsHitTesting(!pageShown || rise.started)
             // The root ignores the safe area for the page; the deck's bars still need it.
             .safeAreaPadding(fullWidthPages && railWidth > 0
                              ? EdgeInsets(top: safeInsets.top, leading: safeInsets.leading, bottom: safeInsets.bottom, trailing: 0)
@@ -242,7 +243,7 @@ struct BrowserView: View {
             // A dimming layer, not the deck's opacity: fading the deck re-rendered all its shadows and
             // glass off screen on every frame of the transition.
             .overlay {
-                Color.black.opacity(pageShown ? 0.7 * (1 - progress) : 0)
+                Observing { Color.black.opacity(pageShown ? 0.7 * (1 - progress) : 0) }
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }
@@ -254,9 +255,9 @@ struct BrowserView: View {
                 liveHidden: transitioning,
                 inFront: pageShown,
                 sheetsDismissed: sheetsDismissed,
-                chromeOpacity: max(0, 1 - progress * 2.5),
                 // From a tile the page grows over another page, not out of the overview.
-                lift: pageBehind == nil ? progress : 0,
+                rise: rise,
+                fromTile: pageBehind != nil,
                 lifting: lifting,
                 liftCommit: Self.liftCommit / max(1, screen.height * Self.liftReach),
                 overviewBar: overviewBar,
@@ -266,7 +267,7 @@ struct BrowserView: View {
                 swipeNeighbour: swipeNeighbour,
                 swipeOpensNewTab: swipeOpensNewTab,
                 arriving: arriving,
-                transitionLayer: AnyView(transitionLayer),
+                transitionLayer: AnyView(Observing { transitionLayer }),
                 onLift: lift,
                 onLiftEnd: endLift,
                 onSwipe: swipe,
@@ -292,7 +293,10 @@ struct BrowserView: View {
             .opacity(pageShown ? 1 : 0)
             .allowsHitTesting(pageShown)
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { screen = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            screen = $0
+            rise.commit = Self.liftCommit / max(1, screen.height * Self.liftReach)
+        }
         // Beside a camera column the bars go in the column, so the Duo's wide inner screen keeps the
         // upright layout, as the HIG asks: the buttons stay put when the phone opens.
         .environment(\.isLandscape, screen.width > screen.height && !Self.sideRail(safeInsets))
@@ -1383,6 +1387,34 @@ private struct ScrollWatch: View {
     }
 }
 
+/// How far a page is on its way to its card. Observed, not view state: as state each step of a finger rebuilt the
+/// whole screen, bar and glass included.
+@Observable @MainActor private final class PageRise {
+    /// 0 full size, 1 the size of its card.
+    var progress: CGFloat = 0 {
+        didSet {
+            if started != (progress > 0) { started = progress > 0 }
+            if passedCommit != (progress > commit) { passedCommit = progress > commit }
+        }
+    }
+    var follow: CGSize = .zero
+    var anchor: CGPoint?
+    private(set) var started = false
+    /// Letting go now opens the overview.
+    private(set) var passedCommit = false
+    @ObservationIgnored var commit: CGFloat = 1
+}
+
+/// Reads observed values in a body of its own, so a change rebuilds only what is inside.
+private struct Observing<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
+}
+
+/// Tells one evaluation of a body from the next.
+private final class Made: Sendable {}
+
 /// Hands its content an animated progress, so a spring between two values still passes through every
 /// layout in between instead of interpolating the end frames.
 private struct Morphing<Content: View>: View, Animatable {
@@ -1390,6 +1422,8 @@ private struct Morphing<Content: View>: View, Animatable {
     var shrink: CGFloat
     var arrive: CGFloat
     var lift: CGFloat
+    /// From the body that captured `content`, so a new one is never taken for the old.
+    let made: Made
     @ViewBuilder let content: (CGFloat, CGFloat, CGFloat, CGFloat) -> Content
 
     var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
@@ -1400,7 +1434,20 @@ private struct Morphing<Content: View>: View, Animatable {
         }
     }
 
-    var body: some View { content(progress, shrink, arrive, lift) }
+    var body: some View {
+        Held(values: [progress, shrink, arrive, min(lift, PageView.barReach)], made: made, content: content).equatable()
+    }
+
+    /// The bar and its glass, left alone while nothing in it moves: rebuilt on every step, it was the dearest part of a lift.
+    private struct Held: View, Equatable {
+        let values: [CGFloat]
+        let made: Made
+        let content: (CGFloat, CGFloat, CGFloat, CGFloat) -> Content
+
+        var body: some View { content(values[0], values[1], values[2], values[3]) }
+
+        nonisolated static func == (a: Self, b: Self) -> Bool { a.made === b.made && a.values == b.values }
+    }
 }
 
 /// A measurement and the tab it belongs to, so a reused view reports it again for another tab.
@@ -1690,9 +1737,12 @@ private struct PageView: View {
     /// The page is in front, not hidden behind the deck.
     let inFront: Bool
     let sheetsDismissed: Int
-    let chromeOpacity: Double
+    let rise: PageRise
+    /// Growing over another page, not out of the overview.
+    let fromTile: Bool
+    private var chromeOpacity: Double { max(0, 1 - rise.progress * 2.5) }
     /// How far the page has shrunk toward its card, 0 to 1.
-    let lift: CGFloat
+    private var lift: CGFloat { fromTile ? 0 : rise.progress }
     /// A finger holds the page up.
     let lifting: Bool
     /// The `lift` past which letting go opens the overview.
@@ -2266,16 +2316,19 @@ private struct PageView: View {
     /// Upright on an iPhone the overview's bar is in the same place, so this one turns into it; elsewhere it fades.
     private var morphsToOverview: Bool { !landscape && !sideRail }
 
+    /// The `lift` by which the bar has turned into the overview's.
+    static let barReach: CGFloat = 0.34
+
     /// The bar's own way to the overview, 0 to 1: over before the page lands, and far enough as the symbols swap
     /// that the drops hold them apart.
     private func overviewShare(_ lift: CGFloat) -> CGFloat {
         guard morphsToOverview else { return 0 }
-        let t = min(1, max(0, lift / 0.34))
+        let t = min(1, max(0, lift / Self.barReach))
         return t * t * (3 - 2 * t)
     }
 
     /// The bar shows the overview's symbols and text, whatever shape its glass is in.
-    private var showsOverviewBar: Bool { morphsToOverview && lift > liftCommit }
+    private var showsOverviewBar: Bool { morphsToOverview && !fromTile && rise.passedCommit }
 
     /// Room for the page's own symbols and text: whole wherever a finger can hold them, gone as the drops part.
     private func pageRoom(_ m: CGFloat) -> CGFloat { 1 - (m - overviewShare(liftCommit)) / 0.25 }
@@ -2286,54 +2339,57 @@ private struct PageView: View {
     @ViewBuilder private var bottomBar: some View {
         let tab = browser.selected
         GeometryReader { geo in
-            Morphing(progress: collapse, shrink: swipeShrink, arrive: arriving ? 1 : 0, lift: lift) { collapse, s, a, lift in
-                let m = overviewShare(lift)
-                // A collapsed bar opens on its way to the overview, whose bar has one size.
-                let p = collapse * (1 - m)
-                // The address capsules share one glass container, so the system morphs them as liquid:
-                // a leaving one shrinks away and the arriving one grows out of nothing, blending where
-                // they meet. Buttons stay outside it: inside one, a glass view's opacity is ignored.
-                let currentRel = swipeRel(swipeX)
-                let neighbourRel = neighbourOffset.map { swipeRel(swipeX + $0) } ?? 0
-                let offsets = swipeOffsets(p: p, s: s, a: a, width: geo.size.width,
-                                           vanish: (Self.vanish(currentRel) * Self.leaving(a), Self.vanish(neighbourRel)))
-                ZStack(alignment: .leading) {
-                    if !sideRail {
-                        historyButtons(tab, p: p, m: m, rel: currentRel, offset: offsets.current)
-                            .opacity(max(0, 1 - a * 2))
-                            .shownAfterSearch(inlineSearch)
-                            .instantOnChange(of: tab.id)
-                        if neighbourOffset != nil, let neighbour = swipeNeighbour {
-                            historyButtons(neighbour, p: p, m: 0, rel: neighbourRel, offset: offsets.neighbour)
-                                .allowsHitTesting(false)
-                        }
-                    }
-                    // No GlassEffectContainer: inside one the capsule's glass could not be a zoom source.
+            let made = Made()
+            Observing {
+                Morphing(progress: collapse, shrink: swipeShrink, arrive: arriving ? 1 : 0, lift: lift, made: made) { collapse, s, a, lift in
+                    let m = overviewShare(lift)
+                    // A collapsed bar opens on its way to the overview, whose bar has one size.
+                    let p = collapse * (1 - m)
+                    // The address capsules share one glass container, so the system morphs them as liquid:
+                    // a leaving one shrinks away and the arriving one grows out of nothing, blending where
+                    // they meet. Buttons stay outside it: inside one, a glass view's opacity is ignored.
+                    let currentRel = swipeRel(swipeX)
+                    let neighbourRel = neighbourOffset.map { swipeRel(swipeX + $0) } ?? 0
+                    let offsets = swipeOffsets(p: p, s: s, a: a, width: geo.size.width,
+                                               vanish: (Self.vanish(currentRel) * Self.leaving(a), Self.vanish(neighbourRel)))
                     ZStack(alignment: .leading) {
-                        // Keyed by tab, so a landing neighbour stays the same view as it becomes current: rebuilt,
-                        // its glass and paste control redrew a frame late on a phone.
-                        ForEach(capsuleTabs) { shown in
-                            let current = shown.id == tab.id
-                            // A neighbour is compact while it comes in; it opens as a released swipe carries it home.
-                            tabCapsule(shown, live: current, collapse: collapse, p: p, m: current ? m : 0, s: current ? s : 1 - a, width: geo.size.width,
-                                       rel: current ? currentRel : neighbourRel,
-                                       vanish: current ? Self.vanish(currentRel) * Self.leaving(a) : Self.vanish(neighbourRel),
-                                       offset: current ? offsets.current : offsets.neighbour)
-                                .allowsHitTesting(current)
+                        if !sideRail {
+                            historyButtons(tab, p: p, m: m, rel: currentRel, offset: offsets.current)
+                                .opacity(max(0, 1 - a * 2))
+                                .shownAfterSearch(inlineSearch)
+                                .instantOnChange(of: tab.id)
+                            if neighbourOffset != nil, let neighbour = swipeNeighbour {
+                                historyButtons(neighbour, p: p, m: 0, rel: neighbourRel, offset: offsets.neighbour)
+                                    .allowsHitTesting(false)
+                            }
                         }
-                        if neighbourOffset != nil, swipeNeighbour == nil {
-                            newTabCapsule(p: p, s: 1, width: geo.size.width,
-                                          vanish: Self.vanish(neighbourRel), offset: offsets.neighbour)
-                                .allowsHitTesting(false)
+                        // No GlassEffectContainer: inside one the capsule's glass could not be a zoom source.
+                        ZStack(alignment: .leading) {
+                            // Keyed by tab, so a landing neighbour stays the same view as it becomes current: rebuilt,
+                            // its glass and paste control redrew a frame late on a phone.
+                            ForEach(capsuleTabs) { shown in
+                                let current = shown.id == tab.id
+                                // A neighbour is compact while it comes in; it opens as a released swipe carries it home.
+                                tabCapsule(shown, live: current, collapse: collapse, p: p, m: current ? m : 0, s: current ? s : 1 - a, width: geo.size.width,
+                                           rel: current ? currentRel : neighbourRel,
+                                           vanish: current ? Self.vanish(currentRel) * Self.leaving(a) : Self.vanish(neighbourRel),
+                                           offset: current ? offsets.current : offsets.neighbour)
+                                    .allowsHitTesting(current)
+                            }
+                            if neighbourOffset != nil, swipeNeighbour == nil {
+                                newTabCapsule(p: p, s: 1, width: geo.size.width,
+                                              vanish: Self.vanish(neighbourRel), offset: offsets.neighbour)
+                                    .allowsHitTesting(false)
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        trailingButtons(p: p, m: m)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    trailingButtons(p: p, m: m)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    .frame(height: 48)
+                    // The collapsed bar hangs lower than the overview's.
+                    .offset(y: -collapse * m * collapseDrop(safeInsets))
                 }
-                .frame(height: 48)
-                // The collapsed bar hangs lower than the overview's.
-                .offset(y: -collapse * m * collapseDrop(safeInsets))
             }
         }
         .animation(.snappy, value: [tab.canGoBack, tab.canGoForward], tab: tab.id)
