@@ -218,7 +218,7 @@ struct DownloadsView: View {
                         ShareLink(item: file)
                         Button("Delete", systemImage: "trash", role: .destructive) { remove(file) }
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { remove(file) } }
+                    .swipeActions { Button("Delete", systemImage: "trash", role: .destructive) { remove(file) }.tint(.red) }
                 }
             }
         }

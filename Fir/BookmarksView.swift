@@ -55,7 +55,7 @@ struct BookmarksView: View {
         }
         .foregroundStyle(.primary)
         .swipeActions {
-            Button("Delete", role: .destructive) { Task { await bookmarks.delete([bookmark.id]) } }
+            Button("Delete", systemImage: "trash", role: .destructive) { Task { await bookmarks.delete([bookmark.id]) } }.tint(.red)
         }
         .contextMenu {
             Button("Copy Link", systemImage: "link") { ActionFeedback.copy(bookmark.url) }

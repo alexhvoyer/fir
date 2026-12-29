@@ -62,7 +62,8 @@ private struct InstalledExtensionRows: View {
                 }
             }
             .swipeActions {
-                Button("Remove", role: .destructive) { manager.remove(item.id) }
+                // Without its own tint a destructive swipe button takes the accent: white on white with System.
+                Button("Remove", systemImage: "trash", role: .destructive) { manager.remove(item.id) }.tint(.red)
             }
         }
     }

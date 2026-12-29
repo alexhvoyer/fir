@@ -484,6 +484,8 @@ timing, sync.
   the same results, Cancel brings the sections back, nonsense shows No Results. Signed out, `workspace` finds nothing.
 - `sim` Settings page icons are accent outlines without tiles; Appearance > Accent Color Purple turns them purple at once.
 - `sim` Accent Color System, dark: icons, links and the loading line are white, switches on are green, What's New Continue is white with dark text; light: the same in black.
+- `sim` **(was broken)** Accent Color System in dark, then Pine: swipe left a row in Extensions, History, Bookmarks,
+  Downloads and Archived Tabs. Delete is red with a trash icon. It took the accent, so with System it was blank white.
 - `sim` Search > Search Engine Kagi: typing shows Kagi Suggestions. Add Search Engine: an address without `%s` says
   DuckDuckGo is used meanwhile; `https://html.duckduckgo.com/html/?q=%s` with `fir & tree #1` searches for exactly
   that. Going back with no address drops the new engine, also with the name field still focused and when the whole

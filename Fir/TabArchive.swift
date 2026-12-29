@@ -195,7 +195,7 @@ private struct ArchivedTabsView: View {
                 }
                 .foregroundStyle(.primary)
                 .swipeActions {
-                    Button("Delete", role: .destructive) { browser.deleteArchived([tab.id]) }
+                    Button("Delete", systemImage: "trash", role: .destructive) { browser.deleteArchived([tab.id]) }.tint(.red)
                 }
             }
         }

@@ -22,6 +22,13 @@ Rejected: System as iOS blue, because Fir has no app-wide blue to fall back to (
 - **WHEN** the user sets Accent Color to System in dark appearance
 - **THEN** links, the Settings icons and the loading line turn white, switches that are on are green, and Continue is white with dark text
 
+### Requirement: Red swipe delete
+A swipe button that deletes or removes a row SHALL be red with a trash icon in every list, whatever the accent. A destructive role alone is not enough: the button takes the accent, green with Pine and white on white with System in dark appearance.
+
+#### Scenario: Removing an extension with System
+- **WHEN** Accent Color is System in dark appearance and the user swipes an add-on left in Settings > Extensions
+- **THEN** the Remove button is red with a white trash icon
+
 ### Requirement: Accent in the page menu
 In the page menu, the icons of the list rows (Translate, Extensions, the site settings) SHALL take the accent in one rendering, while the action tiles (Find, Pin and the rest) SHALL stay neutral, as the system share sheet's actions are. An add-on's row SHALL keep the add-on's own icon. A destructive row SHALL stay red.
 

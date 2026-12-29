@@ -17,7 +17,7 @@ struct HistoryView: View {
                         Button { open(entry) } label: { row(entry) }
                             .foregroundStyle(.primary)
                             .swipeActions {
-                                Button("Delete", role: .destructive) { delete(entry) }
+                                Button("Delete", systemImage: "trash", role: .destructive) { delete(entry) }.tint(.red)
                             }
                     }
                 }
