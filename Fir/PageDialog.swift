@@ -11,8 +11,9 @@ enum PageDialog {
     }
 
     /// The index of the picked option, listed in order above Cancel; nil as for `present`.
-    static func choose(_ message: String, host: String, options: [String]) async -> Int? {
-        await ask(message, host: host, cancel: String(localized: "Cancel"), field: nil, options: options)?.option
+    static func choose(_ message: String, host: String, options: [String],
+                       cancel: String = String(localized: "Cancel")) async -> Int? {
+        await ask(message, host: host, cancel: cancel, field: nil, options: options)?.option
     }
 
     private static func ask(_ message: String, host: String, cancel: String?, field: String?,

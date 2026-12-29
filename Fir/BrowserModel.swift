@@ -110,6 +110,10 @@ final class BrowserTab: NSObject, Identifiable {
     @ObservationIgnored fileprivate var lastTap = Date.distantPast
     /// One app per tap or load of the user's: a page looping an Always Open link would throw them out of Fir each time.
     @ObservationIgnored fileprivate var mayOpenAppUnasked = true
+    /// The site a tapped link was on, until its page commits or 5 s pass, so the redirects of the tap count too.
+    @ObservationIgnored fileprivate var linkSite: String?
+    /// The tap `linkSite` was set for.
+    @ObservationIgnored private var linkTap = Date.distantPast
     /// A page looping a link stacked its questions, and the ones below still asked after an answer.
     @ObservationIgnored private var asksToOpenApp = false
     /// iOS reclaimed this hidden tab's page; it reloads when next shown.
@@ -480,6 +484,9 @@ final class BrowserTab: NSObject, Identifiable {
     fileprivate func takeUnaskedOpen(from opener: BrowserTab) {
         mayOpenAppUnasked = opener.mayOpenAppUnasked
         opener.mayOpenAppUnasked = false
+        linkSite = opener.linkSite
+        linkTap = opener.linkTap
+        opener.linkSite = nil
     }
 
     func stopUpgrade() {
@@ -536,6 +543,8 @@ final class BrowserTab: NSObject, Identifiable {
         stopUpgrade()
         loadFailure = nil
         if byUser { mayOpenAppUnasked = true }
+        linkSite = nil
+        linkTap = lastTap
         requestedURL = url
         pendingURL = nil
         unloadedHistory = nil
@@ -998,11 +1007,16 @@ extension BrowserTab: WKNavigationDelegate {
         // Only a tapped link opens beside, once per tap, so a script can't spawn tabs. Its redirect counts, also
         // after an HTTPS upgrade, which WebKit reports as .other.
         let tapped = navigationAction.navigationType == .linkActivated || upgradedFrom != nil
-        if isMainFrame, tapped, inFront, Date.now.timeIntervalSince(lastTap) < 1,
-           let url = navigationAction.request.url, keepsToSite(leaving: url), let model {
+        // Before the question about another app, which can outlast the tap.
+        let opensBeside = isMainFrame && tapped && inFront && Date.now.timeIntervalSince(lastTap) < 1
+            && navigationAction.request.url.map(keepsToSite) == true
+        if isMainFrame || navigationAction.targetFrame == nil, await handToApp(navigationAction) { return (.cancel, preferences) }
+        if opensBeside, let url = navigationAction.request.url, let model {
             lastTap = .distantPast
             stopUpgrade()
             model.open(url, in: spaceID)
+            // A short link still reaches its app from there.
+            model.selected.takeUnaskedOpen(from: self)
             return (.cancel, preferences)
         }
         if navigationAction.request.httpMethod != "GET" {
@@ -1046,7 +1060,7 @@ extension BrowserTab: WKNavigationDelegate {
                 guard mayShowDialog(), await PageDialog.present(
                     String(localized: "This form will be sent over an insecure connection. Anything in it could be seen by others on the network."),
                     host: url.host() ?? "", cancel: String(localized: "Cancel"), confirm: String(localized: "Send")) != nil else { return (.cancel, preferences) }
-                return (.allow, preferences)
+                return (Self.allowInFir, preferences)
             }
             upgradedFrom = url
             Task { webView.load(URLRequest(url: secure)) }
@@ -1062,7 +1076,7 @@ extension BrowserTab: WKNavigationDelegate {
         }
         guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(),
               !["http", "https", "about", "data", "blob", "file", "javascript"].contains(scheme) else {
-            return (.allow, preferences)
+            return (Self.allowInFir, preferences)
         }
         // An add-on's pages open in its own sheet, never a tab, and no other app opens them.
         if scheme == "webkit-extension" { return (.cancel, preferences) }
@@ -1077,11 +1091,79 @@ extension BrowserTab: WKNavigationDelegate {
         }
         // WebKit reports a scripted click as a link click too, so a real tap is checked as well.
         let justTapped = Date.now.timeIntervalSince(lastTap) < 1
+        if isMainFrame { stopUpgrade() }
         // A new window has no page yet: the question names the site that opened it.
         let host = pageURL?.host() ?? source.map(dialogHost) ?? ""
         await openApp(url, scheme: scheme, host: host.isEmpty ? AppLinks.label(scheme) : host,
                       tapped: justTapped && navigationAction.navigationType == .linkActivated, justTapped: justTapped)
         return (.cancel, preferences)
+    }
+
+    /// WebKit's undocumented "allow without trying app links": left to itself it opens a tapped web link's app unasked.
+    private static let allowInFir = WKNavigationActionPolicy(rawValue: WKNavigationActionPolicy.allow.rawValue + 2) ?? .allow
+
+    /// Opens a tapped web link in its site's app as the user answered for that site, or asks. False loads it in Fir.
+    private func handToApp(_ action: WKNavigationAction) async -> Bool {
+        guard let url = action.request.url, let site = AppLinks.site(url), action.request.httpMethod == "GET",
+              [.linkActivated, .other].contains(action.navigationType) else { return false }
+        // Optional for the same reason as above.
+        let source: WKFrameInfo? = action.sourceFrame
+        guard !openedBySubframe, source?.isMainFrame != false else { return false }
+        // Once per tap: what follows it is its redirect.
+        if lastTap != linkTap, Date.now.timeIntervalSince(lastTap) < 1 {
+            linkTap = lastTap
+            linkSite = pageURL.flatMap(AppLinks.site)
+        }
+        // A link may never commit, and a script must not use its tap much later.
+        guard let from = linkSite, from != site, Date.now.timeIntervalSince(linkTap) < 5 else { return false }
+        let links = AppLinks.shared
+        let saved = links.siteAnswers[site]
+        switch AppLinks.decideWeb(site, saved: saved, hasApp: links.hasApp(site), isPrivate: isPrivate, mayOpenUnasked: mayOpenAppUnasked) {
+        case .refuse:
+            // Never Open covers what the link redirects to.
+            if saved == .never { linkSite = nil }
+            return false
+        case .open:
+            guard showsDialogs, !LockWindow.isShown, UIApplication.shared.applicationState == .active else { return false }
+            // Before iOS answers, or a second link of the same tap opened its app too.
+            mayOpenAppUnasked = false
+            guard await links.openWeb(url) else {
+                mayOpenAppUnasked = true
+                return false
+            }
+            linkSite = nil
+            if action.targetFrame != nil { stopUpgrade() }
+            links.note(site, hasApp: true)
+            return true
+        case .ask(let choices):
+            guard !asksToOpenApp, mayShowDialog() else { return false }
+            asksToOpenApp = true
+            defer { asksToOpenApp = false }
+            mayOpenAppUnasked = false
+            linkSite = nil
+            // Its site answered; left running, the upgrade's timeout would warn over the question.
+            if action.targetFrame != nil { stopUpgrade() }
+            guard let picked = await PageDialog.choose(String(localized: "Open \"\(AppLinks.siteLabel(site))\" links in another app?"),
+                                                       host: pageURL?.host() ?? from, options: choices.map(Self.title),
+                                                       cancel: String(localized: "Open in Fir")) else { return false }
+            if choices[picked] == .never {
+                links.save(.never, forSite: site)
+                return false
+            }
+            let opened = await links.openWeb(url)
+            // The app may be gone since.
+            if !isPrivate { links.note(site, hasApp: opened) }
+            if opened, choices[picked] == .always { links.save(.always, forSite: site) }
+            return opened
+        }
+    }
+
+    private static func title(_ choice: AppLinks.Choice) -> String {
+        switch choice {
+        case .once: String(localized: "Open Once")
+        case .always: String(localized: "Always Open")
+        case .never: String(localized: "Never Open")
+        }
     }
 
     /// Opens another app's link as the user answered for its scheme, or asks.
@@ -1111,15 +1193,8 @@ extension BrowserTab: WKNavigationDelegate {
                 await UIApplication.shared.open(url)
                 return
             }
-            let options = choices.map {
-                switch $0 {
-                case .once: String(localized: "Open Once")
-                case .always: String(localized: "Always Open")
-                case .never: String(localized: "Never Open")
-                }
-            }
             guard let picked = await PageDialog.choose(String(localized: "Open \"\(AppLinks.label(scheme))\" links in another app?"),
-                                                       host: host, options: options) else { return }
+                                                       host: host, options: choices.map(Self.title)) else { return }
             if choices[picked] == .never { return links.save(.never, for: scheme) }
             // Kept only once an app took it: a link no app here opens says nothing about one installed later.
             if await UIApplication.shared.open(url), choices[picked] == .always { links.save(.always, for: scheme) }
@@ -1140,6 +1215,9 @@ extension BrowserTab: WKNavigationDelegate {
         if sendsForm || !remembersHistory { historyStaysOffDisk = true }
         sendsForm = false
         formTurnsPlain = false
+        linkSite = nil
+        // A tap belongs to the page it was on.
+        linkTap = lastTap
         lastCommit = .now
         if reloadsOnCommit {
             reloadsOnCommit = false
@@ -1161,6 +1239,7 @@ extension BrowserTab: WKNavigationDelegate {
         let isAttachment = disposition?.lowercased().hasPrefix("attachment") == true
         if navigationResponse.canShowMIMEType, !isAttachment { return .allow }
         stopUpgrade()
+        if navigationResponse.isForMainFrame { linkSite = nil }
         guard navigationResponse.isForMainFrame,
               await askToDownload(navigationResponse.response.suggestedFilename) else { return .cancel }
         return .download
@@ -1486,6 +1565,7 @@ final class BrowserModel {
     /// Pages cleared from History must not come back under a tab's Back. A list has no dates, so every tab used
     /// since `start` loses its whole list; nil means all tabs.
     func forgetTabHistory(since start: Date?) {
+        AppLinks.shared.forgetAppSites()
         for tab in livePages + [undo?.tab].compactMap(\.self) {
             if let start, tab.id != selectedID, max(tab.lastViewed, tab.lastCommit) < start { continue }
             tab.forgetHistory()
@@ -1496,6 +1576,7 @@ final class BrowserModel {
     /// One page deleted from History.
     func forgetTabHistory(of url: URL) {
         for tab in livePages + [undo?.tab].compactMap(\.self) where tab.historyHolds(url) { tab.forgetHistory() }
+        if let site = AppLinks.site(url) { AppLinks.shared.note(site, hasApp: false) }
         save()
     }
 
@@ -1956,7 +2037,11 @@ final class BrowserModel {
         let blank = url != nil && current.url == nil && current.openerID == nil && !current.isPinned
             && current.localPinID == nil && current.spaceID == spaceID ? current : nil
         let tab = BrowserTab(url: url, spaceID: spaceID, dataStore: dataStore(for: spaceID))
-        if let opener { tab.takeUnaskedOpen(from: opener) }
+        if let opener {
+            tab.takeUnaskedOpen(from: opener)
+            // The add-on picked the address, not the tap.
+            tab.linkSite = nil
+        }
         tabs.append(tab)
         select(tab)
         if let blank { discard(blank) }

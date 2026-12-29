@@ -69,8 +69,9 @@ Do not undo these. `fir-security-reviewer` checks a change against them.
 - `pageURL` follows a URL change only when it is same-origin; a cross-origin URL waits for `didCommit`. The address
   bar and `ConnectionReport` read the committed value. Every path that starts a load sets `requestedURL`.
 - The app lock lives in its own `UIWindow` above sheets. Turning a lock off needs Face ID.
-- Only the main frame may open another app, after a `PageDialog`. A tapped `tel`, `facetime`, `mailto` or `sms` link
-  skips the dialog.
+- Only the main frame may open another app, as `AppLinks` decides: the answer saved for the scheme or, for a tapped web
+  link, for the site; else a `PageDialog`. Only a site's first web link and tapped calls skip the question. Private tabs
+  neither read nor save answers. Web navigations return `allowInFir`, or WebKit opens a link's app by itself.
 - Autofill runs its `location.origin === origin` check in the same `callAsyncJavaScript` call as the fill.
 - Private tabs leave nothing on disk and nothing outside the app: no session, snapshot, icon, history, Handoff or
   Live Activity. Extensions never see them. The one exception is a file the user downloads, which stays in Downloads.

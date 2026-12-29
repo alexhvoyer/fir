@@ -60,6 +60,7 @@ final class SiteSettings {
         await store.removeData(ofTypes: types, for: matching)
         entries[site] = nil
         save()
+        if let appSite = url.flatMap(AppLinks.site) { AppLinks.shared.note(appSite, hasApp: false) }
     }
 
     private func save() {

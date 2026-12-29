@@ -81,6 +81,8 @@ struct PrivacySettingsView: View {
         // At once: a site that changes pages in place never commits again, so nothing later would mark its tab.
         .onChange(of: rememberHistory) {
             if !rememberHistory { browser.forgetTabHistory(since: nil) }
+            // Sites noted while it was off must not reach the disk with the next one.
+            AppLinks.shared.forgetAppSites()
         }
         .onChange(of: blockAds) { Task { await blocker.setEnabled(blockAds) } }
         .onChange(of: lockApp) { old, new in
@@ -111,6 +113,7 @@ struct PrivacySettingsView: View {
                     let store = WKWebsiteDataStore.default()
                     await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
                     CameraClearance.shared.forget()
+                    AppLinks.shared.forgetAppSites()
                     cleared = true
                 }
             }

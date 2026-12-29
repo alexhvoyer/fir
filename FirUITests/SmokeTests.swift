@@ -287,6 +287,80 @@ final class SmokeTests: XCTestCase {
         XCTAssert(page("t").waitForExistence(timeout: Self.pageLoad), "Back opens the page before it")
     }
 
+    /// A web link opens its app at once the first time and asks after that, also from a new window.
+    func testWebLinkAsksBeforeItsApp() {
+        let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+        maps.terminate()
+        launch(layout: "grid", extra: ["-sitesWithApps", "()", "-webAppLinks", "{}"])
+        open("maps-a")
+        XCTAssert(page("maps-a").waitForExistence(timeout: Self.pageLoad))
+
+        app.webViews.links["Maps here"].tap()
+        XCTAssert(maps.wait(for: .runningForeground, timeout: 10), "the first link opens the app")
+        maps.terminate()
+        app.activate()
+
+        app.webViews.links["Maps in a tab"].tap()
+        XCTAssert(app.alerts.buttons["Always Open"].waitForExistence(timeout: 5), "the next one asks")
+        XCTAssert(app.alerts.buttons["Open in Fir"].exists)
+        XCTAssertNotEqual(maps.state, .runningForeground)
+        app.alerts.buttons["Open Once"].tap()
+        XCTAssert(maps.wait(for: .runningForeground, timeout: 10), "Open Once opens the app")
+        maps.terminate()
+        app.activate()
+
+        app.webViews.links["Maps here"].tap()
+        XCTAssert(app.alerts.buttons["Never Open"].waitForExistence(timeout: 5), "Open Once kept no answer")
+        app.alerts.buttons["Never Open"].tap()
+        XCTAssert(page("maps-a").waitForNonExistence(timeout: Self.pageLoad), "Never Open leaves the page to Fir")
+        XCTAssertFalse(maps.wait(for: .runningForeground, timeout: 2))
+    }
+
+    /// A pinned tab keeps its page when the question is answered later than a tap counts.
+    func testPinnedTabKeepsItsPageAfterTheQuestion() {
+        launch(layout: "grid", extra: ["-sitesWithApps", "(\"maps.apple.com\")", "-webAppLinks", "{}"])
+        open("maps-p")
+        app.buttons["Page Menu"].tap()
+        app.buttons["Pin"].firstMatch.tap()
+
+        app.webViews.links["Maps here"].tap()
+        XCTAssert(app.alerts.buttons["Open in Fir"].waitForExistence(timeout: 5), "the link asks")
+        sleep(2)
+        app.alerts.buttons["Open in Fir"].tap()
+        XCTAssert(page("maps-p").waitForNonExistence(timeout: Self.pageLoad))
+        showTabs()
+        XCTAssert(cell("Page maps-p").waitForExistence(timeout: 5), "the pinned tab keeps its page")
+
+        // Unpinned, so later tests share no pinned tab.
+        cell("Page maps-p").tap()
+        app.buttons["Page Menu"].tap()
+        app.buttons["Unpin"].firstMatch.tap()
+    }
+
+    /// In a private tab a web link asks if Fir knows its site has an app, and stays in Fir if not.
+    func testPrivateWebLinkOpensNoAppUnasked() {
+        let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+        for known in [true, false] {
+            maps.terminate()
+            launch(layout: "grid", extra: ["-sitesWithApps", known ? "(\"maps.apple.com\")" : "()", "-webAppLinks", "{}"])
+            open("w")
+            tabsButton.press(forDuration: 1)
+            app.buttons["New Private Tab"].tap()
+            type("maps-b")
+            XCTAssert(page("maps-b").waitForExistence(timeout: Self.pageLoad))
+
+            app.webViews.links["Maps here"].tap()
+            if known {
+                XCTAssert(app.alerts.buttons["Open Once"].waitForExistence(timeout: 5), "a known site asks")
+                XCTAssertFalse(app.alerts.buttons["Always Open"].exists, "with no answer to keep")
+                app.alerts.buttons["Open in Fir"].tap()
+            }
+            XCTAssert(page("maps-b").waitForNonExistence(timeout: Self.pageLoad), "the link opens in Fir")
+            XCTAssertFalse(maps.wait(for: .runningForeground, timeout: 2), "and not in the app")
+            app.terminate()
+        }
+    }
+
     /// Settings opens from the tab overview and closes.
     func testSettingsOpenAndClose() {
         launch(layout: "grid")

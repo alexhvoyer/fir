@@ -366,15 +366,25 @@ timing, sync.
 - `sim` A link to another app (for example `maps://`) asks with Open Once, Always Open, Never Open and Cancel. Always
   Open: the next one opens at once on any site; it isn't kept if no app opened. Never Open: a tapped link shows "App
   Link Blocked", a script's link nothing. An App Store link offers no Always Open.
-- `sim` A tapped `https` link to a site with an installed app (`maps.apple.com`) opens that app at once, with no question.
+- `sim` **(was broken)** A tapped `https` link to a site with an installed app (`maps.apple.com`) opens the app the first
+  time and asks from the second on, with Open Once, Always Open, Never Open and Open in Fir, also from a new window. It
+  used to open the app every time. (UI test: a web link asks before its app)
+- `sim` In a private tab such a link asks with Open Once and Open in Fir if Fir has opened the site's app before, and
+  loads in Fir if not. (UI test: a private web link opens no app unasked)
+- `sim` From a pinned tab such a link asks as well; Open in Fir opens it in a tab beside, however long the answer took. (UI
+  test: a pinned tab keeps its page after the question)
+- `phone` A short link (`bit.ly`) reaches the app of the site it leads to, as answered for that site. A link to
+  a site with no app here never asks and opens as fast as before.
+- `sim` Clearing History, or turning Remember History off, makes the next such link open its app at once again; saved
+  answers stay.
 - `phone` Tapped `tel` and `facetime` links don't ask: iOS confirms the call itself.
 - `phone` **(was broken)** A tapped `mailto` or `sms` link asks before opening Mail or Messages until an answer is
   saved. It used to open them at once.
 - `sim` With Always Open saved for `maps`: a page opening it on a timer, reloading itself, or opening several windows
   from one tap gets Maps once, then one question at a time. A page that came from another app asks first. A link in an
   iframe opens nothing. A private tab asks with Cancel and Open.
-- `sim` Settings > Privacy & Security > Opening Other Apps: changing or deleting an answer counts for the next link
-  without a reload; the edge swipe goes back one page.
+- `sim` Settings > Privacy & Security > Opening Other Apps: websites and link types are listed apart; changing or
+  deleting an answer counts for the next link without a reload; the edge swipe goes back one page.
 - `sim` A Violentmonkey script that sets `location.href` to an app's link follows the saved answer. With `GM_openInTab`
   it does too, but leaves an empty tab behind, and the next one asks until the page is tapped.
 - `phone` With Lock Fir on and Always Open saved, a page on a timer opens nothing while the lock is up.

@@ -6776,42 +6776,42 @@
         }
       }
     },
-    "Fir asks each time a page opens another app. Answers you choose to keep show up here." : {
+    "Fir asks when a page opens another app, except the first time a website's link does. Answers you choose to keep show up here." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fir fragt jedes Mal, wenn eine Seite eine andere App öffnet. Antworten, die Sie behalten, erscheinen hier."
+            "value" : "Fir fragt, wenn eine Seite eine andere App öffnet, außer beim ersten Link einer Website. Antworten, die Sie behalten, erscheinen hier."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fir pregunta cada vez que una página abre otra app. Las respuestas que guardes aparecerán aquí."
+            "value" : "Fir pregunta cuando una página abre otra app, excepto la primera vez que lo hace un enlace a un sitio web. Las respuestas que guardes aparecerán aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fir demande chaque fois qu'une page ouvre une autre app. Les réponses que vous gardez apparaissent ici."
+            "value" : "Fir demande quand une page ouvre une autre app, sauf la première fois qu'un lien vers un site web le fait. Les réponses que vous gardez apparaissent ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fir chiede ogni volta che una pagina apre un'altra app. Le risposte che scegli di mantenere appaiono qui."
+            "value" : "Fir chiede quando una pagina apre un'altra app, tranne la prima volta che lo fa il link di un sito web. Le risposte che scegli di mantenere appaiono qui."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Fir pergunta sempre que uma página abre outro app. As respostas que você mantiver aparecem aqui."
+            "value" : "O Fir pergunta quando uma página abre outro app, exceto na primeira vez que o link de um site faz isso. As respostas que você mantiver aparecem aqui."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fir спрашивает каждый раз, когда страница открывает другое приложение. Ответы, которые вы сохраните, появятся здесь."
+            "value" : "Fir спрашивает, когда страница открывает другое приложение, кроме первого раза для ссылки на сайт. Ответы, которые вы сохраните, появятся здесь."
           }
         }
       }
@@ -9372,6 +9372,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ссылка скопирована"
+          }
+        }
+      }
+    },
+    "Link Types" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link-Typen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipos de enlace"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Types de liens"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipi di link"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipos de link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Типы ссылок"
           }
         }
       }
@@ -12658,6 +12698,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Открыть в"
+          }
+        }
+      }
+    },
+    "Open in Fir" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Fir öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en Fir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans Fir"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri in Fir"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir no Fir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть в Fir"
           }
         }
       }
@@ -21619,6 +21699,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Данные сайтов очищены."
+          }
+        }
+      }
+    },
+    "Websites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Websites"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitios web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sites web"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siti web"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sites"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сайты"
           }
         }
       }

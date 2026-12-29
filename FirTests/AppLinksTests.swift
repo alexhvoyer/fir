@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Fir
 
@@ -39,5 +40,74 @@ import Testing
         #expect(decide(scheme, tapped: true) == .open)
         #expect(decide(scheme, .always, tapped: false) == .ask([.once]))
         #expect(decide(scheme, .never, tapped: true) == .open)
+    }
+
+    private func decideWeb(_ saved: AppLinks.Answer? = nil, site: String = "reddit.com", hasApp: Bool = false,
+                           isPrivate: Bool = false, mayOpenUnasked: Bool = true) -> AppLinks.Decision {
+        AppLinks.decideWeb(site, saved: saved, hasApp: hasApp, isPrivate: isPrivate, mayOpenUnasked: mayOpenUnasked)
+    }
+
+    @Test func webLinkOpensOnceThenAsks() {
+        #expect(decideWeb() == .open)
+        #expect(decideWeb(hasApp: true) == .ask([.once, .always, .never]))
+    }
+
+    @Test(arguments: [true, false]) func webLinkFollowsTheSavedAnswer(_ hasApp: Bool) {
+        #expect(decideWeb(.always, hasApp: hasApp) == .open)
+        #expect(decideWeb(.never, hasApp: hasApp) == .refuse)
+    }
+
+    @Test func secondWebOpenFromOneTapStaysInFirOrAsks() {
+        #expect(decideWeb(mayOpenUnasked: false) == .refuse)
+        #expect(decideWeb(hasApp: true, mayOpenUnasked: false) == .ask([.once, .always, .never]))
+        #expect(decideWeb(.always, mayOpenUnasked: false) == .ask([.once, .always, .never]))
+    }
+
+    @Test(arguments: ["apps.apple.com", "itunes.apple.com", "testflight.apple.com", "icloud.com"])
+    func appStoreSitesNeverGetAlways(_ site: String) {
+        #expect(decideWeb(site: site, hasApp: true) == .ask([.once, .never]))
+        #expect(decideWeb(.always, site: site, hasApp: true) == .ask([.once, .never]))
+        #expect(decideWeb(.never, site: site) == .refuse)
+    }
+
+    @Test(arguments: [nil, AppLinks.Answer.always, .never]) func privateWebLinkNeverOpensUnasked(_ saved: AppLinks.Answer?) {
+        #expect(decideWeb(saved, hasApp: true, isPrivate: true) == .ask([.once]))
+        #expect(decideWeb(saved, isPrivate: true) == (saved == nil ? .refuse : .ask([.once])))
+    }
+
+    @Test(arguments: [
+        ("https://www.reddit.com/r/ios", "reddit.com"), ("https://m.youtube.com/watch", "youtube.com"),
+        ("http://Maps.Apple.com/?q=a", "maps.apple.com"), ("https://m.co/a", "m.co"),
+        ("https://localhost:80/", "localhost"),
+    ]) func answersArePerSite(_ address: String, _ site: String) throws {
+        #expect(AppLinks.site(try #require(URL(string: address))) == site)
+    }
+
+    @Test(arguments: ["reddit://a.com/b", "about:blank", "mailto:a@b.c"]) func otherSchemesHaveNoSite(_ address: String) throws {
+        #expect(AppLinks.site(try #require(URL(string: address))) == nil)
+    }
+
+    @Test func longSiteKeepsItsEnd() {
+        #expect(AppLinks.siteLabel(String(repeating: "bank.com.", count: 9) + "evil.example").hasSuffix("evil.example"))
+    }
+
+    @MainActor @Test func notedSitesGoWithHistory() {
+        let defaults = UserDefaults.standard, links = AppLinks.shared
+        let remember = defaults.object(forKey: SettingsKey.rememberHistory)
+        defer {
+            links.forgetAppSites()
+            defaults.set(remember, forKey: SettingsKey.rememberHistory)
+        }
+        defaults.set(true, forKey: SettingsKey.rememberHistory)
+        links.note("a.example", hasApp: true)
+        #expect(defaults.stringArray(forKey: AppLinks.appSitesKey)?.contains("a.example") == true)
+        links.forgetAppSites()
+        #expect(!links.hasApp("a.example"))
+        #expect(defaults.object(forKey: AppLinks.appSitesKey) == nil)
+
+        defaults.set(false, forKey: SettingsKey.rememberHistory)
+        links.note("b.example", hasApp: true)
+        #expect(links.hasApp("b.example"))
+        #expect(defaults.object(forKey: AppLinks.appSitesKey) == nil)
     }
 }

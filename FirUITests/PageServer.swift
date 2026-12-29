@@ -49,7 +49,9 @@ final class PageServer: @unchecked Sendable {
                 return
             }
             let link = name.hasPrefix("site-")
-                ? "<p><a href=\"http://localhost:\(PageServer.shared.port)/\(name)-elsewhere\">Other site</a></p>" : ""
+                ? "<p><a href=\"http://localhost:\(PageServer.shared.port)/\(name)-elsewhere\">Other site</a></p>"
+                : name.hasPrefix("maps-") ? "<p><a href=\"https://maps.apple.com/?q=Fir\">Maps here</a></p>"
+                + "<p><a target=\"_blank\" href=\"https://maps.apple.com/?q=Fir\">Maps in a tab</a></p>" : ""
             // As tall as the screen with the field at its end, as chat pages are.
             let chat = name.hasPrefix("chat-")
             let style = chat ? "body{margin:0;height:100dvh;display:flex;flex-direction:column;justify-content:space-between}" : ""
