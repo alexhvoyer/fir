@@ -2,6 +2,7 @@ import SwiftUI
 import WebKit
 
 struct PrivacySettingsView: View {
+    @Environment(BrowserModel.self) private var browser
     @State private var blockAds = ContentBlocker.shared.isEnabled
     @State private var lockApp = AppLock.isEnabled
     @AppStorage(SettingsKey.httpsOnly) private var httpsOnly = true
@@ -77,6 +78,10 @@ struct PrivacySettingsView: View {
             }
         }
         .navigationTitle("Privacy & Security")
+        // At once: a site that changes pages in place never commits again, so nothing later would mark its tab.
+        .onChange(of: rememberHistory) {
+            if !rememberHistory { browser.forgetTabHistory(since: nil) }
+        }
         .onChange(of: blockAds) { Task { await blocker.setEnabled(blockAds) } }
         .onChange(of: lockApp) { old, new in
             guard new != AppLock.isEnabled else { return }

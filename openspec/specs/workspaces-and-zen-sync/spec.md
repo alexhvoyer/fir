@@ -207,9 +207,9 @@ Rejected: a long-press menu on the workspace switcher, because a menu on the swi
 - **THEN** its card stays in its folder with the page it showed, and the folder in Zen is unchanged
 
 ### Requirement: An unloaded tab comes back as it was left
-Opening a tab unloaded by Unload Other Tabs SHALL load its page again with the Back and Forward history it had, as long as Fir has not been relaunched since.
+Opening a tab unloaded by Unload Other Tabs SHALL load its page again with the Back and Forward history it had, also after Fir has been relaunched.
 
-Rejected: reloading the page only, as a restored tab does, because the owner wants an unloaded tab to come back as it was left.
+Rejected: reloading the page only, because the owner wants an unloaded tab to come back as it was left.
 
 #### Scenario: Back after reloading
 - **WHEN** the user opens a tab that was unloaded after visiting three pages in it

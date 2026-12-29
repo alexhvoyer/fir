@@ -108,6 +108,8 @@ struct FirApp: App {
                 .onChange(of: account.zenWorkspaces?.spaces.map(\.id), initial: true) {
                     browser.zenSpaceIDs = Set(account.zenWorkspaces?.spaces.map(\.id) ?? [])
                 }
+                // Sign-out promises that history leaves this iPhone.
+                .onChange(of: account.isSignedIn) { if !account.isSignedIn { browser.forgetTabHistory(since: nil) } }
                 // Tabs sent from Zen open here, the last one in front.
                 .onChange(of: account.receivedTabs, initial: true) {
                     guard !account.receivedTabs.isEmpty else { return }

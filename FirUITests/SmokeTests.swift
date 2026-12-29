@@ -263,6 +263,30 @@ final class SmokeTests: XCTestCase {
         XCTAssert(searchField.waitForExistence(timeout: 5), "and takes taps")
     }
 
+    /// A tab goes back after Fir was killed, also one that stayed in the background for a launch.
+    func testBackAfterRelaunch() {
+        launch(layout: "grid")
+        open("t")
+        open("u")
+        newTab("v")
+
+        for _ in 0..<2 {
+            // Leaving Fir saves the session, as before iOS ends it.
+            XCUIDevice.shared.press(.home)
+            XCTAssert(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+            app.terminate()
+            launch(layout: "grid")
+        }
+        showTabs()
+        cell("Page u").tap()
+        XCTAssert(page("u").waitForExistence(timeout: Self.pageLoad), "the tab comes back on its last page")
+        let back = app.buttons["Back"].firstMatch
+        XCTAssert(back.waitForExistence(timeout: 5), "with a way back")
+        XCTAssert(waitHittable(back))
+        back.tap()
+        XCTAssert(page("t").waitForExistence(timeout: Self.pageLoad), "Back opens the page before it")
+    }
+
     /// Settings opens from the tab overview and closes.
     func testSettingsOpenAndClose() {
         launch(layout: "grid")

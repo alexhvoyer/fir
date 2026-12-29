@@ -148,6 +148,8 @@ final class BrowserTab: NSObject, Identifiable {
 
     /// When the tab was last in front, for archiving and clearing unused tabs.
     @ObservationIgnored var lastViewed = Date.now
+    /// A page can also move on out of sight.
+    @ObservationIgnored fileprivate var lastCommit = Date.distantPast
     /// Kept at the front of the deck and never archived, as Zen's pinned tabs are.
     var isPinned = false
     /// The Zen records this tab's pin and "Add to Essentials" uploaded; nil when kept on this iPhone only.
@@ -198,6 +200,7 @@ final class BrowserTab: NSObject, Identifiable {
         localFolderID = saved.localFolder
         localPinID = saved.localPin
         tileID = saved.tile
+        unloadedHistory = saved.history
         super.init()
         snapshot = SessionStore.loadSnapshot(for: saved.id)
     }
@@ -536,6 +539,13 @@ final class BrowserTab: NSObject, Identifiable {
         requestedURL = url
         pendingURL = nil
         unloadedHistory = nil
+        // Restored but never shown, say offline: loading the address would add an entry and drop Forward.
+        if pageURL == nil, webView.backForwardList.currentItem?.url == url {
+            // A reload does nothing before the first page.
+            webView.interactionState = webView.interactionState
+            return
+        }
+        reloadsOnCommit = false
         webView.load(URLRequest(url: url))
     }
 
@@ -554,13 +564,48 @@ final class BrowserTab: NSObject, Identifiable {
         if let history = unloadedHistory {
             unloadedHistory = nil
             webView.interactionState = history
-        } else {
-            webView.load(URLRequest(url: pendingURL))
+            // Unreadable, say after an iOS update, or another page's: the address loads.
+            if webView.backForwardList.currentItem?.url == pendingURL {
+                // WebKit shows its cached copy, however old. A reload would send a form again.
+                reloadsOnCommit = !historyStaysOffDisk
+                return
+            }
         }
+        webView.load(URLRequest(url: pendingURL))
     }
 
-    /// Back and Forward of a tab unloaded by the user, until it is opened again; never written to disk.
+    /// Back and Forward of a tab restored at launch or unloaded by the user, until it is opened again.
     @ObservationIgnored private var unloadedHistory: Any?
+    /// The list holds what may not be written: pages cleared from or never added to History, or a sent form,
+    /// which WebKit keeps with its passwords. WebKit can't drop single entries.
+    @ObservationIgnored private var historyStaysOffDisk = false
+    /// The main frame is sending a form.
+    @ObservationIgnored private var sendsForm = false
+    /// WebKit asked for a plain load as part of a form: a redirect, or another form that may yet be refused.
+    @ObservationIgnored private var formTurnsPlain = false
+    @ObservationIgnored private var reloadsOnCommit = false
+    private var remembersHistory: Bool { UserDefaults.standard.bool(forKey: SettingsKey.rememberHistory, default: true) }
+
+    /// Back and Forward for the session file.
+    var savedHistory: Data? {
+        guard !isPrivate, !historyStaysOffDisk, !sendsForm, remembersHistory else { return nil }
+        let live = loadedWebView.flatMap { $0.backForwardList.currentItem == nil ? nil : $0.interactionState }
+        // Pages can put data of their own into history entries, and the file is written on every save.
+        guard let data = (unloadedHistory ?? live) as? Data, data.count <= 256 * 1024 else { return nil }
+        return data
+    }
+
+    /// An unopened tab's list is WebKit's data, which holds its addresses as plain text.
+    func historyHolds(_ url: URL) -> Bool {
+        if let data = unloadedHistory as? Data { return data.range(of: Data(url.absoluteString.utf8)) != nil }
+        guard let list = loadedWebView?.backForwardList else { return false }
+        return (list.backList + list.forwardList + [list.currentItem].compactMap(\.self)).contains { $0.url == url }
+    }
+
+    func forgetHistory() {
+        unloadedHistory = nil
+        historyStaysOffDisk = loadedWebView != nil
+    }
 
     /// Holds a page that can load again from its address. Private tabs never unload: a new view would leave their store.
     /// Without a picture the card would go blank and the tab would read as never opened.
@@ -960,6 +1005,17 @@ extension BrowserTab: WKNavigationDelegate {
             model.open(url, in: spaceID)
             return (.cancel, preferences)
         }
+        if navigationAction.request.httpMethod != "GET" {
+            // A frame's commit isn't reported, so its form counts at once.
+            if isMainFrame {
+                sendsForm = true
+                formTurnsPlain = false
+            } else if navigationAction.targetFrame != nil {
+                historyStaysOffDisk = true
+            }
+        } else if isMainFrame, navigationAction.navigationType == .formSubmitted {
+            formTurnsPlain = true
+        }
         // Another page was asked for, so the wait for an upgraded one is over.
         if isMainFrame, navigationAction.navigationType != .other {
             stopUpgrade()
@@ -1070,12 +1126,25 @@ extension BrowserTab: WKNavigationDelegate {
         }
     }
 
+    /// Redirected after sending, as most sign-ins are: the form is not in the list.
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
+        if formTurnsPlain { sendsForm = false }
+    }
+
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         pageURL = webView.url
         // Save Image belongs to the pressed link's page, not to pages the glance moved on to.
         if webView.backForwardList.backItem != nil { linkImage = nil }
         stopUpgrade()
         loadFailure = nil
+        if sendsForm || !remembersHistory { historyStaysOffDisk = true }
+        sendsForm = false
+        formTurnsPlain = false
+        lastCommit = .now
+        if reloadsOnCommit {
+            reloadsOnCommit = false
+            webView.reload()
+        }
         dialogsThisPage = 0
         needsReload = false
         openedBySubframe = false
@@ -1400,16 +1469,34 @@ final class BrowserModel {
         pruneLocalFolders()
         let session = SessionStore.Session(
             tabs: tabs.filter { !$0.isPrivate }.map {
-                SessionStore.Tab(id: $0.id, url: $0.url, title: $0.url == nil ? "" : $0.title, spaceID: $0.spaceID, lastViewed: $0.lastViewed,
+                SessionStore.Tab(id: $0.id, url: $0.url, title: $0.url == nil ? "" : $0.title, spaceID: $0.spaceID,
+                                 // The one in front is still being viewed.
+                                 lastViewed: $0.id == selectedID ? .now : $0.lastViewed,
                                  pinned: $0.isPinned, zenPinID: $0.zenPinID,
                                  zenEssentialID: $0.zenEssentialID, zenFolder: $0.fromZenFolder ? true : nil,
-                                 localFolder: $0.localFolderID, localPin: $0.localPinID, tile: $0.tileID)
+                                 localFolder: $0.localFolderID, localPin: $0.localPinID, tile: $0.tileID, history: $0.savedHistory)
             },
             selectedID: selectedID,
             localFolders: localFolders,
             localPins: localPins
         )
         Self.saveQueue.async { SessionStore.save(session) }
+    }
+
+    /// Pages cleared from History must not come back under a tab's Back. A list has no dates, so every tab used
+    /// since `start` loses its whole list; nil means all tabs.
+    func forgetTabHistory(since start: Date?) {
+        for tab in livePages + [undo?.tab].compactMap(\.self) {
+            if let start, tab.id != selectedID, max(tab.lastViewed, tab.lastCommit) < start { continue }
+            tab.forgetHistory()
+        }
+        save()
+    }
+
+    /// One page deleted from History.
+    func forgetTabHistory(of url: URL) {
+        for tab in livePages + [undo?.tab].compactMap(\.self) where tab.historyHolds(url) { tab.forgetHistory() }
+        save()
     }
 
     /// Serial, so an older session never overwrites a newer one.

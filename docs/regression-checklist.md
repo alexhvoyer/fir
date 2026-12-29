@@ -302,6 +302,13 @@ timing, sync.
 - `sim` Visit three pages in one tab, open another tab and pick Unload Other Tabs in the tabs-button menu. The deck
   keeps every card's picture and title; the item is gone from the menu until another tab loads a page. Open the
   unloaded tab: its page loads again and Back leads to the two pages before. In Private the item never shows.
+- `auto` **(was broken)** Visit two pages in a tab, open another tab, quit Fir and open it twice: the first tab comes
+  back on its second page and Back opens the first. Its page is today's, not yesterday's copy.
+- `sim` Clear All History, quit Fir and open it: the tabs keep their pages and have no Back. The same after deleting
+  a page in History that is under a tab's Back, after turning Remember History off, and after signing out.
+- `sim` Quit Fir, turn the network off, open it on a tab with Back and Forward: Can't Open This Page. Turn it on and
+  tap Try Again: the page loads, Back and Forward lead where they did.
+- `phone` Leave a tab with a few searches overnight: Back goes through them the next day.
 - `phone` Unload Other Tabs with ten or more opened tabs in a workspace: Xcode's memory gauge drops.
 - `sim` After Unload Other Tabs, and after a relaunch, every card but the one in front shows a moon after its title,
   in the deck and in the grid. Opening a card takes its moon away; a blank new tab never has one.

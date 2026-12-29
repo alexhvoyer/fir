@@ -1,7 +1,6 @@
 import UIKit
 
 /// Open tabs survive relaunch as a small JSON file plus one JPEG card snapshot per tab.
-/// Only addresses are kept: WebPage exposes no back/forward state to restore.
 enum SessionStore {
     struct Tab: Codable {
         let id: UUID
@@ -23,6 +22,8 @@ enum SessionStore {
         var localPin: UUID? = nil
         /// The Zen essential or pinned tab it was opened from.
         var tile: String? = nil
+        /// WebKit's own record of the tab's Back and Forward.
+        var history: Data? = nil
     }
 
     struct Session: Codable {

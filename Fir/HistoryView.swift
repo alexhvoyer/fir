@@ -93,14 +93,17 @@ struct HistoryView: View {
 
     private func delete(_ entry: HistoryStore.Entry) {
         entries.removeAll { $0.url == entry.url }
+        browser.forgetTabHistory(of: entry.url)
         Task.detached(priority: .utility) { HistoryStore.shared?.delete(entry.url) }
     }
 
     private func clear(_ span: ClearSpan) {
         CameraClearance.shared.forget()
+        let start = span.start
+        browser.forgetTabHistory(since: start)
         Task {
             await Task.detached(priority: .userInitiated) {
-                if let start = span.start { HistoryStore.shared?.deleteVisits(since: start) } else { HistoryStore.shared?.deleteAll() }
+                if let start { HistoryStore.shared?.deleteVisits(since: start) } else { HistoryStore.shared?.deleteAll() }
             }.value
             await reload()
         }

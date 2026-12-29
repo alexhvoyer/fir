@@ -110,6 +110,8 @@ targets:
       testTargets: [FirTests]
     sources:
       - FirTests
+      # Its pages serve the tests of what a tab saves.
+      - FirUITests/PageServer.swift
     # Hosted in Fir, so tests reach the app's code with @testable import.
     dependencies:
       - target: Fir
