@@ -73,6 +73,51 @@ final class SmokeTests: XCTestCase {
         XCTAssert(waitHittable(overviewNewTab), "nothing is left over the tab overview")
     }
 
+    /// With rows taller than the screen, a swipe up in the page menu raises it, and only then scrolls its list.
+    func testPageMenuSwipeRaisesBeforeScrolling() {
+        launch(layout: "deck", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        open("m")
+        app.buttons["Page Menu"].tap()
+        let row = app.buttons["Find"]
+        let grabber = app.buttons["Sheet Grabber"]
+        XCTAssert(row.waitForExistence(timeout: 5) && grabber.waitForExistence(timeout: 5), "the page menu opens")
+        let low = grabber.frame.midY
+        let start = row.frame.midY - low
+
+        for round in 1...2 {
+            drag(from: 0.8, to: 0.5)
+            XCTAssertLessThan(grabber.frame.midY, low - 200, "swipe \(round) raises the menu")
+            XCTAssertEqual(row.frame.midY - grabber.frame.midY, start, accuracy: 20, "swipe \(round) leaves the list alone")
+            drag(from: 0.8, to: 0.6)
+            // Scrolled far enough, the row leaves the tree.
+            XCTAssert(!row.exists || row.frame.midY - grabber.frame.midY < start - 60, "raised, the list scrolls")
+            // Short of half height, where it settles: further down it closes.
+            drag(from: grabber.frame.midY / app.frame.height, to: 0.35)
+            XCTAssertEqual(grabber.frame.midY, low, accuracy: 20, "the menu goes back down")
+            XCTAssert(row.waitForExistence(timeout: 5), "lowered, the list goes back to its start")
+            XCTAssertEqual(row.frame.midY - grabber.frame.midY, start, accuracy: 20, "lowered, the list is at its start")
+        }
+    }
+
+    /// A finger pulls the page menu down with it and can call that off. The menu used to close at once.
+    func testPageMenuFollowsADragDown() {
+        launch(layout: "deck")
+        open("m")
+        let grabber = app.buttons["Sheet Grabber"]
+        for round in 1...2 {
+            app.buttons["Page Menu"].tap()
+            XCTAssert(grabber.waitForExistence(timeout: 5), "the page menu opens")
+            let low = grabber.frame.midY
+            let top = low / app.frame.height
+            drag(from: top, to: top + 0.12)
+            XCTAssert(grabber.exists && waitHittable(app.buttons["Find"]), "drag \(round): a short pull leaves the menu open")
+            XCTAssertEqual(grabber.frame.midY, low, accuracy: 20, "drag \(round): back where it was")
+            drag(from: top, to: 0.95)
+            XCTAssert(grabber.waitForNonExistence(timeout: 5), "drag \(round): a long pull closes it")
+            XCTAssert(waitHittable(app.buttons["Page Menu"]), "drag \(round): the bar is back")
+        }
+    }
+
     /// A private tab opens from the tabs button's menu and closes again.
     func testPrivateTab() {
         launch(layout: "grid")
@@ -287,6 +332,24 @@ final class SmokeTests: XCTestCase {
         XCTAssert(page("t").waitForExistence(timeout: Self.pageLoad), "Back opens the page before it")
     }
 
+    /// Search opened by the launch itself stands over the page, which used to be a black picture.
+    func testSearchAtLaunchShowsThePage() throws {
+        launch(layout: "deck")
+        open("w")
+        XCUIDevice.shared.press(.home)
+        XCTAssert(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+        app.terminate()
+
+        launch(layout: "deck", extra: ["-keyboardAtLaunch", "YES"])
+        XCTAssert(searchField.waitForExistence(timeout: 10), "search opens by itself")
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10), "with the keyboard")
+        XCTAssert(waitHittable(searchField), "and has risen")
+        // Under the status bar and above the panel: the page, dimmed.
+        XCTAssertGreaterThan(try brightness(at: CGPoint(x: 0.5, y: 0.15)), 0.3, "the page shows behind search")
+        app.buttons["Cancel"].tap()
+        XCTAssert(page("w").waitForExistence(timeout: Self.pageLoad), "and is there once search closes")
+    }
+
     /// A web link opens its app at once the first time and asks after that, also from a new window.
     func testWebLinkAsksBeforeItsApp() {
         let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
@@ -385,6 +448,17 @@ final class SmokeTests: XCTestCase {
 
     private func page(_ name: String) -> XCUIElement { app.webViews.staticTexts["Fir test page \(name)"] }
 
+    /// How light the screen is around a point given in fractions of its size: 0 black, 1 white.
+    private func brightness(at point: CGPoint) throws -> Double {
+        let image = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+        let area = CGRect(x: Double(image.width) * point.x - 10, y: Double(image.height) * point.y - 10, width: 20, height: 20)
+        var pixel: [UInt8] = [0]
+        let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.draw(try XCTUnwrap(image.cropping(to: area)), in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Double(pixel[0]) / 255
+    }
+
     private func cell(_ title: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "gridCell")
             .containing(.staticText, identifier: title).firstMatch
@@ -428,6 +502,13 @@ final class SmokeTests: XCTestCase {
     private func waitHittable(_ element: XCUIElement) -> Bool {
         let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: element)
         return XCTWaiter().wait(for: [hittable], timeout: 5) == .completed
+    }
+
+    /// A drag up or down the middle of the screen, between fractions of its height, held at the end: no flick.
+    private func drag(from start: CGFloat, to end: CGFloat) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)),
+                   withVelocity: .default, thenHoldForDuration: 0.3)
     }
 
     private func showTabs() {

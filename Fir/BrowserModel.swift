@@ -1406,6 +1406,9 @@ final class BrowserModel {
     var searchRequested: SearchRequest?
     /// Set as the search sheet leaves; its question's sheet can only rise once that one has gone.
     var intelligenceRequest: IntelligenceSearchRequest?
+    /// Raised to draw a zoomed sheet's source anew: UIKit hides the view the sheet grew out of until the
+    /// sheet's transition ends, about a second after it looks done.
+    var sheetSourceCopy = 0
     /// Where the bar draws the page's host, so the search field closing onto the bar lands its text there.
     /// Not observed: it moves with every swipe.
     @ObservationIgnored var barHostFrame: CGRect?

@@ -23,6 +23,8 @@ struct PageSheet: View {
     @Environment(BrowserModel.self) private var browser
     @Environment(\.dismiss) private var dismiss
     @Environment(\.sheetsCentered) private var centered
+    @Environment(\.verticalSizeClass) private var heightClass
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var languages: [Locale.Language] = []
     @State private var confirmForget = false
     @State private var reloads = 0
@@ -37,6 +39,14 @@ struct PageSheet: View {
     private static var cap: CGFloat {
         ((UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 800) * 0.9
     }
+    /// Only at the sheet's last height: lower down every swipe up is the sheet's. iPad and an iPhone on its side
+    /// have one height; VoiceOver can't scroll a locked list.
+    private var scrolls: Bool {
+        voiceOver || centered || heightClass == .compact || raised && fit.map { $0 > Self.cap } ?? true
+    }
+    /// Not `== top`: folding a Duo changes the cap, and the detent keeps the old height.
+    private var raised: Bool { detent != .medium }
+    private static let topRow = "top"
     @AppStorage(SettingsKey.translateTarget) private var targetID = ""
     @State private var pageLanguage: Locale.Language?
     @State private var languageChecked = false
@@ -46,66 +56,73 @@ struct PageSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section { actions }
-                Section {
-                    // The translate glyph draws two tones by default; the other row icons are one.
-                    translation.symbolRenderingMode(.monochrome)
-                    Stepper(value: Binding(get: { site.zoom }, set: setZoom), in: 0.5...3, step: 0.1) {
-                        LabeledContent("Page Zoom", value: site.zoom.formatted(.percent.precision(.fractionLength(0))))
+            ScrollViewReader { list in
+                Form {
+                    Section { actions }.id(Self.topRow)
+                    Section {
+                        // The translate glyph draws two tones by default; the other row icons are one.
+                        translation.symbolRenderingMode(.monochrome)
+                        Stepper(value: Binding(get: { site.zoom }, set: setZoom), in: 0.5...3, step: 0.1) {
+                            LabeledContent("Page Zoom", value: site.zoom.formatted(.percent.precision(.fractionLength(0))))
+                        }
+                        if !tab.isPrivate {
+                            ForEach(ExtensionManager.shared.installed.filter { $0.isEnabled && $0.inPageMenu }) { item in
+                                Button { finish(.openExtension(item.id)) } label: {
+                                    Label { Text(item.name) } icon: { ExtensionIcon(context: item.context) }
+                                }
+                                .foregroundStyle(.primary)
+                            }
+                        }
+                        if !ExtensionManager.shared.installed.isEmpty, !tab.isPrivate {
+                            // A page, not a menu: testers looked for each add-on's switch and settings here.
+                            NavigationLink { PageExtensionsView(tab: tab) } label: {
+                                Label("Extensions", systemImage: "puzzlepiece.extension")
+                            }
+                        }
+                    }
+                    Section("Settings for This Site") {
+                        Toggle(isOn: binding(\.blockAds, reload: true)) {
+                            Label("Block Ads & Trackers", systemImage: "checkmark.shield")
+                        }
+                        Toggle(isOn: binding(\.reader)) {
+                            Label("Always Use Reader", systemImage: "doc.plaintext")
+                        }
+                        Toggle(isOn: binding(\.desktop, reload: true)) {
+                            Label("Request Desktop Site", systemImage: "desktopcomputer")
+                        }
                     }
                     if !tab.isPrivate {
-                        ForEach(ExtensionManager.shared.installed.filter { $0.isEnabled && $0.inPageMenu }) { item in
-                            Button { finish(.openExtension(item.id)) } label: {
-                                Label { Text(item.name) } icon: { ExtensionIcon(context: item.context) }
-                            }
-                            .foregroundStyle(.primary)
-                        }
-                    }
-                    if !ExtensionManager.shared.installed.isEmpty, !tab.isPrivate {
-                        // A page, not a menu: testers looked for each add-on's switch and settings here.
-                        NavigationLink { PageExtensionsView(tab: tab) } label: {
-                            Label("Extensions", systemImage: "puzzlepiece.extension")
+                        Section {
+                            Button("Forget This Website", systemImage: "trash", role: .destructive) { confirmForget = true }
+                                // The icon follows the accent otherwise; destructive is red throughout.
+                                .tint(.red)
                         }
                     }
                 }
-                Section("Settings for This Site") {
-                    Toggle(isOn: binding(\.blockAds, reload: true)) {
-                        Label("Block Ads & Trackers", systemImage: "checkmark.shield")
-                    }
-                    Toggle(isOn: binding(\.reader)) {
-                        Label("Always Use Reader", systemImage: "doc.plaintext")
-                    }
-                    Toggle(isOn: binding(\.desktop, reload: true)) {
-                        Label("Request Desktop Site", systemImage: "desktopcomputer")
-                    }
+                // Scrolling took a swipe's first points before the sheet moved, or all of it.
+                .scrollDisabled(!scrolls)
+                .scrollBounceBehavior(.basedOnSize)
+                // Lowered by its header, the sheet would keep a scrolled list that can't be scrolled back.
+                // To the bottom, which stops at the list's start; to the top it left out the margin above the row.
+                .onChange(of: scrolls) {
+                    if !scrolls { withAnimation(.smooth(duration: 0.3)) { list.scrollTo(Self.topRow, anchor: .bottom) } }
                 }
-                if !tab.isPrivate {
-                    Section {
-                        Button("Forget This Website", systemImage: "trash", role: .destructive) { confirmForget = true }
-                            // The icon follows the accent otherwise; destructive is red throughout.
-                            .tint(.red)
-                    }
+                .onScrollGeometryChange(for: CGFloat.self) {
+                    $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom
+                } action: { _, height in
+                    // The bottom inset dips while the sheet resizes; the detent must not follow it mid-drag.
+                    guard height > (fit ?? 0) else { return }
+                    let wasTop = raised
+                    fit = height
+                    if wasTop { detent = top }
                 }
-            }
-            // The top height shows all the content, so the list needn't scroll. Scrolling took a swipe's
-            // first points before the sheet moved, and slid the rows under the title.
-            .scrollDisabled(fit.map { $0 <= Self.cap } ?? false)
-            .onScrollGeometryChange(for: CGFloat.self) {
-                $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom
-            } action: { _, height in
-                // The bottom inset dips while the sheet resizes; the detent must not follow it mid-drag.
-                guard height > (fit ?? 0) else { return }
-                let wasTop = detent == top
-                fit = height
-                if wasTop { detent = top }
             }
             // The address with its two actions in one capsule, instead of a title bar with a
-            // button in each corner.
-            .safeAreaInset(edge: .top) { address }
+            // button in each corner. A bar, so rows under it blur as under every system title.
+            .safeAreaBar(edge: .top) { address }
             .background(SwipeBackEnabler())
-            // The list never scrolls, so the edge effect only drew a dark band behind the capsule.
-            .scrollEdgeEffectHidden(true, for: .top)
+            // On a list that can't scroll the effect only drew a dark band behind the capsule.
+            .scrollEdgeEffectHidden(!scrolls, for: .top)
             .contentMargins(.top, 8, for: .scrollContent)
             .task {
                 pageLanguage = await PageTranslator.pageLanguage(tab.webView)

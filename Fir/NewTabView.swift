@@ -64,9 +64,9 @@ struct NewTabView: View {
     @State private var inlineBarX: CGFloat = 0
     /// How far a finger has pulled the panel down; the keyboard stays until it lets go.
     @State private var panelDrag: CGFloat = 0
-    /// Risen on arrival, not on the keyboard's show notice: a hardware keyboard shows none.
+    /// Risen on arrival, except at launch, not on the keyboard's show notice: a hardware keyboard shows none.
     @State private var panelUp = false
-    /// `recedes` as it was on arrival: a page shown later, opened from the deck, would get a frozen picture over it.
+    /// `recedes` as it was on the way up: a page shown later, opened from the deck, would get a frozen picture over it.
     @State private var panelRecedes = false
 
     private var inline: Bool { layout == .bar }
@@ -172,6 +172,7 @@ struct NewTabView: View {
                 .onChange(of: browser.selectedID) { dismiss() }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                     keyboardUp = true
+                    risePanel()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                     // Nothing the body reads changes here, so the field is left to ride the keyboard's own animation.
@@ -187,7 +188,7 @@ struct NewTabView: View {
             // While the sheet rises the finger's drag stops scrolling: both at once moved the content twice.
             .scrollDisabled(rising)
             // At the top of the sheet: what's below scrolls under the keyboard.
-            .safeAreaInset(edge: .top) { searchBar }
+            .safeAreaBar(edge: .top) { searchBar }
             // One height at a time: low, then after a pull up only the full one, so a swipe down from
             // there closes rather than stopping half-way. Two from the start made the keyboard lift it to full.
             .presentationDetents(centered ? [.large] : expanded ? [Self.tall] : [Self.low],
@@ -207,7 +208,7 @@ struct NewTabView: View {
             let shown = panelUp && !leaving
             content
                 .gesture(PanelPull(changed: { panelDrag = $0 }, ended: endPanelDrag))
-                // Bars, not a stack: rows fade out under the field and at the top edge.
+                // Bars, not a stack: rows blur under the field as under every system bar.
                 .safeAreaBar(edge: .top) { Color.clear.frame(height: 28) }
                 // A blur alone left white cards cut sharp at the top: they fade out there too.
                 .mask {
@@ -215,9 +216,11 @@ struct NewTabView: View {
                         LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
                         Color.black
                     }
+                    // Stopping at the field, it cut the rows there in a straight line.
+                    .ignoresSafeArea(edges: .bottom)
                 }
                 .safeAreaBar(edge: .bottom) { panelField }
-                .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+                .scrollEdgeEffectStyle(.soft, for: .top)
                 .frame(height: height + 100)
             // To the glass's own corners: a plain clip let scrolled rows out past them.
             .clipShape(.rect(cornerRadius: 32, style: .continuous))
@@ -227,8 +230,13 @@ struct NewTabView: View {
             // Up from below the screen beside the keyboard, and back down with it.
             .offset(y: shown ? panelDrag : geo.size.height)
             .onAppear {
-                panelRecedes = recedes
-                withAnimation(.smooth(duration: 0.35)) { panelUp = true }
+                if BrowserView.firstFrameShown { return risePanel() }
+                // At launch, with the keyboard: iOS is slow to bring its first one, and a panel already
+                // rising froze, then jumped. A hardware keyboard shows none.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(800))
+                    risePanel()
+                }
             }
             .animation(.smooth(duration: 0.3), value: leaving)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -237,7 +245,8 @@ struct NewTabView: View {
                     .animation(.easeOut(duration: 0.25), value: shown)
                     .contentShape(.rect)
                     .ignoresSafeArea()
-                    .onTapGesture(perform: close)
+                    // Not while a launch waits for the keyboard: a tap on the page called off a search not yet seen.
+                    .onTapGesture { if panelUp { close() } }
                     .accessibilityLabel("Close Search")
                     .accessibilityAddTraits(.isButton)
             }
@@ -253,6 +262,13 @@ struct NewTabView: View {
         // On the whole overlay, as a sheet is: VoiceOver stays out of the page behind, and the scrub closes it.
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, close)
+    }
+
+    private func risePanel() {
+        guard layout == .panel, !panelUp, !leaving else { return }
+        // Locked, the picture would be of the lock.
+        panelRecedes = recedes && !LockWindow.isShown
+        withAnimation(.smooth(duration: 0.35)) { panelUp = true }
     }
 
     private var panelField: some View {
@@ -855,7 +871,7 @@ private struct TallDetent: CustomPresentationDetent {
 }
 
 /// Reports a finger on the sheet from the moment it lands, before any drag is recognized.
-private final class SheetTouch: UIGestureRecognizer {
+final class SheetTouch: UIGestureRecognizer {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { state = .began }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { state = .changed }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { state = .ended }
@@ -1162,6 +1178,10 @@ private struct PanelRecess: UIViewRepresentable {
         guard view.progress != progress else { return }
         view.progress = progress
         if tracking { view.apply() } else { UIView.animate(springDuration: 0.4, bounce: 0, animations: view.apply) }
+        // Closing: the page may have changed under its picture, as one reloading after a launch does.
+        if progress == 0, !tracking {
+            UIView.animate(withDuration: 0.2, delay: 0.15) { view.alpha = 0 }
+        }
     }
 
     final class RecessView: UIView {

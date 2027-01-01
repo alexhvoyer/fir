@@ -59,6 +59,8 @@ struct BrowserView: View {
     @State private var settings: SettingsSheet?
     @State private var showDownloads = false
     @State private var search: NewTabView.Mode?
+    /// False until the launch has put a frame on screen: a picture of the screen taken before that is black.
+    static private(set) var firstFrameShown = false
     /// Where sheets grow out of: the bar's menu button and address capsule.
     @Namespace private var sheetSource
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -344,6 +346,13 @@ struct BrowserView: View {
             withAnimation(cardMorph) { swipeX = 0 } completion: { endTransition() }
         }
         .onAppear {
+            if !Self.firstFrameShown {
+                DispatchQueue.main.async {
+                    Self.firstFrameShown = true
+                    // Held back for a sheet opened by the launch itself.
+                    if search != nil, searchLayout == .sheet { recede() }
+                }
+            }
             browser.settleOverviewOrder()
             // The tab shown at launch is restored and still loading.
             if !browser.selected.hasPainted, let image = browser.selected.snapshot { reveal(browser.selected, showing: image) }
@@ -511,30 +520,13 @@ struct BrowserView: View {
         browser.selected.stopScrolling()
         // A start page caught mid-glide: the copy shows where it is now, and the page stops there.
         if browser.selected.url == nil { browser.selected.startPageOffset = browser.selected.liveStartPageOffset }
-        Self.hideLeavingSheet()
+        ZoomFromSource.landLeavingSheet(in: browser)
         coverView = browser.selected.liveSnapshot()
         cover = browser.selected.snapshot
         // Always: a video, a dismissed sheet or an inner scroll changes the page without moving its scroll
         // view. A page still loading keeps its saved image.
         if browser.selected.snapshot == nil || browser.selected.hasPainted { browser.selected.refreshSnapshot() }
         transitioning = true
-    }
-
-    /// A sheet still zooming back into the bar, and its glass morph, floated over the deck's switcher
-    /// until they landed. Hidden for the rest of that transition.
-    private static func hideLeavingSheet() {
-        guard let root = UIApplication.shared.connectedScenes
-            .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController,
-              let window = root.view.window else { return }
-        var controller = root
-        while let next = controller.presentedViewController, !next.isBeingDismissed { controller = next }
-        guard let leaving = controller.presentedViewController, let coordinator = leaving.transitionCoordinator
-        else { return }
-        // Whatever holds the app's own view stays: the rest is that transition's.
-        let layers = window.subviews.filter { !root.view.isDescendant(of: $0) && !controller.view.isDescendant(of: $0) }
-        // At once: the glass morph ignores an animated alpha, and the bar it replaces is gone within two frames.
-        layers.forEach { $0.isHidden = true }
-        coordinator.animate(alongsideTransition: nil) { _ in layers.forEach { $0.isHidden = false } }
     }
 
     private func endTransition() {
@@ -690,7 +682,7 @@ struct BrowserView: View {
     /// Under the search sheet the screen steps back. Not after a swipe to a new tab: that
     /// page has already slid away. Not with Reduce Motion either.
     private func recede() {
-        guard pageShown, !swipedToNewTab, !reduceMotion else { return }
+        guard Self.firstFrameShown, !LockWindow.isShown, pageShown, !swipedToNewTab, !reduceMotion else { return }
         ScreenRecess.begin()
     }
 
@@ -1157,6 +1149,9 @@ private enum TileZoom {
     /// the old tab, which came through the fade.
     private static var lift: (() -> Void)?
 
+    /// Its picture covers the window, and a closing sheet with it.
+    static var isCovering: Bool { lift != nil }
+
     static func sheetGone() {
         let action = lift
         lift = nil
@@ -1274,8 +1269,13 @@ private enum ScreenRecess {
                 snapshot.transform = transform
                 snapshot.layer.cornerRadius = radius
             } else {
-                cover.removeFromSuperview()
                 if self.cover === cover { self.cover = nil }
+                // As in `end()`, but a slide waiting for the page must not run under the cover.
+                if whenGone.isEmpty {
+                    UIView.animate(withDuration: 0.2) { cover.alpha = 0 } completion: { _ in cover.removeFromSuperview() }
+                } else {
+                    cover.removeFromSuperview()
+                }
                 gone()
             }
         }
@@ -1299,6 +1299,8 @@ private enum ScreenRecess {
             cover.removeFromSuperview()
             gone()
         }
+        // The page may have changed under its picture, as one reloading after a launch does.
+        UIView.animate(withDuration: 0.2, delay: 0.2) { cover.alpha = 0 }
         // Within a point of its place by 0.3 s: a slide waiting for the completion stood still first.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             guard !whenGone.isEmpty, leaving === cover, self.cover == nil else { return }
@@ -1510,27 +1512,151 @@ private struct FadeInPlace: ViewModifier {
 private struct ZoomFromSource: ViewModifier {
     let id: String?
     let namespace: Namespace.ID
+    @Environment(BrowserModel.self) private var browser
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         if let id, !reduceMotion {
             content.navigationTransition(.zoom(sourceID: id, in: namespace))
+                .background(ZoomSheetDrag(browser: browser))
         } else {
             content
         }
     }
+
+    /// Ends a closing sheet's morph on screen: UIKit runs it about a second more, drawing a copy of the
+    /// source cut to its old bounds, over the bar or the deck.
+    static func landLeavingSheet(in browser: BrowserModel) {
+        guard !TileZoom.isCovering, let root = UIApplication.shared.connectedScenes
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController,
+              let window = root.view.window else { return }
+        var controller = root
+        while let next = controller.presentedViewController, !next.isBeingDismissed { controller = next }
+        guard let leaving = controller.presentedViewController, let coordinator = leaving.transitionCoordinator
+        else { return }
+        // Whatever holds the app's own view stays: the rest is that transition's.
+        let layers = window.subviews.filter { !root.view.isDescendant(of: $0) && !controller.view.isDescendant(of: $0) }
+        guard layers.contains(where: { !$0.isHidden }) else { return }
+        // At once: the glass morph ignores an animated alpha, and the bar it replaces is gone within two frames.
+        layers.forEach { $0.isHidden = true }
+        browser.sheetSourceCopy += 1
+        coordinator.animate(alongsideTransition: nil) { _ in layers.forEach { $0.isHidden = false } }
+    }
+}
+
+/// Gives a finger on a zoomed sheet the standard sheet drag. The zoom's own drag closed a half-height
+/// sheet at once and shrank a tall one with its bottom cut square.
+private struct ZoomSheetDrag: UIViewControllerRepresentable {
+    let browser: BrowserModel
+
+    func makeUIViewController(context: Context) -> Controller { Controller(browser: browser) }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController, UIGestureRecognizerDelegate {
+        private let browser: BrowserModel
+        private var touch: SheetTouch?
+        /// The zoom, taken off the sheet while a finger is on it.
+        private var zoom: UIViewController.Transition?
+        private var start = CGPoint.zero
+        private var dragged = false
+
+        init(browser: BrowserModel) {
+            self.browser = browser
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        private var sheet: UIViewController {
+            var root: UIViewController = self
+            while let parent = root.parent { root = parent }
+            return root
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard touch == nil, let view = sheet.presentationController?.presentedView else { return }
+            let touch = SheetTouch(target: self, action: #selector(touched))
+            touch.cancelsTouchesInView = false
+            touch.delaysTouchesEnded = false
+            touch.delegate = self
+            view.addGestureRecognizer(touch)
+            self.touch = touch
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            guard sheet.isBeingDismissed, let coordinator = sheet.transitionCoordinator else { return }
+            if zoom != nil {
+                // Sliding away, the sheet uncovers the bar.
+                browser.sheetSourceCopy += 1
+                coordinator.animate(alongsideTransition: nil) { [weak self] context in
+                    if context.isCancelled { self?.restoreZoom() }
+                }
+            } else {
+                // On the window: the sheet no longer takes touches.
+                let finger = SheetTouch()
+                finger.cancelsTouchesInView = false
+                finger.delaysTouchesEnded = false
+                finger.delegate = self
+                view.window?.addGestureRecognizer(finger)
+                Task {
+                    // The morph looks landed by then; only its tail is left.
+                    try? await Task.sleep(for: .seconds(0.45))
+                    // A new capsule would drop a press on the old one. A bar swipe lands the sheet itself.
+                    while finger.state == .began || finger.state == .changed {
+                        try? await Task.sleep(for: .milliseconds(50))
+                    }
+                    finger.view?.removeGestureRecognizer(finger)
+                    ZoomFromSource.landLeavingSheet(in: self.browser)
+                }
+            }
+        }
+
+        /// Already going, or on its way back from a drag: the transition's end decides.
+        private func settle() {
+            if !sheet.isBeingDismissed { restoreZoom() }
+        }
+
+        private func restoreZoom() {
+            guard let zoom else { return }
+            sheet.preferredTransition = zoom
+            self.zoom = nil
+        }
+
+        @objc private func touched(_ touch: SheetTouch) {
+            let point = touch.location(in: nil)
+            switch touch.state {
+            case .began, .changed:
+                if touch.state == .began { start = point; dragged = false }
+                if hypot(point.x - start.x, point.y - start.y) > 10 { dragged = true }
+                // On every move: SwiftUI sets the zoom again when it updates the sheet.
+                guard let zoom = sheet.preferredTransition else { return }
+                self.zoom = zoom
+                sheet.preferredTransition = nil
+            case .ended, .cancelled:
+                // A tap may close the sheet, and that keeps the zoom. A drag's own end comes after this one.
+                if dragged { DispatchQueue.main.async { self.settle() } } else { settle() }
+            default: break
+            }
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
 }
 
 /// Marks the view a sheet grows out of; only the selected tab's bar, not a swipe neighbour's.
-private struct SheetSource: ViewModifier {
+struct SheetSource: ViewModifier {
     let id: String
     let namespace: Namespace.ID
-    let enabled: Bool
+    var enabled = true
+    @Environment(BrowserModel.self) private var browser
 
     func body(content: Content) -> some View {
         // Always applied, under another id when off: a branch rebuilt the capsule, glass and all, as a
         // neighbour became current.
         content.matchedTransitionSource(id: enabled ? id : "\(id).off", in: namespace)
+            .id(browser.sheetSourceCopy)
     }
 }
 

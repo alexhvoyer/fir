@@ -30,8 +30,8 @@ Tabs in a Zen workspace sync to the real account. Close tabs in tests only in Pr
 
 ## Smoke
 
-`scripts/ui-tests.sh` runs steps 1 to 6 and 8, the start-page search in the bar, Undo of a blank tab and quick grid
-closes with an early Undo, as `FirUITests`, on an erased simulator of its own with local test
+`scripts/ui-tests.sh` runs steps 1 to 6 and 8, the start-page search in the bar, Undo of a blank tab, quick grid
+closes with an early Undo and search opened by the launch, as `FirUITests`, on an erased simulator of its own with local test
 pages. `scripts/testflight.sh` runs it before every upload, then `scripts/check-strings.sh`, which stops the
 upload while any string lacks a translation: new strings reach the catalog untranslated, and testers saw them in
 English. Step 7 needs a signed-in account, so it stays a manual
@@ -56,6 +56,11 @@ timing, sync.
   stepping back, dimmed. Tapping the page, Cancel, Return or a pull down on the field closes it; a pull let go short
   springs back with the keyboard up. The panel keeps its height when its list is pulled up. A pull down from the
   list's top closes it, the page following; from a scrolled list it scrolls back first. A hardware keyboard (simulator typing) still shows the panel.
+- `sim` **(was broken)** Open Search at Launch on, last tab on a page: a cold launch shows the page, then search rises
+  with the keyboard and the page steps back. It used to stand on black. Same with the sheet on iPad. On Cancel the
+  picture fades into the reloaded page.
+- `sim` Same with Lock Fir on: after unlocking, the page is behind search, not a picture of the lock.
+- `phone` Same launch: search and keyboard rise together, with no freeze and jump part of the way.
 - `sim` **(was broken)** Intelligence Search started from the panel over the deck opens its sheet.
 - `sim` Turn the phone with the panel up: search moves into the sheet. On the side and on iPad the search sheet grows
   out of the address capsule; with Reduce Motion it slides up as a plain sheet.
@@ -90,6 +95,22 @@ timing, sync.
 - `sim` **(was broken)** Start Page mode, swipe the bar past the last tab and let go: the new tab's bar grows to full
   width as it lands, as with +. It stayed short, then jumped wide. Called off, no tab is added.
 - `sim` Page menu grows out of the menu button or the address. With Reduce Motion it slides up.
+- `sim` **(was broken)** Page menu with a large text size (Larger Text on, a middle step): a swipe up from half height
+  always raises the sheet with its list at the start; only at full height does the list scroll. Drag it down by the
+  address and the list is at its start again. It used to scroll or rise by chance. (UI test)
+- `sim` **(was broken)** Page menu at half height: drag it down slowly and back up, it follows the finger and stays open;
+  let go lower and it slides away. It used to close at the first move. (UI test)
+- `sim` **(was broken)** Page menu raised to the top: dragged down, its bottom corners stay round. They were cut square.
+  The same for Settings.
+- `sim` **(was broken)** Tap the page menu shut and swipe the bar sideways at once: the address moves with both ends
+  whole and never blinks. After a drag shut it is there as soon as the menu uncovers it.
+- `sim` Settings with a page open in it: the swipe from the left edge goes back one page, it does not close Settings.
+- `sim` Page menu on iPad and on an iPhone on its side: the list scrolls to its last row.
+- `sim` Page menu raised on the Duo with a large text size, then the Duo opened or closed: the list still scrolls to its
+  last row on the other screen.
+- `sim` **(was broken)** Rows go under every header the same way, blurred with a thin line, as in iOS Settings: the page
+  menu at full height, its Extensions page, Settings, the search sheet, and the search panel above its field. Check
+  light and dark. The page menu's rows used to show through the address.
 - `sim` iPhone Duo outer screen, Full-Width Pages on: en.m.wikipedia.org's search and account buttons sit left of the
   camera pill and open; the header's background and the article stay full width. m.youtube.com's Sign in shows as its
   icon left of the pill; ebay.com's camera and search buttons sit left of it. Same on the open inner screen, where

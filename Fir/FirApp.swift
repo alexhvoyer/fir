@@ -33,9 +33,9 @@ struct FirApp: App {
         // Rust components (NSS, HTTP) must be initialized before any FxA or sync call.
         MozillaAppServices.initialize()
         DataProtection.upgradeExistingFiles()
-        // A media app's session: page audio keeps playing in the background and when silenced by
-        // the ring switch, as in Safari, and video can go picture in picture.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        // Page audio plays on in the background and past the ring switch, as in Safari, and video can go
+        // picture in picture. Off the main thread, where it held up the launch.
+        Task.detached { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback) }
         Viaduct.shared.initialize(userAgent: "Fir-iOS-FxA/0.1")
         // Installs from before onboarding existed already have tabs; only a fresh one gets it.
         // A lone blank tab may just be someone who left onboarding halfway.

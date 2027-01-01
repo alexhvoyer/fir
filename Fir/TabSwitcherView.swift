@@ -754,7 +754,7 @@ struct TabSwitcherView: View {
             }
             .font(.title3)
             .foregroundStyle(.primary)
-            .matchedTransitionSource(id: "settings", in: sheetSource)
+            .modifier(SheetSource(id: "settings", namespace: sheetSource))
     }
 
     private var canUnloadOthers: Bool {
