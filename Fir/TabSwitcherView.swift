@@ -48,6 +48,8 @@ struct TabSwitcherView: View {
     /// A page is growing out of its card: the deck stays put, as in Safari, and centres on the
     /// selected tab only once the page covers it.
     var holdsPosition = false
+    /// Bumped as a page starts back to the overview.
+    var returns = 0
     /// Reports what the bottom bar shows, for the page's bar to turn into.
     var onBar: (OverviewBar) -> Void = { _ in }
 
@@ -62,6 +64,10 @@ struct TabSwitcherView: View {
     @State private var pullOpens = 0
     /// A card swiped up past the point where letting go closes it: a double pulse, then the ticks stop.
     @State private var closeArmed = false
+    /// Drops when a deck drag ends or the system takes it away.
+    @GestureState private var deckTouched = false
+    /// How far the finger went before its drag was let hold a card.
+    @State private var dragSkipped = CGSize.zero
     /// How many tick spacings a card swiped up has travelled; each step is felt, so the swipe has texture.
     @State private var closeStep = 0
     private static let closeDistance: CGFloat = 120
@@ -89,7 +95,8 @@ struct TabSwitcherView: View {
         GeometryReader { geo in
             let items = switcherItems
             // Never Private as the fallback: it put that page, or its Face ID, in place of the real one.
-            let selected = items.firstIndex { $0.id == selectionID } ?? 1
+            // Private can be all there is for a moment, as on a sign-out.
+            let selected = items.firstIndex { $0.id == selectionID } ?? min(1, items.count - 1)
             // Workspaces sit side by side, as in Safari: the switcher's drag slides them under the finger.
             SpacePager(index: scrub ?? CGFloat(selected), ids: items.map(\.id), width: geo.size.width,
                        bleed: carouselEdges.isEmpty ? 0 : max(geo.safeAreaInsets.leading, geo.safeAreaInsets.trailing)) { id in
@@ -147,7 +154,13 @@ struct TabSwitcherView: View {
         .onAppear { centerSelected() }
         // The page sits on top of the deck; keep its card centered so it shrinks onto it.
         .onChange(of: browser.selectedID) { if !holdsPosition { centerSelected() } }
-        .onChange(of: holdsPosition) { if !holdsPosition { centerSelected() } }
+        .onChange(of: holdsPosition) {
+            guard !holdsPosition else { return }
+            // A card pulled down to open, dropped back once the page covers the deck: at once, the page grew
+            // from the card's old place.
+            scroll.lift = 0
+            centerSelected()
+        }
         // Another workspace's deck arrives already in place; a closed card's neighbours slide over.
         .onChange(of: browser.space) {
             centerSelected(animated: false)
@@ -555,9 +568,10 @@ struct TabSwitcherView: View {
                 folderFor = tab
             },
             close: { tab in
+                let inFront = deckLayout.slot[tab.id] == focusedSlot
                 withAnimation(.smooth(duration: 0.35)) {
                     browser.close(tab, inPlace: true)
-                    scroll.progress = max(0, min(scroll.progress.rounded(), CGFloat(deckLayout.count - 1)))
+                    settleAfterClosing(inFront: inFront)
                 }
             }
         )
@@ -592,8 +606,12 @@ struct TabSwitcherView: View {
     private func deckGesture(step: CGFloat, size: CGSize, card: CGFloat, tuck: CGFloat) -> some Gesture {
         let height = size.height
         return DragGesture(minimumDistance: 8)
+            .updating($deckTouched) { _, touched, _ in touched = true }
             .onChanged { value in
-                if closingCard { return }
+                // Its travel while the last card still flies off is not the next card's: taken whole, that one jumped.
+                if closingCard { return dragSkipped = value.translation }
+                let travel = CGSize(width: value.translation.width - dragSkipped.width,
+                                    height: value.translation.height - dragSkipped.height)
                 if dragAxis == nil {
                     CardMenuHost.finishLanding()
                     dragAxis = abs(value.translation.width) > abs(value.translation.height) ? .horizontal : .vertical
@@ -603,9 +621,9 @@ struct TabSwitcherView: View {
                     }
                 }
                 if dragAxis == .horizontal, let origin = dragOrigin {
-                    scroll.progress = rubberBand(origin - value.translation.width / step)
+                    scroll.progress = rubberBand(origin - travel.width / step)
                 } else {
-                    scroll.lift = value.translation.height
+                    scroll.lift = travel.height
                     let past = scroll.lift < -Self.closeDistance
                     let step = past ? closeStep : max(0, Int(-scroll.lift / Self.tickSpacing))
                     if past != closeArmed || step != closeStep, deckLayout.stacks[liftSlot ?? focusedSlot] == nil {
@@ -615,16 +633,19 @@ struct TabSwitcherView: View {
                 }
             }
             .onEnded { value in
-                if closingCard { return }
+                let skipped = dragSkipped
+                dragSkipped = .zero
+                // Over before the last card had gone: it never took hold of a card.
+                if closingCard || dragAxis == nil { return }
                 defer { dragAxis = nil; dragOrigin = nil; closeStep = 0; closeArmed = false }
                 if dragAxis == .horizontal, let origin = dragOrigin {
-                    let predicted = origin - value.predictedEndTranslation.width / step
+                    let predicted = origin - (value.predictedEndTranslation.width - skipped.width) / step
                     let target = min(max(predicted.rounded(), 0), CGFloat(deckLayout.count - 1))
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { scroll.progress = target }
                     return
                 }
-                let dy = value.translation.height
-                let predicted = value.predictedEndTranslation.height
+                let dy = value.translation.height - skipped.height
+                let predicted = value.predictedEndTranslation.height - skipped.height
                 // A long drag flicked back the other way is called off; a jitter before a flick isn't.
                 let up = dy < -Self.closeDistance, down = dy > 90
                 let slot = liftSlot ?? focusedSlot
@@ -636,6 +657,21 @@ struct TabSwitcherView: View {
                     withAnimation(.snappy) { scroll.lift = 0 }
                 }
             }
+    }
+
+    /// The system took the touch, for its home swipe or a call: that never reaches onEnded, and the card hung half
+    /// lifted while the next drag still held it.
+    private func cancelDeckDrag() {
+        dragSkipped = .zero
+        guard dragAxis != nil else { return }
+        dragAxis = nil
+        dragOrigin = nil
+        closeStep = 0
+        closeArmed = false
+        withAnimation(.snappy) {
+            scroll.lift = 0
+            scroll.progress = CGFloat(max(0, focusedSlot))
+        }
     }
 
     /// The topmost card under `x`, placed as the deck draws it; the front one if none is.
@@ -669,17 +705,20 @@ struct TabSwitcherView: View {
         }
         browser.select(layout.first[slot])
         onOpen()
-        // Dropped back once the page covers the deck: at once, the page grew from the card's old place.
-        Task {
-            try? await Task.sleep(for: .milliseconds(600))
-            withAnimation(nil) { scroll.lift = 0 }
-        }
+    }
+
+    /// The front card's neighbour takes its place. Behind it the slot onChange keeps the front card in front: clamped
+    /// here first, the last one lost its place to the card before it.
+    private func settleAfterClosing(inFront: Bool) {
+        guard inFront else { return }
+        scroll.progress = max(0, min(scroll.progress.rounded(), CGFloat(deckLayout.count - 1)))
     }
 
     private func close(_ slot: Int, height: CGFloat, velocity: CGFloat) {
         let layout = deckLayout
         guard layout.first.indices.contains(slot) else { return }
         let tab = layout.first[slot]
+        let inFront = slot == focusedSlot
         closingCard = true
         // On at the flick's speed: an ease-in from rest stopped the card where the finger let go.
         let distance = -height - scroll.lift
@@ -691,8 +730,7 @@ struct TabSwitcherView: View {
             withAnimation(.smooth(duration: 0.35)) {
                 browser.close(tab, inPlace: true)
                 scroll.lift = 0
-                // The slot onChange then keeps the front card in front when an earlier one goes.
-                scroll.progress = max(0, min(scroll.progress.rounded(), CGFloat(deckLayout.count - 1)))
+                settleAfterClosing(inFront: inFront)
             }
             closingCard = false
         }
@@ -734,6 +772,8 @@ struct TabSwitcherView: View {
         .padding(.horizontal, 20)
         // Here, not on the body: the top bar is always on screen, and the body's chain was too long to type-check.
         .onAppear { showsMoreButton = hasMoreMenu }
+        .onChange(of: deckTouched) { if !deckTouched { cancelDeckDrag() } }
+        .onChange(of: returns) { scroll.lift = 0 }
         .onChange(of: scrub == nil) { _, still in if !still { CardMenuHost.finishLanding() } }
         .onChange(of: hasMoreMenu) { _, has in
             // Under a page the menu just closed is that page's, and its button stays.
@@ -1230,7 +1270,7 @@ struct PinGrid: View {
                         if let title = removeTitle?(item.id) {
                             Button(title, systemImage: removeSymbol ?? (pinnedIDs.contains(item.id) ? "pin.slash" : "star.slash"),
                                    role: .destructive) {
-                                if let onRemove { onRemove(item.id) } else { Task { await account.removeFromZen(item.id) } }
+                                if let onRemove { onRemove(item.id) } else { Task { if !(await account.removeFromZen(item.id)) { ActionFeedback.failed() } } }
                             }
                         }
                     }
@@ -1273,7 +1313,7 @@ private struct SpacePager<Page: View>: View, Animatable {
 /// Spares the hidden deck a re-render on every touch of a bar lift or tab swipe.
 extension TabSwitcherView: Equatable {
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.hiddenTab == b.hiddenTab && a.coveredTabs == b.coveredTabs && a.holdsPosition == b.holdsPosition
+        a.hiddenTab == b.hiddenTab && a.coveredTabs == b.coveredTabs && a.holdsPosition == b.holdsPosition && a.returns == b.returns
             && a.railWidth == b.railWidth && a.underColumn == b.underColumn
     }
 }
@@ -1390,7 +1430,12 @@ private struct DeckBackdrop: View {
             .compositingGroup()
     }
 
-    nonisolated(unsafe) private static let cache = NSCache<UIImage, UIImage>()
+    /// A few: a full-size picture stays alive as the key, and each visit to a page makes a new one.
+    nonisolated(unsafe) private static let cache = {
+        let cache = NSCache<UIImage, UIImage>()
+        cache.countLimit = 4
+        return cache
+    }()
     nonisolated private static let context = CIContext()
 
     @concurrent nonisolated private static func blurred(_ image: UIImage) async -> UIImage? {

@@ -170,7 +170,7 @@ final class IntelligenceSearch {
                 }
                 guard running > 0, let (id, page) = await group.next() else { break }
                 running -= 1
-                // Closed sheet: the loads still run out, but nothing more is read from them.
+                // Closed sheet: nothing more is read.
                 guard !Task.isCancelled else { continue }
                 await accept(page, as: id, images: images)
             }
@@ -327,29 +327,54 @@ final class IntelligenceSearch {
 
     typealias Page = (url: URL, title: String, text: String, image: URL?)
 
+    /// What `work` gives, or nil once the time is up or the task is cancelled, without waiting for `work` to end.
+    static func within<T: Sendable>(_ limit: Duration, _ work: @escaping @MainActor () async -> T?) async -> T? {
+        let (answers, feed) = AsyncStream.makeStream(of: T?.self)
+        let working = Task { feed.yield(await work()) }
+        let timer = Task {
+            try? await Task.sleep(for: limit)
+            feed.yield(nil)
+        }
+        defer {
+            working.cancel()
+            timer.cancel()
+        }
+        for await answer in answers { return answer }
+        return nil
+    }
+
     private static func read(_ url: URL) async -> Page? {
         let loader = HiddenPageLoader()
+        // The load's own five seconds, then a click-through and the reading. A page busy in its own script never answers.
+        let page = await within(.seconds(8)) { await contents(of: url, in: loader) }
+        loader.close()
+        return page
+    }
+
+    private static func contents(of url: URL, in loader: HiddenPageLoader) async -> Page? {
         await loader.load(url)
         guard !Task.isCancelled else { return nil }
         // A click-through page may send the browser on only after it has loaded.
-        for _ in 0..<7 where loader.webView.url.map(isRedirect) ?? false {
+        for _ in 0..<7 where loader.webView?.url.map(isRedirect) ?? false {
             try? await Task.sleep(for: .milliseconds(300))
         }
-        var found = await article(in: loader.webView)
+        var found = await article(in: loader)
         // Parsed isn't always written: a page that fills its text in with scripts gets the rest of the time.
         if found == nil, await loader.finishLoading() {
-            found = await article(in: loader.webView)
+            found = await article(in: loader)
         }
         guard let (article, text) = found else { return nil }
         let finalURL = article.url
         let title = article.title.isEmpty ? finalURL.host() ?? finalURL.absoluteString : article.title
         let script = "document.querySelector('meta[property=\"og:image\"]')?.content"
-        let image = (try? await loader.webView.evaluateJavaScript(script)) as? String
+        let image = (try? await loader.webView?.evaluateJavaScript(script)) as? String
         return (finalURL, title, text, image.flatMap { URL(string: $0, relativeTo: finalURL)?.absoluteURL }.flatMap { $0.scheme == "https" ? $0 : nil })
     }
 
     /// The page's article and its text, when there's enough of it to answer from.
-    private static func article(in webView: WKWebView) async -> (ReaderArticle, String)? {
+    private static func article(in loader: HiddenPageLoader) async -> (ReaderArticle, String)? {
+        // Asked first: extracting holds the web view, so a stuck page could then not be closed.
+        guard await loader.readyState() != nil, let webView = loader.webView else { return nil }
         // The article's own address: webView.url can be a page that hasn't replaced this one yet.
         guard let article = await ReaderArticle.extract(from: webView), !isRedirect(article.url) else { return nil }
         let text = article.text.replacing(/\s+/, with: " ")
@@ -433,7 +458,8 @@ final class IntelligenceSearch {
 /// Loads one page off screen with no cookies of the user's and nothing kept, within a time limit.
 @MainActor
 private final class HiddenPageLoader: NSObject, WKNavigationDelegate, WKUIDelegate {
-    let webView: WKWebView
+    /// Nil once closed.
+    private(set) var webView: WKWebView?
     private var committed = false
     private var finished = false
     /// Ads and trackers can hold back the end of a load long after the text is there.
@@ -443,11 +469,18 @@ private final class HiddenPageLoader: NSObject, WKNavigationDelegate, WKUIDelega
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.applicationNameForUserAgent = BrowserTab.userAgentSuffix
-        webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 402, height: 874), configuration: config)
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 402, height: 874), configuration: config)
+        self.webView = webView
         super.init()
         ContentBlocker.shared.attach(webView)
         webView.navigationDelegate = self
         webView.uiDelegate = self
+    }
+
+    /// Ends the page with its web view: nothing else stops a page's own script.
+    func close() {
+        webView?.stopLoading()
+        webView = nil
     }
 
     /// Off screen and unseen: with no delegate, WebKit would put its camera or microphone prompt up for it.
@@ -457,7 +490,7 @@ private final class HiddenPageLoader: NSObject, WKNavigationDelegate, WKUIDelega
     /// Returns once the page's document is parsed, usually well before the load ends.
     func load(_ url: URL) async {
         deadline = .now + .seconds(5)
-        webView.load(URLRequest(url: url))
+        webView?.load(URLRequest(url: url))
         while !finished, !Task.isCancelled, ContinuousClock.now < deadline, await !isParsed() {
             try? await Task.sleep(for: .milliseconds(150))
         }
@@ -476,8 +509,19 @@ private final class HiddenPageLoader: NSObject, WKNavigationDelegate, WKUIDelega
     /// Before the new page commits, readyState is the blank page's, which is already complete.
     private func isParsed() async -> Bool {
         guard committed else { return false }
-        let state = try? await webView.callAsyncJavaScript("return document.readyState", contentWorld: .defaultClient) as? String
+        let state = await readyState()
         return state == "interactive" || state == "complete"
+    }
+
+    /// Nil when the page is closed before it answers. With a completion handler: awaiting the script would hold
+    /// the web view, and a stuck page could then not be closed.
+    func readyState() async -> String? {
+        await withCheckedContinuation { continuation in
+            guard let webView else { return continuation.resume(returning: nil) }
+            webView.callAsyncJavaScript("return document.readyState", in: nil, in: .defaultClient) { result in
+                continuation.resume(returning: (try? result.get()) as? String)
+            }
+        }
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {

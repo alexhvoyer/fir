@@ -210,7 +210,8 @@ struct SyncOrbit: View {
                         .background(site.colour.gradient, in: .rect(cornerRadius: 11, style: .continuous))
                         .scaleEffect(appeared ? 1 : 0.4)
                         .opacity(appeared ? 1 : 0)
-                        .animation(.spring(duration: 0.45, bounce: 0.35).delay(Double(index) * 0.03), value: appeared)
+                        .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.35).delay(Double(index) * 0.03),
+                                   value: appeared)
                         .offset(x: cos(angle) * 95, y: sin(angle) * 95)
                 }
                 ForEach(Self.chips.indices, id: \.self) { index in
@@ -224,7 +225,7 @@ struct SyncOrbit: View {
                         .rotationEffect(.degrees(chip.tilt))
                         .offset(x: chip.x, y: chip.y + 4 * sin(time * 1.1 + Double(index) * 2))
                         .opacity(appeared ? 1 : 0)
-                        .animation(.easeOut(duration: 0.4).delay(0.2), value: appeared)
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.4).delay(0.2), value: appeared)
                 }
             }
         }
@@ -239,9 +240,11 @@ struct GestureDemo: View {
     private static let pages: [(colour: Color, symbol: String)] = [
         (Palette.pine, "leaf.fill"), (Palette.teal, "drop.fill"), (Color(light: 0xB8914A, dark: 0xCFA866), "sun.max.fill"),
     ]
+    private static let settle = Animation.smooth(duration: 0.35)
     @State private var index = 0
     @State private var deck = false
-    @State private var drag = CGSize.zero
+    /// Gesture state: a drag the system takes away gets no `onEnded`, and the card stayed pushed aside.
+    @GestureState(resetTransaction: Transaction(animation: Self.settle)) private var dragX: CGFloat = 0
     @State private var finger: CGPoint?
     @State private var touched = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -253,7 +256,7 @@ struct GestureDemo: View {
             ForEach(Self.pages.indices, id: \.self) { page in
                 card(page)
                     .scaleEffect(deck ? 0.62 : 1)
-                    .offset(x: CGFloat(page - index) * (deck ? Self.width * 0.68 : Self.width + 8) + drag.width,
+                    .offset(x: CGFloat(page - index) * (deck ? Self.width * 0.68 : Self.width + 8) + dragX,
                             y: deck ? -18 : 0)
                     .onTapGesture { if deck { touch(); withAnimation(.smooth(duration: 0.35)) { index = page; deck = false } } }
             }
@@ -317,15 +320,14 @@ struct GestureDemo: View {
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                touch()
+            .updating($dragX) { value, dragX, _ in
                 let t = value.translation
-                if abs(t.width) > abs(t.height) { drag = CGSize(width: t.width, height: 0) }
+                if abs(t.width) > abs(t.height) { dragX = t.width }
             }
+            .onChanged { _ in touch() }
             .onEnded { value in
                 let t = value.predictedEndTranslation
-                withAnimation(.smooth(duration: 0.35)) {
-                    drag = .zero
+                withAnimation(Self.settle) {
                     if !deck, t.height < -60, abs(t.height) > abs(t.width) {
                         deck = true
                     } else if deck, t.height > 60, abs(t.height) > abs(t.width) {

@@ -59,7 +59,7 @@ Fir MUST NOT offer a bookmark action for a private tab, because private browsing
 - **THEN** neither the page sheet nor the card menu offers to bookmark it
 
 ### Requirement: Sign-out never wipes bookmarks during a sync
-On sign-out Fir MUST wait for a running sync to finish, then wipe local bookmarks, history and passwords, then disconnect sync; the account and Zen keep their bookmarks.
+On sign-out Fir MUST wait for a running sync to finish, then wipe local bookmarks, history and passwords, then disconnect sync; the account and Zen keep their bookmarks. This holds also when the wipe finishes at a later launch.
 
 Rejected: wiping while a sync runs, because the running sync still holds its token and the bookmarks engine would upload every deletion to the account.
 

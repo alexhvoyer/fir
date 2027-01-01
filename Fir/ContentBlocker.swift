@@ -99,19 +99,24 @@ final class ContentBlocker {
     }
 
     private(set) var state = State.off
-    /// Why the last update of the lists left some out, if it did.
-    private(set) var lastFailure: String?
+    /// Why some of the catalog's lists aren't up to date or in force; an added list says so in its own row.
+    var lastFailure: String? { FilterList.Group.allCases.lazy.compactMap { self.unitFailures[$0.rawValue] }.first }
     private(set) var updated: Date?
     private(set) var selection: Set<String>
     /// Lists the user added by address, in the order added.
     private(set) var addedLists: [FilterList]
-    /// Rules compiled and the last error, by unit, to show beside each added list.
+    /// Rules compiled and the last error, by unit.
     private(set) var unitRules: [String: Int] = [:]
     private(set) var unitFailures: [String: String] = [:]
     @ObservationIgnored private var ruleLists: [String: (list: WKContentRuleList, rules: Int)] = [:]
     @ObservationIgnored private let webViews = NSHashTable<WKWebView>.weakObjects()
     /// Rebuilds run one at a time, so quick toggles can't race to the store.
     @ObservationIgnored private var work: Task<Void, Never>?
+    /// Units with a chosen list that never arrived: after a first launch offline, nothing was blocked until a relaunch.
+    @ObservationIgnored private var unreached: Set<String> = []
+    @ObservationIgnored private var retried = Date.distantPast
+    /// The added list whose build closed Fir last time, until its row can say so.
+    @ObservationIgnored private var crashed: String?
 
     private static let updatedKey = "contentBlockerUpdated"
     private static let selectionKey = "filterLists"
@@ -122,6 +127,7 @@ final class ContentBlocker {
     /// Above EasyList's lines several times over, yet bounded in memory.
     private static let lineLimit = 400_000
     private static let buildingKey = "contentBlockerBuilding"
+    nonisolated private static let week: TimeInterval = 7 * 24 * 3600
 
     /// Lines as the converter splits them: LF, CRLF and a lone CR each end one.
     private static func lineCount(_ text: String) -> Int {
@@ -143,6 +149,37 @@ final class ContentBlocker {
             receiver.continuation = continuation
             session.dataTask(with: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)).resume()
         }
+    }
+
+    /// Fetches a list and keeps its text, so a switch in Filter Lists needs no network.
+    private static func fetch(_ list: FilterList) async throws -> String {
+        let (data, response) = try await download(list.url)
+        let text = String(decoding: data, as: UTF8.self)
+        // A captive portal or a rate-limited host answers with a web page; compiled, it replaced the rules.
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              !text.prefix(512).lowercased().contains("<html") else { throw BlockerError.notAList }
+        // Each line becomes a rule held in memory before the rule limit is checked.
+        if list.group == .added, lineCount(text) > lineLimit { throw BlockerError.tooLarge }
+        let file = textFile(list)
+        await Task.detached(priority: .utility) {
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: file, options: .atomic)
+        }.value
+        return text
+    }
+
+    /// The last download, unless iOS cleared the caches; recent while it is under a week old.
+    private static func savedText(_ list: FilterList) async -> (text: String, isRecent: Bool)? {
+        let file = textFile(list)
+        return await Task.detached(priority: .utility) {
+            guard let data = try? Data(contentsOf: file) else { return nil }
+            let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            return (String(decoding: data, as: UTF8.self), (date ?? .distantPast).timeIntervalSinceNow > -week)
+        }.value
+    }
+
+    private static func textFile(_ list: FilterList) -> URL {
+        URL.cachesDirectory.appending(path: "FilterLists/\(list.id).txt")
     }
 
     private struct Added: Codable {
@@ -173,13 +210,19 @@ final class ContentBlocker {
             selection = initial
             defaults.set(Array(initial), forKey: Self.selectionKey)
         }
+        // Read once: turning blocking off and on starts again, and a build running then is no crash.
+        crashed = defaults.string(forKey: Self.buildingKey)
+        if let crashed {
+            defaults.removeObject(forKey: Self.buildingKey)
+            for list in addedLists where list.unit == crashed { selection.remove(list.id) }
+            defaults.set(Array(selection), forKey: Self.selectionKey)
+        }
     }
 
-    /// Every web view registers on creation, so turning blocking on or off reaches open tabs too. A page's
-    /// popup shares its opener's content controller, which already has the rules.
-    func attach(_ webView: WKWebView, addRules: Bool = true) {
+    /// Every web view registers on creation, so turning blocking on or off reaches open tabs too.
+    func attach(_ webView: WKWebView) {
         webViews.add(webView)
-        guard addRules, isEnabled else { return }
+        guard isEnabled else { return }
         for (list, _) in ruleLists.values { webView.configuration.userContentController.add(list) }
         webView.configuration.userContentController.addUserScript(Self.layoutFixes)
     }
@@ -200,25 +243,23 @@ final class ContentBlocker {
             try? await WKContentRuleListStore.default().removeContentRuleList(forIdentifier: "zentabs-blocklist")
             for key in [Self.legacySourcesKey, "contentBlockerRules"] { defaults.removeObject(forKey: key) }
         }
-        let crashed = defaults.string(forKey: Self.buildingKey)
-        if let crashed {
-            defaults.removeObject(forKey: Self.buildingKey)
-            for list in addedLists where list.unit == crashed { selection.remove(list.id) }
-            defaults.set(Array(selection), forKey: Self.selectionKey)
-        }
         guard isEnabled else { state = .off; return }
-        updated = UserDefaults.standard.object(forKey: Self.updatedKey) as? Date
-        let fresh = updated.map { $0.timeIntervalSinceNow > -7 * 24 * 3600 } ?? false
+        updated = defaults.object(forKey: Self.updatedKey) as? Date
+        let stale = updated.map { $0.timeIntervalSinceNow < -Self.week } ?? false
         // Cached rules first: a weekly refresh mustn't leave pages unblocked while it downloads.
-        await run { await self.rebuild(self.allUnits, fetch: self.updated == nil) }
+        await run { await self.rebuild(self.allUnits, reusing: self.updated == nil ? .nothing : .rules) }
         // After the rebuild, which clears the failures of lists that are off.
         if let crashed { unitFailures[crashed] = BlockerError.closedFir.localizedDescription }
-        if updated != nil, !fresh { await update() }
+        crashed = nil
+        if stale { return await update() }
+        // Rules an earlier Fir converted block until the new ones are ready.
+        let outdated = allUnits.filter { ruleLists[$0] != nil && defaults.integer(forKey: Self.converterKey($0)) != FilterListConverter.version }
+        if !outdated.isEmpty { await run { await self.rebuild(outdated, reusing: .texts) } }
     }
 
     /// Fetches every chosen list again.
     func update() async {
-        await run { await self.rebuild(self.allUnits, fetch: true) }
+        await run { await self.rebuild(self.allUnits, reusing: .nothing) }
     }
 
     func isSelected(_ list: FilterList) -> Bool { selection.contains(list.id) }
@@ -228,7 +269,7 @@ final class ContentBlocker {
         if selected { selection.insert(list.id) } else { selection.remove(list.id) }
         UserDefaults.standard.set(Array(selection), forKey: Self.selectionKey)
         guard isEnabled else { return }
-        await run { await self.rebuild([list.unit], fetch: false) }
+        await run { await self.rebuild([list.unit], reusing: .rules) }
     }
 
     enum AddError: LocalizedError {
@@ -255,16 +296,17 @@ final class ContentBlocker {
         selection.insert(list.id)
         UserDefaults.standard.set(Array(selection), forKey: Self.selectionKey)
         guard isEnabled else { return }
-        await run { await self.rebuild([list.unit], fetch: true) }
+        await run { await self.rebuild([list.unit], reusing: .nothing) }
     }
 
     func removeList(_ list: FilterList) async {
         addedLists.removeAll { $0.id == list.id }
         saveAdded()
+        try? FileManager.default.removeItem(at: Self.textFile(list))
         selection.remove(list.id)
         UserDefaults.standard.set(Array(selection), forKey: Self.selectionKey)
         // With no lists left, rebuilding the unit deletes its compiled rules.
-        await run { await self.rebuild([list.unit], fetch: false) }
+        await run { await self.rebuild([list.unit], reusing: .rules) }
     }
 
     /// Hosts ignore case, and a trailing slash names the same file.
@@ -315,10 +357,20 @@ final class ContentBlocker {
 
     /// Turns blocking off for one web view while it shows a site the user exempted, and back on after.
     func setBlocking(_ enabled: Bool, for webView: WKWebView) {
-        guard isEnabled, !ruleLists.isEmpty else { return }
+        guard isEnabled else { return }
+        retryUnreached()
+        guard !ruleLists.isEmpty else { return }
         let controller = webView.configuration.userContentController
         controller.removeAllContentRuleLists()
         if enabled { for (list, _) in ruleLists.values { controller.add(list) } }
+    }
+
+    /// On a page load, as the network may be back; at most once a minute, or a dead host would be asked at each page.
+    private func retryUnreached() {
+        guard !unreached.isEmpty, retried.timeIntervalSinceNow < -60 else { return }
+        retried = .now
+        let units = allUnits.filter(unreached.contains)
+        Task { await run { await self.rebuild(units, reusing: .texts) } }
     }
 
     private func run(_ job: @escaping @MainActor () async -> Void) async {
@@ -331,92 +383,106 @@ final class ContentBlocker {
         await next.value
     }
 
-    /// Compiles each group from its chosen lists, reusing WebKit's cached copy when the lists are the same
-    /// and `fetch` is off. A group whose lists can't be fetched keeps its cached rules.
-    private func rebuild(_ units: [String], fetch: Bool) async {
-        if ruleLists.isEmpty || fetch { state = .loading }
+    /// What a rebuild may keep: WebKit's compiled rules when the lists are the same, or the recent downloads.
+    private enum Reuse { case rules, texts, nothing }
+
+    private static func sourcesKey(_ unit: String) -> String { "contentBlockerSources.\(unit)" }
+    private static func rulesKey(_ unit: String) -> String { "\(sourcesKey(unit)).rules" }
+    private static func converterKey(_ unit: String) -> String { "\(sourcesKey(unit)).converter" }
+
+    private func chosen(in unit: String) -> [FilterList] { allLists.filter { $0.unit == unit && selection.contains($0.id) } }
+
+    /// Compiles each group from its chosen lists. A list that can't be fetched counts with its last download;
+    /// without one, a group that has rules keeps them.
+    private func rebuild(_ units: [String], reusing: Reuse) async {
+        if ruleLists.isEmpty || reusing == .nothing { state = .loading }
         let store = WKContentRuleListStore.default()!
+        let defaults = UserDefaults.standard
         var failure: String?
         var fetched = false
         for unit in units {
-            let lists = allLists.filter { $0.unit == unit && selection.contains($0.id) }
+            let lists = chosen(in: unit)
             // The app's first name; a new one would recompile every list and orphan the old ones.
             let identifier = "zentabs-\(unit)"
-            let sourcesKey = "contentBlockerSources.\(unit)"
             let sourcesID = lists.map(\.id).joined(separator: " ")
+            unreached.remove(unit)
             guard !lists.isEmpty else {
                 ruleLists[unit] = nil
                 unitRules[unit] = nil
                 unitFailures[unit] = nil
                 try? await store.removeContentRuleList(forIdentifier: identifier)
-                UserDefaults.standard.removeObject(forKey: sourcesKey)
-                UserDefaults.standard.removeObject(forKey: "\(sourcesKey).rules")
+                for key in [Self.sourcesKey(unit), Self.rulesKey(unit), Self.converterKey(unit)] { defaults.removeObject(forKey: key) }
                 continue
             }
-            let defaults = UserDefaults.standard
-            if !fetch, defaults.string(forKey: sourcesKey) == sourcesID,
+            if reusing == .rules, defaults.string(forKey: Self.sourcesKey(unit)) == sourcesID,
                let cached = try? await store.contentRuleList(forIdentifier: identifier) {
-                ruleLists[unit] = (cached, defaults.integer(forKey: "\(sourcesKey).rules"))
+                ruleLists[unit] = (cached, defaults.integer(forKey: Self.rulesKey(unit)))
                 unitRules[unit] = ruleLists[unit]?.rules
+                unitFailures[unit] = nil
                 continue
             }
-            // Cleared when done: still set at launch, building this list closed Fir, so it is turned off.
-            if unit.hasPrefix("added-") { defaults.set(unit, forKey: Self.buildingKey) }
-            defer { defaults.removeObject(forKey: Self.buildingKey) }
             do {
                 var texts: [String] = []
                 var missed: (any Error)?
+                var downloads = 0
                 for list in lists {
+                    let saved = await Self.savedText(list)
+                    if reusing != .nothing, let saved, saved.isRecent {
+                        texts.append(saved.text)
+                        continue
+                    }
                     do {
-                        let (data, response) = try await Self.download(list.url)
-                        let text = String(decoding: data, as: UTF8.self)
-                        // A captive portal or a rate-limited host answers with a web page; compiled, it replaced the rules.
-                        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-                              !text.prefix(512).lowercased().contains("<html") else { throw BlockerError.notAList }
-                        // Each line becomes a rule held in memory before the rule limit is checked.
-                        if list.group == .added, Self.lineCount(text) > Self.lineLimit {
-                            throw BlockerError.tooLarge
-                        }
+                        let text = try await Self.fetch(list)
                         texts.append(text)
+                        downloads += 1
                         if list.group == .added { rename(list, from: text) }
                     } catch {
                         missed = error
+                        if let saved { texts.append(saved.text) }
                     }
                 }
-                let hasRules = ruleLists[unit] != nil
-                if let missed, hasRules || texts.isEmpty { throw missed }
+                let isComplete = texts.count == lists.count
+                if !isComplete { unreached.insert(unit) }
+                // Nothing new to compile, or a list would drop out of the rules in force.
+                let isPointless = !isComplete || (reusing == .nothing && downloads == 0)
+                if let missed, texts.isEmpty || (ruleLists[unit] != nil && isPointless) { throw missed }
+                // Cleared when done: still set at launch, building this list closed Fir, so it is turned off.
+                if unit.hasPrefix("added-") { defaults.set(unit, forKey: Self.buildingKey) }
+                defer { defaults.removeObject(forKey: Self.buildingKey) }
                 let (list, count) = try await Self.compile(texts, identifier: identifier)
                 ruleLists[unit] = (list, count)
                 unitRules[unit] = count
-                unitFailures[unit] = nil
-                if let missed {
-                    // Better some rules than none. No sources saved, so the next launch fetches the rest.
-                    failure = missed.localizedDescription
+                failure = missed?.localizedDescription ?? failure
+                unitFailures[unit] = missed?.localizedDescription
+                // Better some rules than none. No sources saved, so the next launch fetches the rest.
+                guard isComplete else {
+                    defaults.removeObject(forKey: Self.sourcesKey(unit))
                     continue
                 }
-                defaults.set(sourcesID, forKey: sourcesKey)
-                defaults.set(count, forKey: "\(sourcesKey).rules")
-                fetched = true
+                defaults.set(sourcesID, forKey: Self.sourcesKey(unit))
+                defaults.set(count, forKey: Self.rulesKey(unit))
+                defaults.set(FilterListConverter.version, forKey: Self.converterKey(unit))
+                if downloads == lists.count { fetched = true }
             } catch {
                 failure = error.localizedDescription
                 unitFailures[unit] = failure
                 if ruleLists[unit] == nil, let cached = try? await store.contentRuleList(forIdentifier: identifier) {
-                    ruleLists[unit] = (cached, defaults.integer(forKey: "\(sourcesKey).rules"))
+                    ruleLists[unit] = (cached, defaults.integer(forKey: Self.rulesKey(unit)))
                 }
                 // An added list that never worked goes off, or every launch would download it again.
                 if unit.hasPrefix("added-"), ruleLists[unit] == nil {
+                    // Nor is it asked for again: the next page load took the reason away with it.
+                    unreached.remove(unit)
                     for list in lists { selection.remove(list.id) }
                     defaults.set(Array(selection), forKey: Self.selectionKey)
                 }
             }
         }
         // Fetching one added list says nothing about when the rest were.
-        let everything = Set(units) == Set(allUnits)
-        if fetched, everything {
+        if fetched, allUnits.allSatisfy({ units.contains($0) || chosen(in: $0).isEmpty }) {
             updated = .now
-            UserDefaults.standard.set(updated, forKey: Self.updatedKey)
+            defaults.set(updated, forKey: Self.updatedKey)
         }
-        if fetch, everything { lastFailure = failure }
         guard isEnabled else { return }
         if ruleLists.isEmpty, let failure {
             state = .failed(failure)
@@ -480,7 +546,7 @@ final class ContentBlocker {
 
 /// Collects a download in the chunks it arrives in, cancelling it past the limit. Async bytes, checked one
 /// at a time, took 15 s for EasyList instead of 0.1 s.
-private final class LimitedDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+final class LimitedDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     // Used only on the session's serial delegate queue, after the continuation is set.
     var continuation: CheckedContinuation<(Data, URLResponse), any Error>?
     private let limit: Int

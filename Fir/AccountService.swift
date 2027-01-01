@@ -33,6 +33,21 @@ final class AccountService {
     /// syncs, minutes later. Each stays until the fetched records show it.
     private var pendingAdds: [String: (record: [String: Any], container: String?)] = [:]
     private var pendingRemovals: Set<String> = []
+    /// Those the server hasn't answered yet: one refused shows again, so its open tab keeps its mark until then.
+    private var unansweredRemovals: Set<String> = []
+    /// Every record Zen still has, as far as known here; nil before any Zen data.
+    var zenRecordIDs: Set<String>? { zenWorkspaces?.recordIDs.union(unansweredRemovals) }
+    /// Creates that failed: Zen never got these, so a failed removal has nothing to bring back.
+    private(set) var neverAdded: Set<String> = []
+    /// Renames and reorders made here, laid over the fetched records until a later read shows them.
+    private var pendingEdits = ZenEdits()
+    /// Records of a create that failed after it was sent: Zen may have them, and here the user got theirs back.
+    /// Ids are never reused, so they stay hidden.
+    private var abandoned: Set<String> = []
+    /// Those of them still to be deleted in Zen, at the next sync. On disk: lost, one would turn up in Zen after all.
+    private var owedDeletions = Set(UserDefaults.standard.stringArray(forKey: AccountService.owedDeletionsKey) ?? []) {
+        didSet { UserDefaults.standard.set(owedDeletions.isEmpty ? nil : Array(owedDeletions), forKey: Self.owedDeletionsKey) }
+    }
     private(set) var spacesError: String?
     private(set) var isSyncing = false
     private var syncQueued = false
@@ -40,6 +55,48 @@ final class AccountService {
     private(set) var lastError: String?
     // Stored, not derived from manager.hasAccount(): Observation can't see state inside the Rust account.
     private(set) var isSignedIn = false
+    /// Mozilla ended this iPhone's sign-in: nothing syncs until the user signs in again. On disk, as Mozilla's
+    /// code may later call the account fine with its sync key gone.
+    private(set) var needsSignIn = UserDefaults.standard.bool(forKey: AccountService.needsSignInKey)
+    /// A sign-out hasn't removed the account's data yet. On disk, so closing Fir doesn't drop the wipe.
+    private(set) var wipeOwed = UserDefaults.standard.bool(forKey: AccountService.wipeOwedKey)
+    /// Grows with each wipe, for what other parts of Fir hold of the account.
+    private(set) var wipes = 0
+    @ObservationIgnored private var signOutTask: Task<Void, Never>?
+    @ObservationIgnored private var newInstall = false
+
+    private static let needsSignInKey = "accountNeedsSignIn"
+    private static let wipeOwedKey = "accountWipeOwed"
+    private static let accountToConfirmKey = "accountToConfirm"
+    private static let owedDeletionsKey = "zenOwedDeletions"
+    private static let accountIDKey = "accountID"
+
+    private func setNeedsSignIn(_ needed: Bool) {
+        needsSignIn = needed
+        UserDefaults.standard.set(needed, forKey: Self.needsSignInKey)
+    }
+
+    private func setWipeOwed(_ owed: Bool) {
+        wipeOwed = owed
+        UserDefaults.standard.set(owed, forKey: Self.wipeOwedKey)
+    }
+
+    /// The email whose data was kept for signing in again; nothing syncs until the new sign-in proves to be its own.
+    private var accountToConfirm: String? {
+        get { UserDefaults.standard.string(forKey: Self.accountToConfirmKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.accountToConfirmKey) }
+    }
+
+    /// Mozilla's id of the account whose data is here. It never changes, as the email can.
+    private var accountID: String? {
+        get { UserDefaults.standard.string(forKey: Self.accountIDKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.accountIDKey) }
+    }
+    /// The sign-in is gone but its data isn't: another account's sign-in will remove it.
+    var keepsEarlierData: Bool { !isSignedIn && accountID != nil }
+
+    /// For changes to Zen's records: none while the account signed in may be another than the one shown.
+    private var writer: FxAccountManager? { accountToConfirm == nil ? manager : nil }
 
     private var tabsSync: RemoteTabsSync?
     /// Bumped by sign-out; a sync still running from before must not bring the old account's data back.
@@ -54,10 +111,27 @@ final class AccountService {
 
     /// The last synced workspaces and devices, shown at launch while the first sync runs.
     init() {
-        guard let cache = SyncCache.load() else { return }
+        // Looked at before anything here writes a file.
+        newInstall = Self.isNewInstall(support: .applicationSupportDirectory,
+                                       onboarded: UserDefaults.standard.bool(forKey: SettingsKey.onboardingDone))
+        abandoned = owedDeletions
+        guard !wipeOwed, let cache = SyncCache.load() else { return }
         spacesRecords = cache.spaces
         remoteClients = cache.clients
         rebuildSpaces()
+    }
+
+    /// Only when Fir has nothing on disk. Any file means an earlier launch, and a folder that can't be read
+    /// counts as one: an update must never sign anyone out.
+    nonisolated static func isNewInstall(support: URL, onboarded: Bool) -> Bool {
+        guard !onboarded else { return false }
+        do {
+            return try FileManager.default.contentsOfDirectory(atPath: support.path).isEmpty
+        } catch CocoaError.fileReadNoSuchFile {
+            return true
+        } catch {
+            return false
+        }
     }
 
     func start() async {
@@ -81,11 +155,32 @@ final class AccountService {
             let targets = state.remoteDevices.filter { $0.capabilities.contains(.sendTab) }
             let name = state.localDevice?.displayName
             MainActor.assumeIsolated {
-                self?.sendTargets = targets
-                if let name { self?.deviceName = name }
+                // A list asked for before a sign-out can arrive after it.
+                guard let self, self.isSignedIn else { return }
+                self.sendTargets = targets
+                if let name { self.deviceName = name }
             }
         }
-        isSignedIn = manager.hasAccount()
+        NotificationCenter.default.addObserver(forName: .accountAuthProblems, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isSignedIn else { return }
+                self.setNeedsSignIn(true)
+            }
+        }
+        tabsSync = try? RemoteTabsSync()
+        // The keychain outlives a deleted app; a new install starts signed out. Not judged on a locked phone,
+        // where files may be out of reach.
+        if newInstall, UIApplication.shared.isProtectedDataAvailable { setWipeOwed(true) }
+        // Before any other account work, also when Fir was closed during a sign-out.
+        await finishSignOut(manager)
+        // A switch to another account cut short: the new one stays signed in, and its first sync wipes.
+        isSignedIn = manager.hasAccount() && (!wipeOwed || accountToConfirm != nil)
+        if isSignedIn, manager.accountNeedsReauth() {
+            setNeedsSignIn(true)
+        } else if isSignedIn, needsSignIn, (try? await RemoteTabsSync.authInfo(for: manager)) != nil {
+            // A check that failed on a bad network also reads as ended. With the sync key at hand, it wasn't.
+            setNeedsSignIn(false)
+        }
         if case .failure(let error) = result { lastError = "\(error)" }
         // Shown from the cache at launch; with no account (say, its keychain entry gone) it is someone's old data.
         if case .success = result, !isSignedIn {
@@ -94,14 +189,17 @@ final class AccountService {
             zenWorkspaces = nil
             SyncCache.clear()
         }
-        tabsSync = try? RemoteTabsSync()
         refreshProfile()
         if isSignedIn { await sync() }
     }
 
-    /// The URL of the Mozilla sign-in page that starts the OAuth flow.
+    /// The URL of the Mozilla sign-in page that starts the OAuth flow. Waits for an unfinished sign-out: the
+    /// old account's data would sync into the new one.
     func beginSignIn() async -> URL? {
         guard let manager else { return nil }
+        await finishSignOut(manager)
+        // A sheet closed during the wait must not replace the flow of the next one.
+        guard !wipeOwed || accountToConfirm != nil, !Task.isCancelled else { return nil }
         let result = await withCheckedContinuation { continuation in
             manager.beginAuthentication(
                 entrypoint: "fir",
@@ -109,41 +207,95 @@ final class AccountService {
             ) { continuation.resume(returning: $0) }
         }
         switch result {
-        case .success(let url): return url
+        case .success(let url):
+            // Also when only the data is left of an account. The first name noted wins: a later page may name the next one.
+            if needsSignIn || accountID != nil { accountToConfirm = accountToConfirm ?? Self.email(in: url) ?? "" }
+            return url
         case .failure(let error): lastError = "\(error)"; return nil
         }
     }
 
-    func finishSignIn(code: String, state: String) async {
-        guard let manager else { return }
+    /// Mozilla's page for signing in again names the account that was signed in.
+    nonisolated static func email(in signInPage: URL) -> String? {
+        URLComponents(url: signInPage, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "email" }?.value
+    }
+
+    /// False when it failed, with the reason in `lastError`.
+    func finishSignIn(code: String, state: String) async -> Bool {
+        guard let manager else { return false }
         let auth = FxaAuthData(code: code, state: state, actionQueryParam: "signin")
         let result = await withCheckedContinuation { continuation in
             manager.finishAuthentication(authData: auth) { continuation.resume(returning: $0) }
         }
-        if case .failure(let error) = result { lastError = "\(error)"; return }
+        if case .failure(let error) = result { lastError = "\(error)"; return false }
         // Success only means the step ran: a failed code exchange reports it too.
-        guard manager.hasAccount() else {
+        guard manager.hasAccount(), !wipeOwed || accountToConfirm != nil else {
             lastError = String(localized: "Couldn't finish signing in. Try again.")
-            return
+            return false
         }
+        setNeedsSignIn(false)
         isSignedIn = true
         refreshProfile()
         // Not awaited: the sheet closes after this, and a first sync can take a long while.
         Task { await sync() }
+        return true
     }
 
     func signOut() async {
         guard let manager else { return }
-        _ = await withCheckedContinuation { continuation in
-            manager.logout { continuation.resume(returning: $0) }
-        }
-        generation += 1
+        setWipeOwed(true)
+        accountToConfirm = nil
         isSignedIn = false
+        forgetAccount()
+        await finishSignOut(manager)
+    }
+
+    /// Finishes the sign-out `wipeOwed` stands for. Callers share one run. A wipe owed by a switch of accounts is
+    /// `confirmAccount`'s: signing out here would be the new account's.
+    private func finishSignOut(_ manager: FxAccountManager) async {
+        guard wipeOwed, accountToConfirm == nil else { return }
+        if let signOutTask { return await signOutTask.value }
+        let task = Task {
+            _ = await withCheckedContinuation { continuation in
+                manager.logout { continuation.resume(returning: $0) }
+            }
+            // A running sync still holds its token: a bookmarks engine merging after the wipe would upload every
+            // deletion to the account.
+            while isSyncing { try? await Task.sleep(for: .milliseconds(100)) }
+            _ = await wipe()
+            signOutTask = nil
+        }
+        signOutTask = task
+        await task.value
+    }
+
+    /// False leaves the wipe owed: tried again before the next sign-in and at the next launch.
+    private func wipe() async -> Bool {
+        guard await tabsSync?.wipeLocalData() == true else {
+            lastError = String(localized: "Couldn't remove the last account's data. Close Fir and open it again.")
+            return false
+        }
+        Bookmarks.shared.clear()
+        accountToConfirm = nil
+        accountID = nil
+        setNeedsSignIn(false)
+        setWipeOwed(false)
+        wipes += 1
+        return true
+    }
+
+    /// What is in memory of the account, and its cache.
+    private func forgetAccount() {
+        generation += 1
         email = nil
         remoteClients = []
         spacesRecords = []
         pendingAdds = [:]
         pendingRemovals = []
+        unansweredRemovals = []
+        pendingEdits = ZenEdits()
+        abandoned = []
+        owedDeletions = []
         zenWorkspaces = nil
         sendTargets = []
         receivedTabs = []
@@ -152,26 +304,68 @@ final class AccountService {
         spacesError = nil
         lastSynced = nil
         SyncCache.clear()
-        // A running sync still holds its token: a bookmarks engine merging after the wipe would upload every
-        // deletion to the account.
-        while isSyncing { try? await Task.sleep(for: .milliseconds(100)) }
-        await tabsSync?.wipeLocalData()
-        Bookmarks.shared.clear()
+    }
+
+    /// After signing in again over kept data: if it is another account, the data goes before anything syncs.
+    private func confirmAccount(_ manager: FxAccountManager) async -> Bool {
+        guard let expected = accountToConfirm else { return true }
+        // Already known to be another one, with its wipe cut short.
+        if !wipeOwed {
+            let started = generation
+            let found = await freshProfile(manager)
+            guard started == generation else { return false }
+            guard let found else {
+                lastError = String(localized: "Couldn't finish signing in. Try again.")
+                return false
+            }
+            if Self.isSameAccount(id: found.id, email: found.email, keptID: accountID, keptEmail: expected) {
+                accountToConfirm = nil
+                return true
+            }
+            setWipeOwed(true)
+        }
+        forgetAccount()
+        let wiping = generation
+        return await wipe() && wiping == generation
+    }
+
+    /// By Mozilla's id where it was kept: the email can change while the sign-in is ended, and a mismatch wipes.
+    nonisolated static func isSameAccount(id: String, email: String, keptID: String?, keptEmail: String) -> Bool {
+        if let keptID { return id == keptID }
+        return email.lowercased() == keptEmail.lowercased()
+    }
+
+    /// The account's id and email as the server has them now; nil without an answer. The manager's own copy may
+    /// still be from before the sign-in.
+    private func freshProfile(_ manager: FxAccountManager) async -> (id: String, email: String)? {
+        let (profiles, continuation) = AsyncStream.makeStream(of: (id: String, email: String).self)
+        let observer = NotificationCenter.default.addObserver(forName: .accountProfileUpdate, object: nil, queue: .main) { note in
+            if let profile = note.userInfo?["profile"] as? Profile { continuation.yield((profile.uid, profile.email)) }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        manager.refreshProfile(ignoreCache: true)
+        let timeout = Task {
+            try? await Task.sleep(for: .seconds(30))
+            continuation.finish()
+        }
+        defer { timeout.cancel() }
+        return await profiles.first { _ in true }
     }
 
     /// A request during a sync runs once more after it: edits rely on the sync that follows them.
     func sync() async {
-        guard let manager, let tabsSync, isSignedIn else { return }
+        guard let manager, let tabsSync, isSignedIn, !needsSignIn else { return }
         guard !isSyncing else {
             syncQueued = true
             return
         }
         isSyncing = true
         defer { isSyncing = false }
+        guard await confirmAccount(manager) else { return }
         repeat {
             syncQueued = false
             await syncOnce(manager, tabsSync)
-        } while syncQueued && isSignedIn
+        } while syncQueued && isSignedIn && !needsSignIn
     }
 
     private func syncOnce(_ manager: FxAccountManager, _ tabsSync: RemoteTabsSync) async {
@@ -200,9 +394,12 @@ final class AccountService {
             }
             lastError = failure
             if failure == nil { lastSynced = .now }
-            if engines.contains("bookmarks") { await Bookmarks.shared.reload() }
+            if engines.contains("bookmarks") {
+                await Bookmarks.shared.reload()
+                guard generation == self.generation else { return }
+            }
             // The profile fetch kicked off at sign-in has usually landed by now.
-            email = manager.accountProfile()?.email
+            showProfile()
         } catch {
             guard generation == self.generation else { return }
             lastError = "\(error)"
@@ -259,7 +456,8 @@ final class AccountService {
     /// using it. Returns the record id.
     func addToZen(_ url: URL, title: String, in space: ZenWorkspaces.Space?, essential: Bool,
                   id: String = AccountService.newRecordID(), folderID: String? = nil) async -> String? {
-        guard let manager else { return nil }
+        guard let manager = writer else { return nil }
+        let generation = generation
         let record = Self.tabRecord(id: id, url: url, title: title, in: space, essential: essential, folderID: folderID)
         pendingAdds[id] = (record, essential ? space?.container ?? ZenWorkspaces.defaultContainer : nil)
         rebuildSpaces()
@@ -267,11 +465,23 @@ final class AccountService {
             try await SyncStorageReader(auth: RemoteTabsSync.authInfo(for: manager)).upload([record], to: "spaces")
             return id
         } catch {
-            pendingAdds[id] = nil
-            rebuildSpaces()
-            spacesError = "\(error)"
+            guard generation == self.generation else { return nil }
+            takeBack([id], after: error)
             return nil
         }
+    }
+
+    /// Undoes a create that failed. If it was sent, Zen may have some of it, or all with only the reply lost.
+    private func takeBack(_ ids: [String], after error: any Error) {
+        for id in ids { pendingAdds[id] = nil }
+        neverAdded.formUnion(ids)
+        if case SyncStorageReader.ReaderError.unconfirmed = error {
+            abandoned.formUnion(ids)
+            owedDeletions.formUnion(ids)
+            Task { await sync() }
+        }
+        rebuildSpaces()
+        spacesError = "\(error)"
     }
 
     /// Zen's own id format: milliseconds, then a bare UUID.
@@ -282,14 +492,10 @@ final class AccountService {
     /// Changes one record of Zen's: read fresh, changed, and written back only if nobody wrote it meanwhile,
     /// else read again. Shown at once, and undone if it never lands.
     private func updateZenRecord(_ id: String, _ change: @escaping ([String: Any]) -> [String: Any]) async -> Bool {
-        guard let manager else { return false }
-        let before = spacesRecords
+        guard let manager = writer else { return false }
         let generation = generation
-        if let index = spacesRecords.firstIndex(where: { $0["id"] as? String == id }),
-           let data = spacesRecords[index]["data"] as? [String: Any] {
-            spacesRecords[index]["data"] = change(data)
-            rebuildSpaces()
-        }
+        let edit = pendingEdits.add(change, to: id)
+        rebuildSpaces()
         do {
             let storage = SyncStorageReader(auth: try await RemoteTabsSync.authInfo(for: manager))
             for _ in 0..<3 {
@@ -297,6 +503,7 @@ final class AccountService {
                 record["data"] = change(record["data"] as? [String: Any] ?? [:])
                 do {
                     try await storage.replace(record, in: "spaces", ifUnmodifiedSince: modified)
+                    pendingEdits.land(edit)
                     return true
                 } catch SyncStorageReader.ReaderError.conflict {
                     continue
@@ -304,9 +511,8 @@ final class AccountService {
             }
             throw SyncStorageReader.ReaderError.conflict
         } catch {
-            // Signed out meanwhile: restoring these would bring the old account's workspaces back.
             guard generation == self.generation else { return false }
-            spacesRecords = before
+            pendingEdits.drop([edit])
             rebuildSpaces()
             spacesError = "\(error)"
             return false
@@ -325,13 +531,15 @@ final class AccountService {
 
     /// Zen's workspace order; the layout record also holds every container's essentials, which stay as read.
     func reorderZenSpaces(_ ids: [String]) async -> Bool {
-        await updateZenRecord("layout") { data in
+        let done = await updateZenRecord("layout") { data in
             var data = data
             // Fir's list may be behind: a workspace made on the computer since stays, one deleted stays gone.
             let current = data["spaces"] as? [String] ?? ids
             data["spaces"] = ids.filter(current.contains) + current.filter { !ids.contains($0) }
             return data
         }
+        if done { Task { await sync() } }
+        return done
     }
 
     /// Asks Zen to delete a workspace. Zen confirms on the computer first, and closes its tabs there.
@@ -341,7 +549,8 @@ final class AccountService {
 
     /// A new Zen workspace, as Zen makes one: its default theme and container, nothing in it yet.
     func createZenSpace(named name: String, icon: String?) async -> Bool {
-        guard let manager else { return false }
+        guard let manager = writer else { return false }
+        let generation = generation
         let uuid = "{\(UUID().uuidString.lowercased())}"
         let record: [String: Any] = [
             "id": uuid, "kind": "space",
@@ -357,9 +566,8 @@ final class AccountService {
             try await SyncStorageReader(auth: RemoteTabsSync.authInfo(for: manager)).upload([record], to: "spaces")
             return true
         } catch {
-            pendingAdds[uuid] = nil
-            rebuildSpaces()
-            spacesError = "\(error)"
+            guard generation == self.generation else { return false }
+            takeBack([uuid], after: error)
             return false
         }
     }
@@ -368,7 +576,8 @@ final class AccountService {
     /// land inside it. False when the server didn't take them all.
     func createZenFolder(id: String, named name: String, in space: ZenWorkspaces.Space,
                          tabs: [(id: String, url: URL, title: String)]) async -> Bool {
-        guard let manager else { return false }
+        guard let manager = writer else { return false }
+        let generation = generation
         let folder: [String: Any] = [
             "id": id, "kind": "folder",
             "data": [
@@ -384,10 +593,8 @@ final class AccountService {
             try await SyncStorageReader(auth: RemoteTabsSync.authInfo(for: manager)).upload([folder] + records, to: "spaces")
             return true
         } catch {
-            pendingAdds[id] = nil
-            for tab in tabs { pendingAdds[tab.id] = nil }
-            rebuildSpaces()
-            spacesError = "\(error)"
+            guard generation == self.generation else { return false }
+            takeBack([id] + tabs.map(\.id), after: error)
             return false
         }
     }
@@ -416,21 +623,27 @@ final class AccountService {
 
     /// Several of Zen's records gone in one batch, such as a folder and its tabs.
     @discardableResult func removeFromZen(_ ids: [String]) async -> Bool {
-        guard let manager else { return false }
+        guard let manager = writer else { return false }
+        let generation = generation
         let hidden = ids.filter { pendingAdds.removeValue(forKey: $0) == nil }
         pendingRemovals.formUnion(hidden)
+        unansweredRemovals.formUnion(hidden)
+        defer { unansweredRemovals.subtract(hidden) }
         rebuildSpaces()
         do {
             try await SyncStorageReader(auth: RemoteTabsSync.authInfo(for: manager))
-                .upload(ids.map { ["id": $0, "deleted": true] }, to: "spaces")
+                .upload(ids.map(Self.deletion), to: "spaces")
             return true
         } catch {
+            guard generation == self.generation else { return false }
             pendingRemovals.subtract(hidden)
             rebuildSpaces()
             spacesError = "\(error)"
             return false
         }
     }
+
+    private static func deletion(of id: String) -> [String: Any] { ["id": id, "deleted": true] }
 
     /// The fetched records with this device's pending pins and essentials laid over them; a pending change
     /// is dropped once the fetched records already show it.
@@ -445,7 +658,10 @@ final class AccountService {
         }
         pendingRemovals = pendingRemovals.filter { ids.contains($0) || layoutEssentials.contains($0) }
 
-        var records = spacesRecords.filter { !pendingRemovals.contains($0["id"] as? String ?? "") }
+        var records = spacesRecords.filter {
+            let id = $0["id"] as? String ?? ""
+            return !pendingRemovals.contains(id) && !abandoned.contains(id)
+        }
         records += pendingAdds.compactMap { ids.contains($0.key) ? nil : $0.value.record }
         let essentials = pendingAdds.compactMap { id, pending in pending.container.map { (id, $0) } }
         if !essentials.isEmpty || !pendingRemovals.isEmpty,
@@ -461,6 +677,7 @@ final class AccountService {
             layout["data"] = data
             records[index] = layout
         }
+        records = pendingEdits.applied(to: records)
         zenWorkspaces = records.isEmpty ? nil : ZenWorkspaces(records: records)
     }
 
@@ -468,19 +685,34 @@ final class AccountService {
         let generation = generation
         do {
             let reader = SyncStorageReader(auth: try await RemoteTabsSync.authInfo(for: manager))
+            let owed = owedDeletions
+            if !owed.isEmpty, (try? await reader.upload(owed.map(Self.deletion), to: "spaces")) != nil {
+                owedDeletions.subtract(owed)
+            }
+            // Only edits that landed before this read are sure to be in it.
+            let landed = pendingEdits.landed
             let records = try await reader.records(in: "spaces")
             guard generation == self.generation else { return }
+            pendingEdits.drop(landed)
             spacesRecords = records
             rebuildSpaces()
             spacesError = nil
         } catch {
+            guard generation == self.generation else { return }
             spacesError = "\(error)"
         }
     }
 
     private func refreshProfile() {
-        email = manager?.accountProfile()?.email
+        showProfile()
         if email == nil, isSignedIn { manager?.refreshProfile() }
+    }
+
+    private func showProfile() {
+        let profile = manager?.accountProfile()
+        email = profile?.email
+        // Not while signing in again: this would be the new account's id on the old one's data.
+        if let profile, accountToConfirm == nil, !needsSignIn { accountID = profile.uid }
     }
 }
 

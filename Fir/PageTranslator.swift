@@ -26,7 +26,7 @@ enum PageTranslator {
             while (walker.nextNode() && nodes.length < 3000) nodes.push(walker.currentNode);
             window.__zenNodes = nodes;
             window.__zenOriginals = window.__zenOriginals || new Map();
-            return nodes.map(n => n.nodeValue.trim().slice(0, 4000));
+            return nodes.map(n => n.nodeValue.trim());
             """
         return (try? await webView.callAsyncJavaScript(script, contentWorld: world) as? [String]) ?? []
     }
@@ -84,14 +84,48 @@ enum PageTranslator {
     static func translate(_ webView: WKWebView, with session: TranslationSession) async throws {
         let texts = await collect(from: webView)
         guard !texts.isEmpty else { return }
+        let pieces = texts.enumerated().flatMap { node, text in Self.pieces(of: text).map { (node: node, text: $0) } }
+        var translated = ""
         // Batches, so the top of the page turns over before the rest is done.
-        for start in stride(from: 0, to: texts.count, by: 80) {
-            let range = start..<min(start + 80, texts.count)
-            let requests = range.map { TranslationSession.Request(sourceText: texts[$0], clientIdentifier: String($0)) }
+        for start in stride(from: 0, to: pieces.count, by: 80) {
+            let range = start..<min(start + 80, pieces.count)
+            let requests = range.map { TranslationSession.Request(sourceText: pieces[$0].text, clientIdentifier: String($0)) }
             let responses = try await session.translations(from: requests)
-            await apply(responses.compactMap { response in
+            let answers = Dictionary(responses.compactMap { response in
                 response.clientIdentifier.flatMap(Int.init).map { ($0, response.targetText) }
-            }, to: webView)
+            }) { first, _ in first }
+            var done: [(index: Int, text: String)] = []
+            for index in range {
+                let piece = pieces[index]
+                translated += answers[index].map { Self.replacingWords(of: piece.text, with: $0) } ?? piece.text
+                // A node goes in whole, also when its last piece is in the next batch.
+                guard index + 1 == pieces.count || pieces[index + 1].node != piece.node else { continue }
+                done.append((piece.node, translated))
+                translated = ""
+            }
+            await apply(done, to: webView)
         }
+    }
+
+    /// A long text cut after sentences into parts the translator takes in one go; joined, they are the text again.
+    static func pieces(of text: String, limit: Int = 4000) -> [String] {
+        guard text.count > limit else { return [text] }
+        let tokenizer = NLTokenizer(unit: .sentence)
+        tokenizer.string = text
+        let ends = tokenizer.tokens(for: text.startIndex..<text.endIndex).map(\.upperBound)
+        var pieces: [String] = []
+        var start = text.startIndex
+        while let cut = text.index(start, offsetBy: limit, limitedBy: text.endIndex), cut < text.endIndex {
+            let end = ends.last { $0 > start && $0 <= cut } ?? cut
+            pieces.append(String(text[start..<end]))
+            start = end
+        }
+        return pieces + [String(text[start...])]
+    }
+
+    /// Keeps the space around a piece, or its sentences would run into the next one's.
+    static func replacingWords(of piece: String, with translation: String) -> String {
+        guard let words = piece.range(of: piece.trimmingCharacters(in: .whitespacesAndNewlines)) else { return piece }
+        return piece.replacingCharacters(in: words, with: translation.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }

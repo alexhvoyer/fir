@@ -6,7 +6,7 @@ Fir runs Firefox add-ons from addons.mozilla.org on WebKit's extension API, adap
 ## Requirements
 
 ### Requirement: Install with a permissions prompt
-Settings > Extensions SHALL install an add-on from an addons.mozilla.org link or slug. Before installing, Fir SHALL show a dialog naming the sites the add-on can read and change and its notable extra permissions (such as seeing the addresses of open tabs). Cancel SHALL install nothing. The permissions the add-on requests SHALL be granted whole on install. The Extensions footer SHALL call the support experimental and say add-ons are not available in private tabs.
+Settings > Extensions SHALL install an add-on from an addons.mozilla.org link or slug. Before installing, Fir SHALL show a dialog naming the sites the add-on can read and change and its notable extra permissions (such as seeing the addresses of open tabs). Cancel SHALL install nothing. The permissions the add-on requests SHALL be granted whole on install. The Extensions footer SHALL call the support experimental and say add-ons are not available in private tabs. Installing an add-on that is already installed SHALL replace it and keep its data, settings and denied sites. Fir does not update add-ons by itself.
 
 #### Scenario: Permissions named before install
 - **WHEN** the user installs Privacy Badger (`privacy-badger17`)
@@ -16,8 +16,12 @@ Settings > Extensions SHALL install an add-on from an addons.mozilla.org link or
 - **WHEN** the user taps Cancel in the install dialog
 - **THEN** nothing is installed and the unpacked files are removed
 
+#### Scenario: Installing a newer version
+- **WHEN** the user installs an add-on that is already in the list
+- **THEN** the list still has one row for it, with its data and its denied sites
+
 ### Requirement: Add-on pages open in a sheet
-An add-on's own `webkit-extension://` pages (options, welcome, pages it opens with `tabs.create` or `runtime.openOptionsPage`) SHALL open in a sheet whose web view is built from the add-on's own web view configuration. A tab SHALL silently cancel any navigation to the `webkit-extension` scheme.
+An add-on's own `webkit-extension://` pages (options, welcome, pages it opens with `tabs.create` or `runtime.openOptionsPage`) SHALL open in a sheet whose web view is built from the add-on's own web view configuration. A tab SHALL silently cancel any navigation to the `webkit-extension` scheme. An open popup SHALL close before the sheet opens. The page's alerts, confirmations and prompts SHALL show as system alerts named after the add-on.
 
 Rejected: loading add-on pages in tabs, including making the scheme wait until add-ons have loaded at launch, because a tab's web view cannot load them (NSURLError -1008).
 
@@ -44,7 +48,7 @@ When an add-on opens its own page with `tabs.create`, Fir SHALL return a tab tha
 - **THEN** its install page shows in one sheet with the script and Install, and Install closes the sheet
 
 ### Requirement: Per-add-on settings page
-Each add-on SHALL have a page, reached from Settings > Extensions and from the page menu, with: an Enabled switch, a Show in Page Menu switch, Extension Settings (the add-on's options page, or its popup when it has no options page), the add-on's reported problems folded away, and Remove. Enabling, disabling and removing SHALL take effect without restarting Fir.
+Each add-on SHALL have a page, reached from Settings > Extensions and from the page menu, with: an Enabled switch, a Show in Page Menu switch, Extension Settings (the add-on's options page, or its popup when it has no options page), the add-on's reported problems folded away, and Remove. Enabling, disabling and removing SHALL take effect without restarting Fir. Remove SHALL also delete the add-on's stored data. An add-on that fails to load SHALL stay in the saved list until the user removes it.
 
 Rejected: showing the add-on's raw error list in red in the add-on list, because most entries are harmless runtime noise.
 
@@ -134,3 +138,10 @@ Fir SHALL load two more stand-ins before an add-on's background code: when WebKi
 #### Scenario: Userscript links in Violentmonkey
 - **WHEN** a `.user.js` link is opened in a tab with only Violentmonkey on
 - **THEN** the script shows as text, because Violentmonkey catches these links through `webRequest`
+
+### Requirement: Background tabs stay behind the page
+A tab an add-on opens with `active: false` SHALL open behind the page in front. While Private is on screen, every tab an add-on opens SHALL do so, and an add-on SHALL NOT bring a tab to the front.
+
+#### Scenario: Tab opened while Private shows
+- **WHEN** an add-on opens a tab while a private tab is in front
+- **THEN** the private tab stays in front and the new tab waits among the regular ones

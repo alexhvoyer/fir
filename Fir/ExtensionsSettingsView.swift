@@ -29,6 +29,8 @@ struct ExtensionsSettingsView: View {
     }
 
     private func install() {
+        // Return on the keyboard reaches here while one runs.
+        guard !installing else { return }
         let input = source
         installing = true
         error = nil

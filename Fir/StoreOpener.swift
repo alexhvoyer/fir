@@ -31,3 +31,28 @@ final class StoreOpener<Store>: @unchecked Sendable {
         }
     }
 }
+
+/// Deletes a store's files where the store itself can't be wiped, as with a damaged database.
+enum StoreFiles {
+    private static func key(_ name: String) -> String { "deleteAtOpening-\(name)" }
+
+    /// `result` is the store's own answer, nil if it couldn't be opened: its files go at once then. One open but
+    /// failing keeps writing, so its files go before the next launch opens it.
+    static func wiped(_ name: String, by result: Bool?) -> Bool {
+        let gone = result ?? delete(name)
+        UserDefaults.standard.set(!gone, forKey: key(name))
+        return gone
+    }
+
+    /// Before a store opens.
+    static func deleteIfOwed(_ name: String) {
+        guard UserDefaults.standard.bool(forKey: key(name)), delete(name) else { return }
+        UserDefaults.standard.removeObject(forKey: key(name))
+    }
+
+    private static func delete(_ name: String) -> Bool {
+        let path = URL.applicationSupportDirectory.appending(path: name).path
+        for suffix in ["-wal", "-shm", ""] { try? FileManager.default.removeItem(atPath: path + suffix) }
+        return !FileManager.default.fileExists(atPath: path)
+    }
+}

@@ -14,6 +14,20 @@ Rejected: a full page sliding in from the right, because it loses the zoom from 
 - **WHEN** the user taps the settings button and then Close
 - **THEN** Settings grows out of the button and shrinks back into it
 
+### Requirement: Settings search finds every page
+Settings search SHALL find every page by its own name, as well as What's New and Show Onboarding.
+
+#### Scenario: Searching a page name
+- **WHEN** the user searches Settings for "downloads"
+- **THEN** the Downloads page is listed
+
+### Requirement: History search covers all visits
+Searching History SHALL look through every stored visit, and Clear SHALL stay available during a search.
+
+#### Scenario: An old page
+- **WHEN** the user searches for a page visited hundreds of pages ago
+- **THEN** it is listed
+
 ### Requirement: Edge swipe on a subpage goes back
 Settings SHALL push page values onto a navigation path and disable the sheet's interactive dismiss whenever that path is not empty, so the edge swipe on a subpage goes back one page instead of closing Settings. On the main page, swipe down and Close SHALL close it.
 

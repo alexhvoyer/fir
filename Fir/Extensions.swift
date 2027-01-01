@@ -10,6 +10,8 @@ final class ExtensionManager: NSObject {
 
     struct Installed: Identifiable {
         let id: String
+        /// The add-on's own id at addons.mozilla.org, which tells an update from a new add-on.
+        let guid: String?
         let name: String
         let version: String
         var isEnabled: Bool
@@ -31,9 +33,13 @@ final class ExtensionManager: NSObject {
     @ObservationIgnored fileprivate(set) var sheetTabs: [BrowserTab] = []
     /// Out of the sheet, not yet closed: one opened as a tab joins the tabs only after leaving the sheet.
     @ObservationIgnored private var leavingSheet: [BrowserTab] = []
+    /// The add-on popup on screen.
+    @ObservationIgnored private weak var popup: UIViewController?
+    @ObservationIgnored private var loading: Task<Void, Never>?
     private(set) var installed: [Installed] = []
 
     private static let indexKey = "extensions"
+    private static var index: [[String: Any]] { UserDefaults.standard.array(forKey: indexKey) as? [[String: Any]] ?? [] }
     private static var folder: URL { URL.applicationSupportDirectory.appending(path: "Extensions", directoryHint: .isDirectory) }
 
     override init() {
@@ -44,20 +50,20 @@ final class ExtensionManager: NSObject {
     /// Loads what was installed before; called once at launch.
     func start(browser: BrowserModel) async {
         self.browser = browser
-        let index = UserDefaults.standard.array(forKey: Self.indexKey) as? [[String: Any]] ?? []
-        for entry in index {
-            guard let id = entry["id"] as? String else { continue }
-            try? await add(id: id, enabled: entry["enabled"] as? Bool ?? true,
-                           deniedSites: Set(entry["deniedSites"] as? [String] ?? []),
-                           inPageMenu: entry["pageMenu"] as? Bool ?? false)
+        let loading = Task {
+            for entry in Self.index { try? await add(entry) }
         }
+        self.loading = loading
+        await loading.value
     }
 
-    /// Accepts an addons.mozilla.org page or slug ("darkreader").
+    /// Accepts an addons.mozilla.org page or slug ("darkreader"). One already installed is replaced.
     func install(_ input: String) async throws {
-        let download = try await Self.packageURL(for: input.trimmingCharacters(in: .whitespacesAndNewlines))
-        let (temp, _) = try await URLSession.shared.download(from: download)
+        let package = try await Self.package(for: input.trimmingCharacters(in: .whitespacesAndNewlines))
+        let (temp, _) = try await URLSession.shared.download(from: package.url)
         defer { try? FileManager.default.removeItem(at: temp) }
+        // One still loading at launch would load twice.
+        await loading?.value
         let id = UUID().uuidString
         let folder = file(id)
         do {
@@ -71,12 +77,39 @@ final class ExtensionManager: NSObject {
                 try? FileManager.default.removeItem(at: folder)
                 return
             }
-            try await add(id: id, enabled: true)
+            let guid = package.guid ?? Self.geckoID(in: folder)
+            if let guid, let entry = Self.index.first(where: { self.guid(of: $0) == guid }) {
+                try await replace(entry, with: folder)
+            } else {
+                try await add(["id": id, "guid": guid].compactMapValues { $0 })
+            }
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error
         }
         saveIndex()
+    }
+
+    /// Under its old id the add-on keeps its data, its settings and the sites it is switched off on.
+    private func replace(_ entry: [String: Any], with unpacked: URL) async throws {
+        guard let id = entry["id"] as? String else { return }
+        let folder = file(id), previous = folder.appendingPathExtension("old")
+        let old = installed.first { $0.id == id }
+        if let old { try? controller.unload(old.context) }
+        let files = FileManager.default
+        try? files.removeItem(at: previous)
+        try? files.moveItem(at: folder, to: previous)
+        do {
+            try files.moveItem(at: unpacked, to: folder)
+            try await add(entry)
+            try? files.removeItem(at: previous)
+        } catch {
+            // The new version doesn't load: back to the one that did.
+            try? files.removeItem(at: folder)
+            try? files.moveItem(at: previous, to: folder)
+            if let old, old.isEnabled { try? controller.load(old.context) }
+            throw error
+        }
     }
 
     /// Permissions are granted whole at install, so the sites it gets are named first.
@@ -158,10 +191,16 @@ final class ExtensionManager: NSObject {
 
     func remove(_ id: String) {
         guard let index = installed.firstIndex(where: { $0.id == id }) else { return }
-        try? controller.unload(installed[index].context)
-        installed.remove(at: index)
+        let context = installed.remove(at: index).context
+        try? controller.unload(context)
         try? FileManager.default.removeItem(at: file(id))
-        saveIndex()
+        saveIndex(removing: id)
+        // Its scripts, tokens and lists: no later install would find them under this id.
+        Task {
+            let types = WKWebExtensionController.allExtensionDataTypes
+            guard let record = await controller.dataRecord(ofTypes: types, for: context) else { return }
+            await controller.removeData(ofTypes: types, from: [record])
+        }
     }
 
     // WebKit knows only the tabs it was told about at load; add-ons rely on these for their tab events.
@@ -209,14 +248,15 @@ final class ExtensionManager: NSObject {
     func openSettings(_ id: String) {
         guard let context = installed.first(where: { $0.id == id && $0.isEnabled })?.context,
               let url = context.optionsPageURL else { return }
-        Self.showPage(url, of: context)
+        Task { await Self.showPage(url, of: context) }
     }
 
     /// An add-on's own page (options, welcome) in a sheet. Only a web view made from the add-on's
     /// configuration loads its pages; a tab's failed with "resource unavailable".
     @discardableResult
-    private static func showPage(_ url: URL, of context: WKWebExtensionContext) -> ExtensionPageTab? {
-        guard let configuration = context.webViewConfiguration, let presenter = topViewController() else { return nil }
+    private static func showPage(_ url: URL, of context: WKWebExtensionContext) async -> ExtensionPageTab? {
+        await shared.closePopup()
+        guard let configuration = context.webViewConfiguration, let presenter = PageDialog.topViewController() else { return nil }
         let page = ExtensionPageController(url: url, base: context.baseURL, configuration: configuration)
         page.navigationItem.title = context.webExtension.displayName
         let sheet = UINavigationController(rootViewController: page)
@@ -224,12 +264,22 @@ final class ExtensionManager: NSObject {
             sheet?.dismiss(animated: true)
         })
         presenter.present(sheet, animated: true)
+        // Refused by UIKit, it would never close, and stay the add-on's active tab.
+        guard sheet.presentingViewController != nil else { return nil }
         let tab = ExtensionPageTab(page: page, context: context)
         page.extensionTab = tab
         shared.pageTabs.append(tab)
         // Only its owner hears of it.
         context.didOpenTab(tab)
         return tab
+    }
+
+    /// Before a page of the add-on opens: a popup that closed itself after opening one took the page along, or
+    /// left it nothing to open on.
+    private func closePopup() async {
+        guard let popup, let presenter = popup.presentingViewController else { return }
+        if presenter.presentedViewController?.isBeingDismissed == false { presenter.dismiss(animated: true) }
+        for _ in 0..<40 where popup.presentingViewController != nil { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
     /// Only its own: another add-on's page is none of its business.
@@ -243,12 +293,6 @@ final class ExtensionManager: NSObject {
         tab.context?.didCloseTab(tab, windowIsClosing: false)
     }
 
-    private static func topViewController() -> UIViewController? {
-        var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
-        while let presented = top?.presentedViewController { top = presented }
-        return top
-    }
-
     /// Shows the add-on's popup. The tab gets temporary access, so only the page the user is on, never a
     /// private tab or a site it's switched off on.
     func performAction(_ id: String, for tab: BrowserTab?) {
@@ -257,7 +301,11 @@ final class ExtensionManager: NSObject {
         entry.context.performAction(for: tab?.isPrivate == false && !denied ? tab : nil)
     }
 
-    private func add(id: String, enabled: Bool, deniedSites: Set<String> = [], inPageMenu: Bool = false) async throws {
+    /// Loads the add-on of an index entry, in the place of its older version if one is there.
+    private func add(_ entry: [String: Any]) async throws {
+        guard let id = entry["id"] as? String else { return }
+        let enabled = entry["enabled"] as? Bool ?? true
+        let deniedSites = Set(entry["deniedSites"] as? [String] ?? [])
         let folder = file(id)
         // Add-ons installed before an adaptation existed get it once, off the main thread.
         // A failure leaves it as it was installed, still loading.
@@ -274,15 +322,33 @@ final class ExtensionManager: NSObject {
         }
         for site in deniedSites { Self.apply(false, on: site, to: context) }
         if enabled { try controller.load(context) }
-        installed.append(Installed(
+        let item = Installed(
             id: id,
+            guid: guid(of: entry),
             name: webExtension.displayName ?? String(localized: "Extension"),
             version: webExtension.version ?? "",
             isEnabled: enabled,
             deniedSites: deniedSites,
-            inPageMenu: inPageMenu,
+            inPageMenu: entry["pageMenu"] as? Bool ?? false,
             context: context
-        ))
+        )
+        if let index = installed.firstIndex(where: { $0.id == id }) { installed[index] = item } else { installed.append(item) }
+    }
+
+    /// From its manifest for an entry saved before the guid was.
+    private func guid(of entry: [String: Any]) -> String? {
+        entry["guid"] as? String ?? (entry["id"] as? String).flatMap { Self.geckoID(in: file($0)) }
+    }
+
+    nonisolated private static func geckoID(in folder: URL) -> String? {
+        guard let data = try? Data(contentsOf: folder.appending(path: "manifest.json")),
+              let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return geckoID(manifest)
+    }
+
+    nonisolated private static func geckoID(_ manifest: [String: Any]) -> String? {
+        let gecko = ((manifest["browser_specific_settings"] ?? manifest["applications"]) as? [String: Any])?["gecko"] as? [String: Any]
+        return gecko?["id"] as? String
     }
 
     private func file(_ id: String) -> URL { Self.folder.appending(path: id, directoryHint: .isDirectory) }
@@ -322,8 +388,7 @@ final class ExtensionManager: NSObject {
         if (manifest["content_scripts"] as? [Any])?.isEmpty == true { manifest["content_scripts"] = nil }
         try JSONSerialization.data(withJSONObject: manifest).write(to: url)
 
-        let gecko = ((manifest["browser_specific_settings"] ?? manifest["applications"]) as? [String: Any])?["gecko"] as? [String: Any]
-        let isTampermonkey = gecko?["id"] as? String == "firefox@tampermonkey.net"
+        let isTampermonkey = geckoID(manifest) == "firefox@tampermonkey.net"
         try rewriteSources(in: folder) { text in
             // Firefox add-ons recognise their own pages by Firefox's scheme.
             var text = text.replacingOccurrences(of: "moz-extension:", with: "webkit-extension:")
@@ -360,15 +425,27 @@ final class ExtensionManager: NSObject {
         }
     }
 
-    private func saveIndex() {
-        UserDefaults.standard.set(installed.map {
-            ["id": $0.id, "enabled": $0.isEnabled, "deniedSites": $0.deniedSites.sorted(), "pageMenu": $0.inPageMenu] as [String: Any]
-        }, forKey: Self.indexKey)
+    /// An entry whose add-on isn't loaded, yet or this time, stays: dropped, its data would be out of reach for good.
+    private func saveIndex(removing id: String? = nil) {
+        let saved = Self.merged(installed.map { item in
+            var entry: [String: Any] = ["id": item.id, "enabled": item.isEnabled, "deniedSites": item.deniedSites.sorted(),
+                                        "pageMenu": item.inPageMenu]
+            entry["guid"] = item.guid
+            return entry
+        }, into: Self.index.filter { id == nil || $0["id"] as? String != id })
+        UserDefaults.standard.set(saved, forKey: Self.indexKey)
+    }
+
+    static func merged(_ entries: [[String: Any]], into index: [[String: Any]]) -> [[String: Any]] {
+        entries.reduce(into: index) { index, entry in
+            let place = index.firstIndex { $0["id"] as? String == entry["id"] as? String }
+            if let place { index[place] = entry } else { index.append(entry) }
+        }
     }
 
     /// Packages aren't signature-checked here, so only Mozilla's reviewed store is trusted to serve them.
-    private static func packageURL(for input: String) async throws -> URL {
-        if let url = URL(string: input), isStore(url), url.pathExtension.lowercased() == "xpi" { return url }
+    private static func package(for input: String) async throws -> (url: URL, guid: String?) {
+        if let url = URL(string: input), isStore(url), url.pathExtension.lowercased() == "xpi" { return (url, nil) }
         // A listing URL ends in /addon/<slug>/; anything else is taken as the slug itself.
         let slug: String
         if let url = URL(string: input), let index = url.pathComponents.firstIndex(of: "addon"),
@@ -386,7 +463,7 @@ final class ExtensionManager: NSObject {
               let link = file["url"] as? String, let url = URL(string: link),
               isStore(url)
         else { throw InstallError.notFound }
-        return url
+        return (url, json["guid"] as? String)
     }
 
     private static func isStore(_ url: URL) -> Bool {
@@ -415,7 +492,17 @@ extension ExtensionManager: WKWebExtensionControllerDelegate {
                                 completionHandler: @escaping ((any WKWebExtensionTab)?, (any Error)?) -> Void) {
         // Its own pages can't load in a tab; they open in the add-on's sheet, which stands in as the tab.
         if let url = configuration.url, url.scheme == extensionContext.baseURL.scheme, url.host() == extensionContext.baseURL.host() {
-            completionHandler(Self.showPage(url, of: extensionContext), nil)
+            Task { completionHandler(await Self.showPage(url, of: extensionContext), nil) }
+            return
+        }
+        // An add-on never sees a private tab, so it can't mean to take the user out of one.
+        if let browser, !configuration.shouldBeActive || browser.showsPrivate {
+            if let url = configuration.url {
+                browser.openInBackground(url, in: browser.defaultSpace)
+            } else {
+                _ = browser.appendBlank(in: browser.defaultSpace)
+            }
+            completionHandler(browser.tabs.last, nil)
             return
         }
         browser?.open(configuration.url, in: browser?.defaultSpace, openedBy: browser?.selected)
@@ -424,17 +511,20 @@ extension ExtensionManager: WKWebExtensionControllerDelegate {
 
     func webExtensionController(_ controller: WKWebExtensionController, openOptionsPageFor extensionContext: WKWebExtensionContext,
                                 completionHandler: @escaping ((any Error)?) -> Void) {
-        if let url = extensionContext.optionsPageURL { Self.showPage(url, of: extensionContext) }
-        completionHandler(nil)
+        Task {
+            if let url = extensionContext.optionsPageURL { await Self.showPage(url, of: extensionContext) }
+            completionHandler(nil)
+        }
     }
 
     func webExtensionController(_ controller: WKWebExtensionController, presentActionPopup action: WKWebExtension.Action,
                                 for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
-        guard let popup = action.popupViewController, let top = Self.topViewController() else { completionHandler(nil); return }
+        guard let popup = action.popupViewController, let top = PageDialog.topViewController() else { completionHandler(nil); return }
         popup.modalPresentationStyle = .pageSheet
         // On iPad WebKit keeps it a popover whatever the style.
         popup.anchorPopover(centredIn: top)
         top.present(popup, animated: true)
+        self.popup = popup
         completionHandler(nil)
     }
 }
@@ -469,7 +559,7 @@ private final class ExtensionPageController: UIViewController, WKNavigationDeleg
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
-        if url.scheme == base.scheme, url.host() == base.host() { return .allow }
+        if isOwn(url) { return .allow }
         // No target frame is a link to a new window, the usual kind on these pages.
         if action.targetFrame?.isMainFrame ?? true, action.navigationType == .linkActivated { leave(to: url) }
         return .cancel
@@ -477,8 +567,26 @@ private final class ExtensionPageController: UIViewController, WKNavigationDeleg
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = action.request.url { leave(to: url) }
+        // The sheet has one web view: another page of the add-on's opens in place.
+        if let url = action.request.url { if isOwn(url) { webView.load(action.request) } else { leave(to: url) } }
         return nil
+    }
+
+    private func isOwn(_ url: URL) -> Bool { url.scheme == base.scheme && url.host() == base.host() }
+
+    // Left out, WebKit answers Cancel by itself: a reset or a delete that asks first did nothing.
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
+        _ = await PageDialog.present(message, host: navigationItem.title ?? "", cancel: nil)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo) async -> Bool {
+        await PageDialog.present(message, host: navigationItem.title ?? "", cancel: String(localized: "Cancel")) != nil
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+                 initiatedByFrame frame: WKFrameInfo) async -> String? {
+        await PageDialog.present(prompt, host: navigationItem.title ?? "", cancel: String(localized: "Cancel"), field: defaultText ?? "")
     }
 
     /// An add-on's own page is not a tab: no camera or microphone.
@@ -490,6 +598,10 @@ private final class ExtensionPageController: UIViewController, WKNavigationDeleg
         dismiss(animated: true)
         ExtensionManager.shared.browser?.open(url, in: ExtensionManager.shared.browser?.defaultSpace)
     }
+}
+
+private extension BrowserModel {
+    var showsPrivate: Bool { Self.showsPrivate(selected: selected, space: space) }
 }
 
 /// The one browser window extensions see; private tabs stay out of it.
@@ -542,8 +654,9 @@ extension BrowserTab: WKWebExtensionTab {
     }
 
     func activate(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
-        // A sheet page is in front already; selecting it would point the deck at a tab it does not hold.
-        if let browser = ExtensionManager.shared.browser, !browser.isSheetPage(self) { browser.select(self) }
+        // A sheet page is in front already, and the deck doesn't hold it. And no add-on takes the user out of
+        // Private, which it never sees.
+        if let browser = ExtensionManager.shared.browser, !browser.isSheetPage(self), !browser.showsPrivate { browser.select(self) }
         completionHandler(nil)
     }
 

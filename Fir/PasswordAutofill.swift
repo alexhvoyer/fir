@@ -30,15 +30,17 @@ final class PasswordAutofill: NSObject {
 
     private(set) var offer: FillOffer?
     var savePrompt: SavePrompt?
+    /// Whether this page may raise a dialog now, and counts it against the page's few; set by the browser.
+    @ObservationIgnored var mayAskToSave: @MainActor (WKWebView) -> Bool = { _ in false }
     @ObservationIgnored private var hideTask: Task<Void, Never>?
     @ObservationIgnored private var focusCount = 0
     /// The last submit already handled per origin, so a form posting twice asks once.
     @ObservationIgnored private var handled: [String: String] = [:]
 
-    private static let world = WKContentWorld.world(name: "ZenLogins")
+    static let world = WKContentWorld.world(name: "ZenLogins")
     private static let handlerName = "zenLogins"
 
-    /// Called once per web view configuration; popups share their opener's and must not add it again.
+    /// Called once per web view.
     func attach(_ webView: WKWebView) {
         let controller = webView.configuration.userContentController
         controller.add(self, contentWorld: Self.world, name: Self.handlerName)
@@ -131,28 +133,42 @@ final class PasswordAutofill: NSObject {
             }
         case "submit":
             // Private tabs keep nothing, passwords included.
-            guard webView?.configuration.websiteDataStore.isPersistent == true,
+            guard let webView, webView.configuration.websiteDataStore.isPersistent,
                   let password = body["password"] as? String, !password.isEmpty else { return }
             let username = body["username"] as? String ?? ""
+            let replaced = body["replaced"] as? String
             let fingerprint = "\(username)\u{0}\(password)"
             guard handled[origin] != fingerprint else { return }
             handled[origin] = fingerprint
             Task {
                 let logins = await Task.detached { PasswordStore.shared?.logins(for: origin) ?? [] }.value
-                // A second step that shows only the password field: this login is already saved.
-                if username.isEmpty, logins.contains(where: { $0.password == password }) { return }
-                let sameUser = logins.first { $0.username == username }
-                if sameUser?.password == password { return }
-                savePrompt = SavePrompt(origin: origin, username: username, password: password, existing: sameUser)
+                // One question at a time: a second would change the login under a tap on Save.
+                guard let prompt = Self.prompt(origin: origin, username: username, password: password, replaced: replaced,
+                                               logins: logins),
+                      savePrompt == nil, mayAskToSave(webView) else { return }
+                savePrompt = prompt
             }
         default:
             break
         }
     }
 
+    /// What to ask after a submit; nil when the login is already saved. `replaced` is the old password on a
+    /// change-password page, which often doesn't show the username.
+    static func prompt(origin: String, username: String, password: String, replaced: String?, logins: [Login]) -> SavePrompt? {
+        // A second step that shows only the password field: this login is already saved.
+        if username.isEmpty, logins.contains(where: { $0.password == password }) { return nil }
+        let existing = logins.first { $0.username == username && !username.isEmpty }
+            ?? logins.first { $0.password == replaced }
+            ?? logins.first { $0.username == username }
+        if existing?.password == password { return nil }
+        return SavePrompt(origin: origin, username: existing?.username ?? username, password: password, existing: existing)
+    }
+
     // MARK: - Page script
 
-    /// Watches focus on sign-in fields and form submits; `__zenFill` fills the last focused form.
+    /// Watches focus on sign-in fields and form submits; `__zenFill` fills the last focused form, `__zenLogin`
+    /// reads a filled one.
     static let script = WKUserScript(source: """
         (() => {
           if (window.__zenFill) return;
@@ -195,20 +211,52 @@ final class PasswordAutofill: NSObject {
             set(user, username);
             set(pw, password);
           };
-          const capture = (scope) => {
-            const pw = [...(scope || document).querySelectorAll('input[type=password]')].find((p) => p.value);
-            if (!pw) return;
+          // With several passwords filled in, the new one: typed twice, marked as new, or after the current one.
+          const passwordToSave = (filled) => {
+            if (filled.length < 2) return filled[0];
+            const marked = (p, hint) => (p.autocomplete || '').includes(hint);
+            const notCurrent = filled.filter((p) => !marked(p, 'current-password'));
+            return filled.find((p, i) => filled.slice(i + 1).some((q) => q.value === p.value))
+              || filled.find((p) => marked(p, 'new-password'))
+              || (notCurrent.length === 1 ? notCurrent[0] : filled[1]);
+          };
+          window.__zenLogin = (scope) => {
+            const filled = [...(scope || document).querySelectorAll('input[type=password]')].filter((p) => p.value);
+            const pw = passwordToSave(filled);
+            if (!pw) return null;
             const user = usernameFor(pw);
-            post({ type: 'submit', username: user ? user.value : '', password: pw.value });
+            const old = filled.find((p) => p.value !== pw.value);
+            return { username: user ? user.value : '', password: pw.value, replaced: old ? old.value : null };
+          };
+          // A page can submit from a timer. One question per tap or key, which a script can't fake.
+          let lastInput = -Infinity;
+          // Typing by script (execCommand) is a trusted input too: it counts only with the user's own activation,
+          // and once a question was asked, not before the next tap or key.
+          let asked = false;
+          for (const type of ['click', 'touchend', 'keydown', 'input']) {
+            document.addEventListener(type, (e) => {
+              if (!e.isTrusted || type === 'input' && (asked || !navigator.userActivation.isActive)) return;
+              if (type !== 'input') asked = false;
+              lastInput = performance.now();
+            }, true);
+          }
+          const capture = (scope) => {
+            if (performance.now() - lastInput > 10000) return;
+            const login = window.__zenLogin(scope);
+            if (!login) return;
+            lastInput = -Infinity;
+            asked = true;
+            post({ type: 'submit', ...login });
           };
           document.addEventListener('submit', (e) => capture(e.target), true);
           document.addEventListener('click', (e) => {
+            if (!e.isTrusted) return;
             // Only buttons that submit: a show-password toggle (type=button) saved a half-typed password.
             const button = e.target.closest && e.target.closest('button:not([type]), button[type=submit], input[type=submit]');
             if (button) capture(button.form || document);
           }, true);
           document.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && e.target instanceof HTMLInputElement) capture(e.target.form || document);
+            if (e.isTrusted && e.key === 'Enter' && e.target instanceof HTMLInputElement) capture(e.target.form || document);
           }, true);
         })();
         """, injectionTime: .atDocumentEnd, forMainFrameOnly: false, in: world)

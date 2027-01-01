@@ -31,7 +31,7 @@ Rejected: making close delete the tab in Zen, because everyday closing would sil
 - **AND** the folder in Zen still holds the tab
 
 ### Requirement: Removing a tab from a Zen folder
-Fir SHALL offer "Remove from Folder" for a Zen folder tab, which deletes its record in Zen (Zen closes it there) and keeps the page open in Fir as an ordinary tab. The card menu's "Close Tab" on a folder tab closes it in Fir and removes it from the Zen folder too.
+Fir SHALL offer "Remove from Folder" for a Zen folder tab, which deletes its record in Zen (Zen closes it there) and keeps the page open in Fir as an ordinary tab. The card menu's "Close Tab" on a folder tab closes it in Fir and removes it from the Zen folder too; Undo puts it back in the folder with the name and address Zen had for it, unless the folder has been deleted since.
 
 #### Scenario: Remove from Folder
 - **WHEN** the user chooses Remove from Folder on a Zen folder tab
@@ -41,6 +41,10 @@ Fir SHALL offer "Remove from Folder" for a Zen folder tab, which deletes its rec
 #### Scenario: Remove fails
 - **WHEN** the deletion does not reach the sync server
 - **THEN** the tab goes back into the folder in Fir, so Fir and Zen agree
+
+#### Scenario: Undo after following a link in a folder tab
+- **WHEN** a folder's tab has gone on to another page, is closed with Close Tab and brought back with Undo
+- **THEN** it is in the folder again, and the folder in Zen holds the address it held before, not the later page
 
 ### Requirement: Folder changes never rewrite existing folder records
 Fir SHALL change Zen folders only by adding new records (a new folder together with its tabs in one batch, or a tab record that names its folder) and by sending deletions; it SHALL NOT rewrite an existing folder record. Any future rename or reorder of a folder must re-read the record and write it back only if unmodified since that read.
@@ -58,7 +62,7 @@ Rejected: uploading a folder record with Fir's copy of its tab list, because a s
 - **AND** the New Folder alert says the folder appears in Zen too
 
 ### Requirement: Folder tabs follow Zen
-Fir SHALL keep one card per Zen folder tab: tabs Zen adds appear after sync, and tabs Zen drops are removed, except a tab already opened in Fir, which stays as an ordinary tab rather than take a page away. Deleting a Zen folder from Fir deletes the folder and its tabs in Zen; opened ones stay in Fir as ordinary tabs.
+Fir SHALL keep one card per Zen folder tab: tabs Zen adds appear after sync, and tabs Zen drops are removed, except a tab already opened in Fir, which stays as an ordinary tab rather than take a page away. Deleting a Zen folder from Fir deletes the folder and its tabs in Zen; opened ones stay in Fir as ordinary tabs. An unopened card SHALL take Zen's new title and address. A tab detached from its folder SHALL forget its Zen record, so unpinning it changes nothing in Zen. Fir SHALL NOT pick an unopened folder tab by itself when another tab closes or Private is left.
 
 #### Scenario: Folder deleted in Zen
 - **WHEN** a folder with one opened and one unopened tab disappears from Zen
@@ -66,7 +70,7 @@ Fir SHALL keep one card per Zen folder tab: tabs Zen adds appear after sync, and
 - **AND** the opened tab stays in the workspace as an ordinary tab
 
 ### Requirement: Folders of this iPhone's tabs
-Fir SHALL let this iPhone's own tabs (outside any Zen workspace) be grouped into folders that are never synced. Their menu offers Move to Workspace, which moves the tabs into a Zen workspace as one new Zen folder, and Ungroup. Closing a tab in such a folder closes it for real, unlike a Zen folder tab.
+Fir SHALL let this iPhone's own tabs (outside any Zen workspace) be grouped into folders that are never synced. Their menu offers Move to Workspace, which moves the tabs into a Zen workspace as one new Zen folder, and Ungroup. Closing a tab in such a folder closes it for real, unlike a Zen folder tab. When the move fails, the folder SHALL come back whole, pins included, and what Zen did take SHALL be deleted there.
 
 #### Scenario: Move a local folder to a workspace
 - **WHEN** the user chooses Move to Workspace on a local folder and picks a workspace
@@ -78,7 +82,7 @@ Fir SHALL let this iPhone's own tabs (outside any Zen workspace) be grouped into
 - **THEN** the tab is closed, not unloaded, and a folder left empty goes away
 
 ### Requirement: Editing workspaces
-Fir SHALL let the user create, rename (name and one emoji), reorder and delete Zen workspaces in Settings > Workspaces, also reached by touching and holding the deck's Settings button ("Edit Workspaces..."). Changes to existing records are written only if nobody changed them since Fir read them, retrying a few times; when a change cannot reach the sync server it is undone and Fir says so.
+Fir SHALL let the user create, rename (name and one emoji), reorder and delete Zen workspaces in Settings > Workspaces, also reached by touching and holding the deck's Settings button ("Edit Workspaces..."). Changes to existing records are written only if nobody changed them since Fir read them, retrying a few times; when a change cannot reach the sync server it is undone and Fir says so. An edit SHALL stay on screen over records read before it landed, and a failed one SHALL take back only itself.
 
 Rejected: putting Edit Workspaces on the workspace switcher, because its long press drags the pill.
 
@@ -113,11 +117,15 @@ Rejected: keeping the card and unloading it on close, and badged pin tiles among
 - **AND** the pin stays in the Pinned list, and tapping it opens the pinned address in a new tab
 
 ### Requirement: Essentials belong to Zen
-Fir SHALL offer Add to Essentials only when Zen workspaces are available; a tab of this iPhone adds to the default container's essentials. Fir keeps no essentials of its own, and pinning a workspace tab pins it in that workspace in Zen.
+Fir SHALL offer Add to Essentials only when Zen workspaces are available; a tab of this iPhone adds to the default container's essentials. Fir keeps no essentials of its own, and pinning a workspace tab pins it in that workspace in Zen. Pinning and unpinning in Zen SHALL say they worked only once Zen has taken them, and a failure SHALL put the mark back. A pin or essential removed in Zen or from its tile SHALL take its tab's mark along, but only once Zen has taken the removal.
 
 #### Scenario: Signed out
 - **WHEN** the user is not signed in to sync
 - **THEN** tab menus show Pin Tab but no Add to Essentials
+
+#### Scenario: Unpin offline
+- **WHEN** the user unpins a workspace tab without a connection
+- **THEN** the tab keeps its pin mark and Fir says the action failed
 
 ### Requirement: Essentials and pinned tabs switch
 Fir SHALL show one kind of tile at a time in a workspace's tile row. With both essentials and pinned tabs, a tile-tall star/pin switch starts the row, essentials by default; the choice is kept per workspace, and the switch scrolls with the tiles. With one kind there is no switch.

@@ -130,6 +130,15 @@ timing, sync.
 - `phone` **(was broken)** Scroll to the very end of a long page and hold: the bar stays as it is and the page stays
   still (the bar flipped between pill and full and the page shook; the simulator never showed it).
 - `phone` Scrolling a long page stays smooth (FrameMeter: about 115 fps at 120 Hz).
+- `sim` **(was broken)** A page on a host too long for the bar shows the end of its host in the bar, in the page menu and
+  over the search, with the start cut.
+- `sim` **(was broken)** In the search panel, Edit, Show All and Sign In open over the search; closing them brings the
+  search back with its keyboard.
+- `sim` **(was broken)** Type the first letters of a visited site, delete one or add a space, and tap Go: Fir searches
+  for the text instead of opening the site.
+- `auto` **(was broken)** `localhost:8080` opens; `3.14` and `hello...` are searched. Searching `c++` keeps the plus
+  signs.
+- `sim` **(was broken)** Start Page mode, a blank tab in front: clearing all history empties both rows at once.
 
 ## Swipes and lift
 
@@ -184,6 +193,10 @@ timing, sync.
   the tab grows out of the tile over the sheet, the keyboard going down, and the sheet is gone underneath.
   A second tap during the grow does nothing. It used to swap in at once. From a blank start
   page (Start Page mode) it grows out of the tile and the blank tab closes. An open local pin slides in instead.
+- `sim` **(was broken)** Swipe the bar to a neighbour and, before it lands, open a link from another app: that link's
+  tab stays in front.
+- `phone` **(was broken)** Drag a deck card up a little, then let a call or Notification Center take the touch: the card
+  goes back in place, and the next swipe acts on the card under the finger.
 
 ## Tab overview: Cards
 
@@ -259,6 +272,9 @@ timing, sync.
   workspace; Undo brings the closed tab back and drops the blank one. It used to jump to another workspace's tab.
 - `sim` **(was broken)** Signed in, with a Zen folder in the workspace: quit Fir, open it, and tap the tabs button at once.
   The page shrinks straight onto its card. The sync's new layout used to send it one card aside first.
+- `sim` **(was broken)** Swipe one card up and at once pull the next one: it starts under the finger, with no jump.
+- `sim` **(was broken)** Pull a card down to open it and go straight back to the overview: the card is in its place.
+- `sim` **(was broken)** Wide deck: close a card to the left of the front one: the front card stays in front.
 
 ## Tab overview: Grid
 
@@ -355,6 +371,20 @@ timing, sync.
 
 - `phone` **(was broken)** Swipe the switcher to another device's tabs and tap a tab at once, before the switcher
   settles; close the page: it shrinks onto its card in its workspace. It used to fade out over the device's list.
+- `phone` **(was broken)** In a Zen workspace, offline: Pin, Unpin and Add to Essentials each say they failed and the
+  card's mark goes back. Pin and at once Unpin leaves nothing in Zen.
+- `phone` **(was broken)** Offline, move a folder of this iPhone's tabs to a workspace: it comes back whole, pins too.
+- `phone` **(was broken)** Close a Zen folder card from its menu, then Undo: the tab is in the folder again, in Zen too.
+  After following a link in it first, the folder in Zen still holds the old address.
+- `sim` In a new tab whose page is readable but still loading, start a bar swipe and call it off: the page stays, no icon over it.
+- `phone` **(was broken)** Unpin an essential or a pin in Zen: after a sync its open tab here loses the mark.
+- `phone` **(was broken)** Three tabs sent from Zen at once open as three tabs, the last one in front.
+- `phone` **(was broken)** Sign out during a sync and close Fir at once: at the next launch Passwords, History and
+  Bookmarks are empty.
+- `phone` **(was broken)** Remove this iPhone in the Mozilla account: Settings > Sync offers Sign In Again and keeps the
+  data. After signing in, a password saved meanwhile reaches Zen.
+- `phone` **(was broken)** Change the email of the Mozilla account, then sign in again: nothing on the iPhone is removed.
+- `phone` Delete Fir and install it: signed out. Install a new build over a signed-in one: still signed in.
 
 ## Private and locks
 
@@ -366,10 +396,21 @@ timing, sync.
 - `sim` Closing the last private tab clears its data. The Private section shows its empty page.
 - `sim` **(was broken)** With a regular tab selected, the overview on Private covers the app switcher with Private
   Browsing, as a private tab does. It used to show the private cards.
+- `sim` **(was broken)** With a private tab in front, leave Fir: nothing of the page or its address can be read
+  through the cover in the app switcher, in light and dark.
+- `sim` **(was broken)** Leave Fir with a private search open and come back, Lock Private Tabs off: the search is still
+  there with its text and the keyboard. With the lock on, it is gone.
 - `phone` The app lock, when on, shows over everything on launch and on return.
 - `phone` Turning a lock off asks for Face ID.
 - `sim` Leaving with a private tab or the Private overview shows the cover in the app switcher at once; coming back
   fades it out. Leaving again mid-fade covers at once.
+- `auto` **(was broken)** Lock Private Tabs on: from a private tab, pick a regular tab, open a new one, tap a pin, swipe
+  to a regular tab, or open a link from another app. Each time Private is locked afterwards.
+- `phone` **(was broken)** With Always Use Reader for a site open in a private tab, leave and come back: the lock shows,
+  with no Reader over it.
+- `phone` **(was broken)** A private page's alert, full-screen video or picture in picture is gone when Private locks.
+- `phone` **(was broken)** Close a private tab, leave Fir, come back: Undo no longer offers it.
+- `phone` With VoiceOver, nothing behind Lock Fir or the private lock is read.
 
 ## Links in and out
 
@@ -441,6 +482,8 @@ timing, sync.
 - `phone` The same controls on the Lock Screen, with a control placed before an update still working.
 - `sim` The small and medium widgets have Search, New Private Tab and Voice Search. Each opens its own search from a
   closed Fir and from one in the background, and a tap beside the buttons opens search. The Lock Screen circle searches.
+- `sim` **(was broken)** New Private Tab on the widget, from a closed Fir and from one in the background, with Lock
+  Private Tabs on and off: the private search opens with the keyboard, and the Private Browsing cover never flashes.
 - `sim` The widget in light, dark and tinted looks, and in German: the word Search fits, the symbols stand out.
 - `phone` Voice Search on the widget: the words appear in the field while you speak, and a pause opens the search. Try
   English and Russian keyboards, and switching the keyboard before the first word.
@@ -459,6 +502,10 @@ timing, sync.
 - `phone` A link shared as text from a messenger (Telegram) is found, and Open in Fir opens it.
 - `sim` **(security)** Fir's own share sheet on a private tab: Fir's row shows No Link, so the address stays private.
 - `sim` **(security)** A page linking to `firbrowser://open?url=...` does nothing: no dialog, no new tab.
+- `sim` **(was broken)** A link that opens a download in a new window leaves no blank tab behind.
+- `sim` **(was broken)** On a page in the link sheet, a link that opens an empty window keeps the page.
+- `sim` **(was broken)** Share from a private link sheet: Fir's own row gets no link, as from a private tab.
+- `sim` **(was broken)** Save Image on a large picture (over 10 MB) works.
 
 ## Passwords
 
@@ -467,6 +514,10 @@ timing, sync.
 - `phone` The Passwords settings page asks for Face ID.
 - `sim` With Save and Fill Passwords off (Settings > Passwords, shown without unlocking), Fir neither offers a
   saved login nor asks to save one; the keyboard's own Passwords button still works.
+- `phone` **(was broken)** A sign-in page opened in the link sheet offers the saved login and asks to save a new one.
+  Signing in with the keyboard's Go asks too.
+- `sim` **(was broken)** A form with the current password and the new one twice offers to update the saved login to the
+  new one.
 
 ## Content blocking and site settings
 
@@ -482,6 +533,14 @@ timing, sync.
 - `sim` Page Zoom on a page without a viewport tag (desktop layout) and on one that rewrites its tag after load.
 - `phone` **(was broken)** Page Zoom 70% on google.com: no tiny or invisible titles (text-size-adjust shrank em-sized
   text again at every level on a real phone, not on the simulator); scrolling has no jitter or jumps back.
+- `auto` **(was broken)** A page's script that types into its own login form and sends it gets no offer to save it.
+- `sim` **(was broken)** `https://click.redditmail.com/` opens with the default lists instead of the "blocked" page.
+  Pictures from ad hosts on a news site stay blocked.
+- `sim` **(was broken)** First launch offline, then online: blocking works from the second page on.
+- `sim` **(was broken)** Turn blocking off for a site and tap a link that opens a new tab on another site: ads stay
+  blocked there, and reloading either page doesn't change the other.
+- `sim` **(was broken)** A site without https, linked over http and tapped twice quickly: one question, or none until
+  the https load has failed.
 
 ## Reader, translate, downloads
 
@@ -496,6 +555,15 @@ timing, sync.
   glance, a hidden tab or a locked private tab it gets a refusal and no prompt.
 - `sim` A site holding the microphone loses it when its tab is switched away, private tabs lock, or Fir goes to the
   background (its track ends).
+- `sim` **(was broken)** An https page that redirects to http on a second host, whose https page redirects back to http:
+  one question about the second host, no endless loading, and Continue opens it.
+- `sim` **(was broken)** Two test sites whose https pages redirect to each other's http address: an error page after a few
+  rounds, no endless loading and no question.
+- `sim` **(was broken)** A page that sets `location` to another site's http address and at once to a slow page of its own:
+  ten seconds later there is still no question about the other site.
+- `sim` **(was broken)** An http address whose https page redirects to its www. address, which refuses the connection or
+  redirects back to the http one: one question, naming the address opened, and no endless loading.
+- `sim` **(was broken)** Translate a page with one very long paragraph: its last sentence is there, translated.
 
 ## Add-ons
 
@@ -521,6 +589,9 @@ timing, sync.
 - `sim` Dark Reader's popup on a site it's off on shows no address (about:), and its own site button there does nothing.
 - `sim` Installing Privacy Badger (`privacy-badger17`) lists "See the addresses of your open tabs" and "See the pages
   you open as they load" under "It will also be able to:"; Cancel installs nothing.
+- `sim` **(was broken)** Tampermonkey: popup > Dashboard opens the settings sheet and it stays; deleting a script asks
+  and does it.
+- `sim` **(was broken)** Install an add-on again: one row, still off for the sites it was off for.
 
 ## Onboarding and settings
 
@@ -551,6 +622,13 @@ timing, sync.
   YouTube's Quick Search is on. An added engine (`oh`, `https://oceanhero.today/web?q=%s`) works as a chip and as the
   default; deleting it while it is the default goes back to DuckDuckGo.
 - `phone` Typing `g` and a space quickly, then the query: the `g` never stays in the text next to the chip.
+- `sim` **(was broken)** iPhone on its side, and upright at the largest text size: every onboarding page scrolls to its
+  end and still turns with a swipe.
+- `sim` **(was broken)** With Reduce Motion, the Intelligence Search page shows its finished answer.
+- `sim` **(was broken)** Settings search finds "downloads", "general", "What's New" (typed with the keyboard's own
+  curly apostrophe) and "Show Onboarding".
+- `sim` **(was broken)** History search finds a page older than the newest 300. Deleting a row that stands for several
+  addresses removes it for good; a page the search did not find stays.
 
 ## iPad
 
@@ -574,6 +652,9 @@ timing, sync.
   app: an unanchored popover.
 - `sim` **(was crashing)** On iPad, install Dark Reader and open Extension Settings (its popup): it shows centred. It
   crashed the app the same way.
+- `sim` **(was broken)** With the search sheet open, turn the iPad or resize the window: the page behind follows.
+- `sim` **(was broken)** With a keyboard: Command-W, Command-R and Control-Tab do nothing to the page behind Settings or
+  an open search.
 
 ## iPhone Duo and landscape
 

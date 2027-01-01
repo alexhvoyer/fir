@@ -115,6 +115,9 @@ targets:
     # Hosted in Fir, so tests reach the app's code with @testable import.
     dependencies:
       - target: Fir
+      # Linked for the types tests build themselves, such as a saved login; the app already carries it.
+      - target: FirMozilla
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.khvoynitsky.browser.Tests

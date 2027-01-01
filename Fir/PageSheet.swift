@@ -165,9 +165,13 @@ struct PageSheet: View {
                     Image(systemName: tab.pageURL?.scheme == "https" ? "lock.fill" : "lock.open.fill")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Text(Self.shortAddress(tab.pageURL))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    let (host, rest) = Self.shortAddress(tab.pageURL)
+                    HStack(spacing: 0) {
+                        // The host gives way last, and from its start: its end says whose site it is.
+                        Text(host).truncationMode(.head).layoutPriority(1)
+                        Text(rest).truncationMode(.tail)
+                    }
+                    .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
@@ -222,10 +226,13 @@ struct PageSheet: View {
         .padding(.bottom, 4)
     }
 
-    /// The address without its scheme, as Safari shows it while editing.
-    private static func shortAddress(_ url: URL?) -> String {
-        guard let url, let scheme = url.scheme else { return "" }
-        return String(url.absoluteString.dropFirst(scheme.count + 3))
+    /// The address without its scheme, as Safari shows it while editing: up to the host's end, then the rest.
+    static func shortAddress(_ url: URL?) -> (host: String, rest: String) {
+        guard let url, let scheme = url.scheme else { return ("", "") }
+        guard let host = url.host(), !host.isEmpty else { return (url.displayHost, "") }
+        let address = String(url.absoluteString.dropFirst(scheme.count + 3))
+        guard let end = address.range(of: host, options: .caseInsensitive)?.upperBound else { return (host, "") }
+        return (String(address[..<end]), String(address[end...]))
     }
 
     private var actions: some View {

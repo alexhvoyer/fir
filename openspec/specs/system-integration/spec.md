@@ -28,7 +28,7 @@ Settings > General SHALL show whether Fir is the default browser ("Fir" or "Not 
 - **THEN** the row shows the last known answer, or nothing if none is known
 
 ### Requirement: Searches from Spotlight and Shortcuts
-Fir SHALL accept a query from Spotlight's search-in-app continuation and from its search intent (iOS 27 and later), and SHALL open it as a search with the user's chosen engine in a new tab. Text from these sources MUST always be searched and never opened as an address, because it comes from outside the app.
+Fir SHALL accept a query from Spotlight's search-in-app continuation and from its search intent (iOS 27 and later), and SHALL open it as a search with the user's chosen engine in a new tab. Text from these sources MUST always be searched and never opened as an address, because it comes from outside the app. The search SHALL open as a tab, not in the link sheet.
 
 Spotlight's own Websites and Suggestions sections belong to the system and carry the default browser's badge; Fir gets no Spotlight row for an arbitrary query, which would likely need indexed items.
 
@@ -74,7 +74,7 @@ Fir's own URL scheme, used by its widget and share extension, SHALL open only ht
 - **THEN** Fir opens nothing
 
 ### Requirement: Private tabs give Fir's extension no link
-When the user shares from a private tab, Fir's own share extension SHALL receive no link, so the address cannot reach a regular tab or another device. Other share targets SHALL still receive the URL.
+When the user shares from a private tab, Fir's own share extension SHALL receive no link, so the address cannot reach a regular tab or another device. Other share targets SHALL still receive the URL. This holds for a private link sheet too.
 
 #### Scenario: Sharing a private tab
 - **WHEN** the user opens the share sheet on a private tab and picks Fir
@@ -112,7 +112,7 @@ The small and medium Home Screen widgets SHALL offer three buttons: Search, New 
 
 #### Scenario: Private tab from the widget
 - **WHEN** the user taps New Private Tab on the widget
-- **THEN** Fir opens the search sheet for a private tab
+- **THEN** Fir opens the search sheet for a private tab, with the keyboard, from a closed Fir as from one in the background
 
 #### Scenario: Voice from the widget
 - **WHEN** the user taps Voice Search on the widget and has allowed the microphone
@@ -128,3 +128,10 @@ A search asked for from the widget, a control, a quick action or the keyboard SH
 #### Scenario: Search with a link sheet open
 - **WHEN** a link sheet is open and the user taps Search on the widget
 - **THEN** the link sheet closes and the search sheet is in front
+
+### Requirement: Keyboard shortcuts act on what is in front
+Shortcuts for the page (Reload, Find, Back, Forward, Close Tab, next and previous tab) SHALL do nothing while a sheet, an alert or a search is over it.
+
+#### Scenario: Close Tab over Settings
+- **WHEN** the user presses Command-W with Settings open
+- **THEN** no tab closes

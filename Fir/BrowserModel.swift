@@ -28,6 +28,8 @@ final class BrowserTab: NSObject, Identifiable {
     /// The web view if the tab has one yet; for code that visits every tab and must not make them all.
     var existingWebView: PageWebView? { loadedWebView }
     private(set) var snapshot: UIImage?
+    /// The page in it. The snapshot stays through the start of the next one.
+    private(set) var snapshotURL: URL?
     /// The Zen workspace this tab is in; nil for this iPhone's own tabs.
     private(set) var spaceID: String?
     private var pressWatch: PressWatch?
@@ -104,6 +106,12 @@ final class BrowserTab: NSObject, Identifiable {
     private var lastCrash: Date?
     /// The plain address HTTPS-Only last sent to https, so a failure there can offer it back.
     @ObservationIgnored private var upgradedFrom: URL?
+    /// The https load that took its place, and whether plain http was asked for again meanwhile: by the site's
+    /// redirect, which ends this load, or by a script on the old page, which says nothing about the site.
+    @ObservationIgnored private var upgradeNavigation: WKNavigation?
+    @ObservationIgnored private var askedPlainAgain = false
+    /// Upgrades with no page in between: sites that send each other back to http would go round for good.
+    @ObservationIgnored private var upgradesInARow = 0
     @ObservationIgnored private var upgradeTimeout: Task<Void, Never>?
     /// Dialogs since the page committed; see `mayShowDialog`.
     @ObservationIgnored private var dialogsThisPage = 0
@@ -153,7 +161,7 @@ final class BrowserTab: NSObject, Identifiable {
     /// When the tab was last in front, for archiving and clearing unused tabs.
     @ObservationIgnored var lastViewed = Date.now
     /// A page can also move on out of sight.
-    @ObservationIgnored fileprivate var lastCommit = Date.distantPast
+    @ObservationIgnored fileprivate(set) var lastCommit = Date.distantPast
     /// Kept at the front of the deck and never archived, as Zen's pinned tabs are.
     var isPinned = false
     /// The Zen records this tab's pin and "Add to Essentials" uploaded; nil when kept on this iPhone only.
@@ -183,9 +191,9 @@ final class BrowserTab: NSObject, Identifiable {
         id = UUID()
         self.spaceID = spaceID
         restoredTitle = nil
-        let webView = PageWebView(frame: .zero, configuration: configuration)
-        ContentBlocker.shared.attach(webView, addRules: false)
-        loadedWebView = Self.configure(webView)
+        // Its own scripts and rules: with its opener's, each page's load switched blocking on the other.
+        configuration.userContentController = WKUserContentController()
+        loadedWebView = Self.makeWebView(configuration)
         holdsPage = true
         super.init()
         observe()
@@ -207,6 +215,7 @@ final class BrowserTab: NSObject, Identifiable {
         unloadedHistory = saved.history
         super.init()
         snapshot = SessionStore.loadSnapshot(for: saved.id)
+        snapshotURL = url
     }
 
     /// A Zen folder's tab, unloaded until first shown, like a tab restored at launch.
@@ -224,12 +233,20 @@ final class BrowserTab: NSObject, Identifiable {
 
     /// Opened at some point, not just standing in for its Zen folder tab.
     var wasOpened: Bool { pendingURL == nil || snapshot != nil }
+    /// A Zen folder's tab nobody has opened here: never the next tab to show, as that would load its page unasked.
+    var isStandIn: Bool { fromZenFolder && !wasOpened }
 
     /// Into a Zen workspace, from this iPhone's own tabs: both use the default data store, so the page stays.
     func move(to space: String?) { spaceID = space }
 
-    /// Its folder is gone from Zen while it is in front: it stays, as an ordinary tab.
-    func leaveZenFolder() { fromZenFolder = false }
+    /// Its folder is gone from Zen while it is in front: it stays, as an ordinary tab. Pinned only if Zen still
+    /// pins it: Unpin would delete a record that is no longer this tab's.
+    func leaveZenFolder(stillPinned: Bool = false) {
+        fromZenFolder = false
+        guard !stillPinned else { return }
+        zenPinID = nil
+        isPinned = false
+    }
 
     /// Put in a Zen folder as the tab record `id`, pinned there as Zen's folder tabs are.
     func joinZenFolder(as id: String) {
@@ -249,6 +266,10 @@ final class BrowserTab: NSObject, Identifiable {
         if dataStore.isPersistent { config.webExtensionController = ExtensionManager.shared.controller }
         config.allowsInlineMediaPlayback = true
         config.allowsPictureInPictureMediaPlayback = true
+        return makeWebView(config)
+    }
+
+    private static func makeWebView(_ config: WKWebViewConfiguration) -> PageWebView {
         config.userContentController.addUserScript(Self.pictureInPictureReturn)
         config.userContentController.addUserScript(Self.pressedLink)
         let webView = PageWebView(frame: .zero, configuration: config)
@@ -493,6 +514,16 @@ final class BrowserTab: NSObject, Identifiable {
         upgradeTimeout?.cancel()
         upgradeTimeout = nil
         upgradedFrom = nil
+        upgradeNavigation = nil
+        askedPlainAgain = false
+        upgradesInARow = 0
+    }
+
+    /// The upgraded site sent the load on to another one: no question about it, but the rounds still count.
+    private func leaveUpgradedSite() {
+        let rounds = upgradesInARow
+        stopUpgrade()
+        upgradesInARow = rounds
     }
 
     /// Hidden and locked tabs stay quiet.
@@ -506,7 +537,7 @@ final class BrowserTab: NSObject, Identifiable {
     }
 
     /// A page gets a few dialogs per load: `while (true) alert(1)` traps the app.
-    private func mayShowDialog() -> Bool {
+    fileprivate func mayShowDialog() -> Bool {
         guard showsDialogs, dialogsThisPage < 5 else { return false }
         dialogsThisPage += 1
         return true
@@ -526,7 +557,7 @@ final class BrowserTab: NSObject, Identifiable {
         guard let failure = loadFailure, let url = failure.url else { return }
         // Another site retries in a new tab, so this tile's tab shows its own page again.
         let handedOff = keepsToSite(leaving: url)
-        load(url)
+        load(url, retrying: true)
         // Kept until the retry commits or fails: cleared at once, the blank page flashed between tries.
         loadFailure = handedOff ? nil : failure
     }
@@ -534,15 +565,23 @@ final class BrowserTab: NSObject, Identifiable {
     func dismissLoadFailure() { loadFailure = nil }
 
     /// `byUser` is false for an add-on's load, which gets no new open of another app without a question.
-    func load(_ url: URL, byUser: Bool = true) {
+    func load(_ url: URL, byUser: Bool = true, retrying: Bool = false) {
         guard Self.isLoadable(url) else { return }
         if keepsToSite(leaving: url), let model {
             model.open(url, in: spaceID, openedBy: byUser ? nil : self)
             return
         }
+        // Its opener can still write to a window with no page yet, under the address typed here.
+        if byUser, !retrying, openerID != nil, pageURL == nil, let model, model.tabs.contains(where: { $0 === self }) {
+            model.replacePopup(self, with: url)
+            return
+        }
         stopUpgrade()
         loadFailure = nil
-        if byUser { mayOpenAppUnasked = true }
+        if byUser {
+            mayOpenAppUnasked = true
+            dialogsThisPage = 0
+        }
         linkSite = nil
         linkTap = lastTap
         requestedURL = url
@@ -724,6 +763,7 @@ final class BrowserTab: NSObject, Identifiable {
         config.snapshotWidth = NSNumber(value: Double(webView.bounds.width))
         snapshotCount += 1
         let count = snapshotCount
+        let page = pageURL
         webView.takeSnapshot(with: config) { [weak self] image, _ in
             guard let image else { return }
             Task {
@@ -733,12 +773,10 @@ final class BrowserTab: NSObject, Identifiable {
                 guard let self, !blank, count > self.shownSnapshot else { return }
                 self.shownSnapshot = count
                 self.snapshot = image
+                self.snapshotURL = page
                 // Only a listed tab keeps its picture on disk: a sheet page, open or dropped, would orphan it.
                 guard !self.isPrivate, self.model?.tabs.contains(where: { $0 === self }) == true else { return }
-                let id = self.id
-                Task.detached(priority: .utility) {
-                    if let jpeg = image.jpegData(compressionQuality: 0.8) { SessionStore.saveSnapshot(jpeg, for: id) }
-                }
+                SessionStore.saveSnapshot(image, for: self.id)
             }
         }
     }
@@ -749,7 +787,9 @@ extension BrowserTab: WKUIDelegate {
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         // The link sheet has no tabs of its own: a new window's link opens in place, as glances did.
         if model?.isSheetPage(self) == true {
-            if navigationAction.targetFrame == nil, navigationAction.sourceFrame.isMainFrame { webView.load(navigationAction.request) }
+            // Never a blank or script-made page: loaded from here it would take the sheet's page away or lose its site.
+            if navigationAction.targetFrame == nil, navigationAction.sourceFrame.isMainFrame,
+               let url = navigationAction.request.url, url.scheme != nil, Self.isLoadable(url) { webView.load(navigationAction.request) }
             return nil
         }
         return model?.openPopup(from: self, configuration: configuration, bySubframe: !navigationAction.sourceFrame.isMainFrame)
@@ -999,7 +1039,10 @@ extension BrowserTab: WKNavigationDelegate {
                  preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
         if navigationAction.shouldPerformDownload {
             guard navigationAction.targetFrame?.isMainFrame != false,
-                  await askToDownload(navigationAction.request.url?.lastPathComponent) else { return (.cancel, preferences) }
+                  await askToDownload(navigationAction.request.url?.lastPathComponent, from: navigationAction.request.url) else {
+                if navigationAction.targetFrame != nil { closeUnusedWindow() }
+                return (.cancel, preferences)
+            }
             return (.download, preferences)
         }
         // No target frame is a new window: its own web view gets its own decision, so this tab is left alone.
@@ -1010,7 +1053,10 @@ extension BrowserTab: WKNavigationDelegate {
         // Before the question about another app, which can outlast the tap.
         let opensBeside = isMainFrame && tapped && inFront && Date.now.timeIntervalSince(lastTap) < 1
             && navigationAction.request.url.map(keepsToSite) == true
-        if isMainFrame || navigationAction.targetFrame == nil, await handToApp(navigationAction) { return (.cancel, preferences) }
+        if isMainFrame || navigationAction.targetFrame == nil, await handToApp(navigationAction) {
+            if isMainFrame { closeUnusedWindow() }
+            return (.cancel, preferences)
+        }
         if opensBeside, let url = navigationAction.request.url, let model {
             lastTap = .distantPast
             stopUpgrade()
@@ -1035,24 +1081,19 @@ extension BrowserTab: WKNavigationDelegate {
             stopUpgrade()
             await rememberPage()
         }
-        // The site's own settings from the page sheet: desktop layout and ad blocking.
         if isMainFrame, let url = navigationAction.request.url {
-            let site = SiteSettings.shared.entry(for: url, isPrivate: isPrivate)
-            preferences.preferredContentMode = site.desktop ? .desktop : .mobile
-            // WebKit appends the app name to its Mac string too, and a Mobile token there undid the desktop layout.
-            webView.customUserAgent = site.desktop ? Self.desktopUserAgent : nil
+            preferences.preferredContentMode = SiteSettings.shared.entry(for: url, isPrivate: isPrivate).desktop ? .desktop : .mobile
             if #available(iOS 27.0, *) {
                 preferences.globalPrivacyControlEnabled = UserDefaults.standard.bool(forKey: SettingsKey.globalPrivacyControl, default: true)
             }
             if #available(iOS 26.4, *), isPrivate, UserDefaults.standard.bool(forKey: SettingsKey.hardenPrivateTabs) {
                 preferences.securityRestrictionMode = .maximizeCompatibility
             }
-            ContentBlocker.shared.setBlocking(site.blockAds, for: webView)
         }
         if isMainFrame, let url = navigationAction.request.url, let secure = HTTPSOnly.upgrade(url) {
-            // Back here on its own upgrade: the site sent https to http, so it has no https to give.
+            // The site's own redirect back ends the upgrade, and its failure asks; a script asking again changes nothing.
             if upgradedFrom == url {
-                Task { await offerInsecure(url) }
+                askedPlainAgain = true
                 return (.cancel, preferences)
             }
             // A form's data can't be sent again from here, so the original goes through or not at all.
@@ -1060,10 +1101,21 @@ extension BrowserTab: WKNavigationDelegate {
                 guard mayShowDialog(), await PageDialog.present(
                     String(localized: "This form will be sent over an insecure connection. Anything in it could be seen by others on the network."),
                     host: url.host() ?? "", cancel: String(localized: "Cancel"), confirm: String(localized: "Send")) != nil else { return (.cancel, preferences) }
+                applySiteSettings(url)
                 return (Self.allowInFir, preferences)
             }
+            upgradesInARow += 1
+            // No question about plain HTTP here: a page can go round by itself, and Continue would open another site.
+            guard upgradesInARow <= 10 else {
+                stopUpgrade()
+                loadFailure = LoadFailure(url: url, message: String(localized: "This page keeps sending Fir back and forth and never opens."))
+                return (.cancel, preferences)
+            }
             upgradedFrom = url
-            Task { webView.load(URLRequest(url: secure)) }
+            // The load a redirect came from may still fail, after this and before the new one starts.
+            upgradeNavigation = nil
+            askedPlainAgain = false
+            Task { upgradeNavigation = webView.load(URLRequest(url: secure)) }
             // A site with nothing on port 443 never answers, and WebKit ignores the request's timeout.
             upgradeTimeout?.cancel()
             upgradeTimeout = Task { [weak self] in
@@ -1076,6 +1128,8 @@ extension BrowserTab: WKNavigationDelegate {
         }
         guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased(),
               !["http", "https", "about", "data", "blob", "file", "javascript"].contains(scheme) else {
+            // Only for a page about to load: a mail link or a refused one leaves this page's settings alone.
+            if isMainFrame, let url = navigationAction.request.url { applySiteSettings(url) }
             return (Self.allowInFir, preferences)
         }
         // An add-on's pages open in its own sheet, never a tab, and no other app opens them.
@@ -1096,7 +1150,27 @@ extension BrowserTab: WKNavigationDelegate {
         let host = pageURL?.host() ?? source.map(dialogHost) ?? ""
         await openApp(url, scheme: scheme, host: host.isEmpty ? AppLinks.label(scheme) : host,
                       tapped: justTapped && navigationAction.navigationType == .linkActivated, justTapped: justTapped)
+        if isMainFrame { closeUnusedWindow() }
         return (.cancel, preferences)
+    }
+
+    /// The site's own settings from the page sheet: desktop layout and ad blocking.
+    private func applySiteSettings(_ url: URL?) {
+        guard let webView = existingWebView, let url, ["http", "https"].contains(url.scheme?.lowercased()) else { return }
+        let site = SiteSettings.shared.entry(for: url, isPrivate: isPrivate)
+        // WebKit appends the app name to its Mac string too, and a Mobile token there undid the desktop layout.
+        webView.customUserAgent = site.desktop ? Self.desktopUserAgent : nil
+        ContentBlocker.shared.setBlocking(site.blockAds, for: webView)
+    }
+
+    /// A window opened for a download or another app never gets a page: left alone it stayed blank and "loading".
+    private func closeUnusedWindow() {
+        guard openerID != nil, pageURL == nil else { return }
+        // After WebKit has its answer.
+        Task {
+            guard pageURL == nil, let model, model.tabs.contains(where: { $0 === self }) else { return }
+            model.closeFromPage(self)
+        }
     }
 
     /// WebKit's undocumented "allow without trying app links": left to itself it opens a tapped web link's app unasked.
@@ -1201,13 +1275,30 @@ extension BrowserTab: WKNavigationDelegate {
         }
     }
 
+    /// Another load took the upgraded one's place: its failure or silence says nothing about the upgraded site.
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        if let upgradeNavigation, navigation !== upgradeNavigation { stopUpgrade() }
+    }
+
     /// Redirected after sending, as most sign-ins are: the form is not in the list.
     func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) {
         if formTurnsPlain { sendsForm = false }
+        // The upgraded site answered and named another one: what comes of that isn't its own. Its www. address is.
+        if let upgradedFrom, navigation != nil, navigation === upgradeNavigation,
+           webView.url?.registrableDomain != upgradedFrom.registrableDomain {
+            leaveUpgradedSite()
+        }
+    }
+
+    /// With another load already asked for, `webView.url` names that one, not the page that arrived: a site could
+    /// show itself under any address. The list's item is right then; a page with no address leaves it unchanged.
+    static func committedURL(_ url: URL?, item: URL?) -> URL? {
+        guard let item, let scheme = url?.scheme?.lowercased(), ["http", "https"].contains(scheme) else { return url }
+        return item
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        pageURL = webView.url
+        pageURL = Self.committedURL(webView.url, item: webView.backForwardList.currentItem?.url)
         // Save Image belongs to the pressed link's page, not to pages the glance moved on to.
         if webView.backForwardList.backItem != nil { linkImage = nil }
         stopUpgrade()
@@ -1228,6 +1319,7 @@ extension BrowserTab: WKNavigationDelegate {
         openedBySubframe = false
         isTranslated = false
         isReaderable = false
+        readerRequest = nil
         applyPageZoom(changed: false)
         PasswordAutofill.shared.pageChanged(in: webView)
         ExtensionManager.shared.tabChanged(self, .URL)
@@ -1239,26 +1331,34 @@ extension BrowserTab: WKNavigationDelegate {
         let isAttachment = disposition?.lowercased().hasPrefix("attachment") == true
         if navigationResponse.canShowMIMEType, !isAttachment { return .allow }
         stopUpgrade()
-        if navigationResponse.isForMainFrame { linkSite = nil }
-        guard navigationResponse.isForMainFrame,
-              await askToDownload(navigationResponse.response.suggestedFilename) else { return .cancel }
+        guard navigationResponse.isForMainFrame else { return .cancel }
+        linkSite = nil
+        // The page stays, and its own settings with it.
+        applySiteSettings(pageURL)
+        guard await askToDownload(navigationResponse.response.suggestedFilename, from: navigationResponse.response.url) else {
+            closeUnusedWindow()
+            return .cancel
+        }
         return .download
     }
 
-    private func askToDownload(_ name: String?) async -> Bool {
+    /// `source` names the question in a window with no page yet.
+    private func askToDownload(_ name: String?, from source: URL?) async -> Bool {
         guard mayShowDialog() else { return false }
         return await PageDialog.present(name.map { String(localized: "Do you want to download \"\($0)\"?") }
                                             ?? String(localized: "Do you want to download this file?"),
-                                        host: pageURL?.host() ?? "", cancel: String(localized: "Cancel"),
+                                        host: (pageURL ?? source)?.displayHost ?? "", cancel: String(localized: "Cancel"),
                                         confirm: String(localized: "Download")) != nil
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
         DownloadManager.shared.track(download)
+        if navigationAction.targetFrame?.isMainFrame == true { closeUnusedWindow() }
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
         DownloadManager.shared.track(download)
+        closeUnusedWindow()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -1310,6 +1410,12 @@ extension BrowserTab: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
         webView.scrollView.refreshControl?.endRefreshing()
         let failure = error as NSError
+        // The page on screen keeps its own settings, not those of the site that didn't come. A moment later: a load
+        // that replaced the failed one brings its own, and WebKit reports its start only after this.
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            if !webView.isLoading { applySiteSettings(pageURL) }
+        }
         // A filter list blocked the page (104): no reason to offer the site over plain HTTP, as an upgrade timeout would.
         if failure.domain == "WebKitErrorDomain", failure.code == 104 {
             stopUpgrade()
@@ -1320,10 +1426,16 @@ extension BrowserTab: WKNavigationDelegate {
         // Not a replaced or cancelled load: those say nothing about the site, but end an upgrade, whose timeout
         // would otherwise offer plain HTTP.
         guard failure.domain == NSURLErrorDomain, failure.code != NSURLErrorCancelled else {
-            if failure.domain != NSURLErrorDomain { stopUpgrade() }
+            // Nor the load that redirected to the address now being upgraded: ending that one started it all over.
+            if navigation != nil, navigation === upgradeNavigation {
+                // Its own upgrade cut short on the way back to http: the site has no https to give.
+                let downgraded = failure.domain == "WebKitErrorDomain" && failure.code == 102 && askedPlainAgain ? upgradedFrom : nil
+                stopUpgrade()
+                if let downgraded { Task { await offerInsecure(downgraded) } }
+            }
             return
         }
-        let plain = upgradedFrom
+        let plain = navigation === upgradeNavigation ? upgradedFrom : nil
         stopUpgrade()
         if let plain, HTTPSOnly.isSecureFailure(error) {
             Task { await offerInsecure(plain, remember: !HTTPSOnly.isCertificateFailure(error)) }
@@ -1334,9 +1446,11 @@ extension BrowserTab: WKNavigationDelegate {
 
     /// HTTPS-Only couldn't reach the site securely: asks before opening it over plain HTTP.
     private func offerInsecure(_ url: URL, remember: Bool = true) async {
-        upgradedFrom = nil
+        // The timeout runs this itself: ending the upgrade later must not cancel the question.
+        upgradeTimeout = nil
+        stopUpgrade()
         // A covered or dropped page may not ask: Continue would allow a site the user is not looking at.
-        guard let host = url.host(), showsDialogs, await PageDialog.present(
+        guard let host = url.host(), mayShowDialog(), await PageDialog.present(
             String(localized: "This site doesn't support a secure connection. Anything you send could be seen by others on the network."),
             host: host, cancel: String(localized: "Cancel"), confirm: String(localized: "Continue")) != nil else {
             loadFailure = LoadFailure(url: url, message: String(localized: "This site doesn't support a secure connection."))
@@ -1353,7 +1467,10 @@ extension BrowserTab: WKNavigationDelegate {
             needsReload = true
             return
         }
-        if let lastCrash, Date.now.timeIntervalSince(lastCrash) < 10 { return }
+        if let lastCrash, Date.now.timeIntervalSince(lastCrash) < 10 {
+            loadFailure = LoadFailure(url: url, message: String(localized: "This page keeps crashing."))
+            return
+        }
         lastCrash = .now
         mayOpenAppUnasked = false
         webView.reload()
@@ -1379,7 +1496,10 @@ final class BrowserModel {
             // Every tab out of sight, not only the one just left: a popup hop would skip its opener. A page's own
             // popup leaves its call running.
             stopMediaCapture(of: tabs.filter { $0.id != selectedID && $0.id != selected.openerID })
-            ExtensionManager.shared.tabActivated(selected, previous: tabs.first { $0.id == oldValue })
+            let previous = tabs.first { $0.id == oldValue }
+            ExtensionManager.shared.tabActivated(selected, previous: previous)
+            // Here, not in `select`: slides, closes and the overview change the tab without it.
+            if previous?.isPrivate == true, !selected.isPrivate { lockPrivate() }
         }
     }
     /// The workspace the deck shows and new tabs go into; nil for this iPhone's own tabs.
@@ -1404,6 +1524,8 @@ final class BrowserModel {
     /// Set from outside the view tree (the widget's link, a quick action, a control); the root view
     /// opens a new tab or its search and clears it.
     var searchRequested: SearchRequest?
+    /// A search is open over the page: the page's keyboard shortcuts keep still.
+    @ObservationIgnored var isSearching = false
     /// Set with the search that should listen; the search takes it.
     var voiceRequested = false
     /// Set as the search sheet leaves; its question's sheet can only rise once that one has gone.
@@ -1471,12 +1593,16 @@ final class BrowserModel {
         let spaceID: String?
         /// The essential or pinned tab it was opened from, which it stands for again when reopened.
         var tile: String? = nil
+        /// Nil for tabs closed before Fir kept it.
+        var closedAt: Date? = nil
     }
 
-    private(set) var recentlyClosed: [ClosedTab] = {
+    private(set) var recentlyClosed = storedRecentlyClosed
+
+    private static var storedRecentlyClosed: [ClosedTab] {
         guard let data = UserDefaults.standard.data(forKey: closedKey) else { return [] }
         return (try? JSONDecoder().decode([ClosedTab].self, from: data)) ?? []
-    }()
+    }
 
     private static let closedKey = "recentlyClosedTabs"
 
@@ -1493,6 +1619,10 @@ final class BrowserModel {
         searchRequested = UserDefaults.standard.bool(forKey: SettingsKey.keyboardAtLaunch) ? .tab : nil
         // didSet doesn't run in an initializer.
         for tab in tabs { tab.model = self }
+        // Saving a login asks like any page dialog: only for the page in front, a few times per page.
+        PasswordAutofill.shared.mayAskToSave = { [weak self] webView in
+            self?.livePages.first { $0.existingWebView === webView }?.mayShowDialog() ?? false
+        }
         adoptLegacyPins()
         // Tabs left unviewed while Fir was closed go at launch, not only on the next return to it.
         sweepIdleTabs()
@@ -1522,6 +1652,8 @@ final class BrowserModel {
             return
         }
         restorePending = false
+        // As unreadable as the session was; saved empty, the next closed tab would overwrite the list.
+        if recentlyClosed.isEmpty { recentlyClosed = Self.storedRecentlyClosed }
         guard let session = loaded else { return }
         localFolders = session.localFolders ?? []
         localPins = session.localPins ?? []
@@ -1575,13 +1707,18 @@ final class BrowserModel {
             if let start, tab.id != selectedID, max(tab.lastViewed, tab.lastCommit) < start { continue }
             tab.forgetHistory()
         }
+        // One with no date may be as new as any.
+        recentlyClosed.removeAll { closed in start.map { closed.closedAt ?? .distantFuture >= $0 } ?? true }
+        storeRecentlyClosed()
         save()
     }
 
-    /// One page deleted from History.
-    func forgetTabHistory(of url: URL) {
-        for tab in livePages + [undo?.tab].compactMap(\.self) where tab.historyHolds(url) { tab.forgetHistory() }
-        if let site = AppLinks.site(url) { AppLinks.shared.note(site, hasApp: false) }
+    /// Pages deleted from History: one row can stand for several addresses.
+    func forgetTabHistory(of urls: [URL]) {
+        for tab in livePages + [undo?.tab].compactMap(\.self) where urls.contains(where: tab.historyHolds) { tab.forgetHistory() }
+        for site in Set(urls.compactMap(AppLinks.site)) { AppLinks.shared.note(site, hasApp: false) }
+        recentlyClosed.removeAll { urls.contains($0.url) }
+        storeRecentlyClosed()
         save()
     }
 
@@ -1647,6 +1784,20 @@ final class BrowserModel {
 
     /// Zen's essentials and loose pins as last synced; nil before any Zen data, when every tie still counts.
     @ObservationIgnored var zenTileIDs: Set<String>?
+
+    /// Every record Zen has. A pin or essential gone from it, on the computer or from its tile, takes its tab's mark
+    /// along; one never seen here may still be on its way, as after a launch from saved data.
+    @ObservationIgnored var zenRecordIDs: Set<String> = [] {
+        didSet {
+            let gone = oldValue.subtracting(zenRecordIDs)
+            guard !gone.isEmpty else { return }
+            for tab in tabs where !tab.fromZenFolder {
+                if let id = tab.zenPinID, gone.contains(id) { (tab.zenPinID, tab.isPinned) = (nil, false) }
+                if let id = tab.zenEssentialID, gone.contains(id) { tab.zenEssentialID = nil }
+            }
+            save()
+        }
+    }
 
     /// The workspaces Zen last reported; empty before any Zen data. Observed, as the switcher and Settings follow
     /// whether the default workspace is in effect.
@@ -1763,9 +1914,23 @@ final class BrowserModel {
         }
         var changed = false
         for tab in tabs where tab.fromZenFolder {
-            if let id = tab.zenPinID, wanted[id]?.space == tab.spaceID { continue }
+            let entry = tab.zenPinID.flatMap { wanted[$0] }
+            let kept = tab.wasOpened || tab.id == selectedID
+            if let entry, entry.space == tab.spaceID {
+                // Changed in Zen since: a card nobody opened here shows and opens what Zen has now.
+                guard !kept, tab.url != entry.url || (!entry.tab.title.isEmpty && tab.title != entry.tab.title),
+                      let position = tabs.firstIndex(where: { $0 === tab }) else { continue }
+                tabs[position] = BrowserTab(zenFolderTab: entry.tab, url: entry.url, spaceID: entry.space, id: tab.id)
+            } else if let entry, kept {
+                // Its folder moved to another workspace: the tab follows, or it would lose its page to a second card.
+                tab.move(to: entry.space)
+                if tab.id == selectedID { space = entry.space }
+            } else if kept {
+                tab.leaveZenFolder(stillPinned: tab.zenPinID.map { zen?.tileIDs.contains($0) == true } ?? false)
+            } else {
+                discard(tab)
+            }
             changed = true
-            if tab.wasOpened || tab.id == selectedID { tab.leaveZenFolder() } else { discard(tab) }
         }
         let have = Set(tabs.filter(\.fromZenFolder).compactMap(\.zenPinID))
         for (id, entry) in wanted.sorted(by: { $0.key < $1.key }) where !have.contains(id) {
@@ -1776,20 +1941,32 @@ final class BrowserModel {
         if changed { save() }
     }
 
+    /// Back in its Zen folder as the record it still is there, in place of the unopened card `mirror` put in for it.
+    /// False when that card has been opened since: both stay.
+    func rejoinZenFolder(_ tab: BrowserTab, as id: String) -> Bool {
+        if let standIn = tabs.first(where: { $0 !== tab && $0.fromZenFolder && $0.zenPinID == id }) {
+            guard !standIn.wasOpened, standIn.id != selectedID else { return false }
+            discard(standIn)
+        }
+        tab.joinZenFolder(as: id)
+        save()
+        return true
+    }
+
     /// Closing a folder's tab unloads it, as in Zen: a fresh unloaded one takes its place. Closed from its
     /// page the neighbour comes to the front; in the deck the card stays, so the deck doesn't move.
     private func unload(_ tab: BrowserTab, to zenTab: ZenWorkspaces.Tab, url: URL, inPlace: Bool, announced: Bool = true) {
         guard let space = tab.spaceID, let position = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
-        let siblings = neighbours(in: space, inPlace: inPlace)
+        let siblings = neighbours(in: space, inPlace: inPlace).filter { $0.id == tab.id || !$0.isStandIn }
         let index = siblings.firstIndex { $0.id == tab.id } ?? 0
         let fresh = BrowserTab(zenFolderTab: zenTab, url: url, spaceID: space, id: tab.id)
         tabs[position] = fresh
         detach(tab)
         if selectedID == tab.id {
             let others = siblings.filter { $0.id != tab.id }
-            selectedID = inPlace || others.isEmpty ? fresh.id : others[min(index, others.count - 1)].id
-            // Closed from its page with nothing to go to: it stays in front, so it can't stay blank.
-            if !inPlace, others.isEmpty { fresh.loadIfNeeded() }
+            // Closed from its page with nothing opened to go to: a new tab, not a folder's page nobody asked for.
+            selectedID = inPlace ? fresh.id
+                : others.isEmpty ? appendBlank(in: space).id : others[min(index, others.count - 1)].id
         }
         SessionStore.deleteSnapshot(for: tab.id)
         save()
@@ -1894,12 +2071,10 @@ final class BrowserModel {
     }
 
     func select(_ tab: BrowserTab) {
-        let leavesPrivate = selected.isPrivate && !tab.isPrivate
         selectedID = tab.id
         space = tab.spaceID
         // Selected already if it was unloaded in place, so the change of selection won't load it.
         tab.loadIfNeeded()
-        if leavesPrivate { lockPrivate() }
     }
 
     /// A window the page opened becomes a new tab in the opener's workspace, shown at once, as in Safari.
@@ -1910,10 +2085,19 @@ final class BrowserModel {
         // The tap that opened it counts there too.
         tab.lastTap = opener.lastTap
         tab.takeUnaskedOpen(from: opener)
+        // A window its opener writes itself loads no address of its own: it blocks as the opener's site does.
+        ContentBlocker.shared.setBlocking(SiteSettings.shared.entry(for: opener.pageURL, isPrivate: opener.isPrivate).blockAds, for: tab.webView)
         tabs.append(tab)
         select(tab)
         save()
         return tab.webView
+    }
+
+    /// An address typed over a page's window that has no page yet: in a tab of its own, out of the opener's reach.
+    func replacePopup(_ popup: BrowserTab, with url: URL) {
+        open(url, in: popup.spaceID)
+        discard(popup)
+        save()
     }
 
     /// A page closed its own window: back to the tab that opened it, with nothing to undo.
@@ -2068,9 +2252,15 @@ final class BrowserModel {
         let wasSelected: Bool
         /// The blank tab added because closing emptied its workspace or the browser.
         let placeholder: BrowserTab.ID?
+        /// Puts back what closing took away outside this iPhone.
+        var restore: (() -> Void)?
     }
 
     private(set) var undo: Undo?
+
+    func onUndoClose(of tab: BrowserTab, _ restore: @escaping () -> Void) {
+        if undo?.tab === tab { undo?.restore = restore }
+    }
 
     /// Selects the neighbour in the same workspace that slides into the closed tab's slot, so the
     /// deck stays put. The deck keeps showing that workspace even when it empties.
@@ -2082,24 +2272,29 @@ final class BrowserModel {
             return
         }
         remember(tab)
-        let siblings = neighbours(in: tab.spaceID, inPlace: inPlace)
+        let wasSelected = selectedID == tab.id
+        let siblings = neighbours(in: tab.spaceID, inPlace: inPlace).filter { $0.id == tab.id || !$0.isStandIn }
         guard let index = siblings.firstIndex(where: { $0.id == tab.id }),
               let position = tabs.firstIndex(where: { $0.id == tab.id }) else { return }
         tabs.removeAll { $0.id == tab.id }
         detach(tab)
         var placeholder: BrowserTab.ID?
         // A workspace keeps one regular tab, as Safari's tab groups do: closing its last one must not bring up
-        // another workspace's tab, or a private one.
-        if tabs.isEmpty || (!clearing && !tab.isPrivate && !tabs.contains { $0.spaceID == tab.spaceID }) {
-            let space = tab.isPrivate ? defaultSpace : tab.spaceID
+        // another workspace's tab, a private one, or a folder's page nobody opened. One gone from Zen may empty.
+        let gone = isGone(tab.spaceID)
+        let left = tabs.filter { !wasSelected || !$0.isStandIn }
+        let emptied = tab.isPrivate ? left.isEmpty : gone ? !left.contains { !$0.isPrivate }
+            : !clearing && !left.contains { $0.spaceID == tab.spaceID }
+        if tabs.isEmpty || emptied {
+            let space = tab.isPrivate || gone ? defaultSpace : tab.spaceID
             tabs.append(BrowserTab(url: nil, spaceID: space, dataStore: dataStore(for: space)))
             placeholder = tabs.last?.id
         }
-        undo = Undo(tab: tab, index: position, wasSelected: selectedID == tab.id, placeholder: placeholder)
+        undo = Undo(tab: tab, index: position, wasSelected: wasSelected, placeholder: placeholder)
         endPrivateSessionIfDone()
-        if selectedID == tab.id {
-            let rest = neighbours(in: tab.spaceID, inPlace: inPlace)
-            let next = rest.isEmpty ? tabs.last { !$0.isPrivate } ?? tabs.last : rest[min(index, rest.count - 1)]
+        if wasSelected {
+            let rest = neighbours(in: tab.spaceID, inPlace: inPlace).filter { !$0.isStandIn }
+            let next = rest.isEmpty ? tabs.last { !$0.isPrivate && !$0.isStandIn } ?? tabs.last : rest[min(index, rest.count - 1)]
             selectedID = next?.id
             // Left on the emptied workspace, a page's next new tab would open there, even as private.
             if rest.isEmpty, !inPlace, let next { space = next.spaceID }
@@ -2108,8 +2303,16 @@ final class BrowserModel {
             // or a page's own close elsewhere.
             selectedID = placeholder
         }
+        // The overview's switcher drops an emptied workspace Zen no longer lists, so the deck can't stay there.
+        if gone, space == tab.spaceID, !tabs.contains(where: { $0.spaceID == space }) { space = defaultSpace }
         SessionStore.deleteSnapshot(for: tab.id)
         save()
+    }
+
+    /// A workspace Zen no longer lists, shown as Other Tabs.
+    private func isGone(_ space: String?) -> Bool {
+        guard let space, space != Self.privateSpace else { return false }
+        return !zenSpaceIDs.contains(space)
     }
 
     /// Closed in the overview, the next card there is selected; closed from the page, the next one a bar swipe reaches.
@@ -2189,17 +2392,18 @@ final class BrowserModel {
             storeRecentlyClosed()
         }
         // Closing deleted the saved card image; the tab still holds it.
-        if let image = tab.snapshot, !tab.isPrivate {
-            let id = tab.id
-            Task.detached(priority: .utility) {
-                if let jpeg = image.jpegData(compressionQuality: 0.8) { SessionStore.saveSnapshot(jpeg, for: id) }
-            }
-        }
+        if let image = tab.snapshot, !tab.isPrivate { SessionStore.saveSnapshot(image, for: tab.id) }
+        undo.restore?()
         save()
     }
 
     /// The undo window has passed.
     func dropUndo() { undo = nil }
+
+    /// Leaving Fir locks private tabs, but not one held only for Undo: it would come back with no Face ID.
+    func dropPrivateUndo() {
+        if Self.locksPrivateTabs, undo?.tab.isPrivate == true { undo = nil }
+    }
 
     static var locksPrivateTabs: Bool { UserDefaults.standard.bool(forKey: SettingsKey.lockPrivateTabs) }
 
@@ -2207,6 +2411,8 @@ final class BrowserModel {
         if Self.locksPrivateTabs, tabs.contains(where: \.isPrivate) {
             privateLocked = true
             pausePrivateMedia()
+            // A full-screen or picture in picture video plays in a window of its own, over the lock.
+            for tab in livePages where tab.isPrivate { tab.existingWebView?.closeAllMediaPresentations(completionHandler: nil) }
             stopMediaCapture(of: tabs.filter(\.isPrivate))
             // A private glance would sit over the lock's cover.
             if let depth = sheetPages.firstIndex(where: \.tab.isPrivate) { closeSheetPages(from: depth) }
@@ -2237,7 +2443,7 @@ final class BrowserModel {
 
     /// Off a locked private page to this iPhone's newest tab, or a new one.
     func leavePrivate() {
-        if let tab = tabs.last(where: { !$0.isPrivate }) {
+        if let tab = tabs.last(where: { !$0.isPrivate && !$0.isStandIn }) {
             select(tab)
         } else {
             open(nil, in: defaultSpace)
@@ -2319,7 +2525,7 @@ final class BrowserModel {
 
     private func remember(_ tab: BrowserTab) {
         guard !tab.isPrivate, let url = tab.url else { return }
-        recentlyClosed.insert(ClosedTab(url: url, title: tab.title, spaceID: tab.spaceID, tile: tab.tileID), at: 0)
+        recentlyClosed.insert(ClosedTab(url: url, title: tab.title, spaceID: tab.spaceID, tile: tab.tileID, closedAt: .now), at: 0)
         recentlyClosed = Array(recentlyClosed.prefix(20))
         storeRecentlyClosed()
     }
@@ -2350,12 +2556,26 @@ final class BrowserModel {
         if !text.contains(" ") {
             if text.contains("://") {
                 if let url = URL(string: text), url.host() != nil { return url }
-            } else if text.contains("."), let url = URL(string: "\(HTTPSOnly.isEnabled ? "http" : "https")://\(text)") {
+            } else if let url = URL(string: "\(HTTPSOnly.isEnabled ? "http" : "https")://\(text)"), looksLikeSite(url) {
                 // Plain under HTTPS-Only, which upgrades it, keeps local hosts on HTTP and can offer a fallback.
                 return url
             }
         }
         return engine.url(for: text)
+    }
+
+    /// "3.14", "hello..." and "me@example.com" are searches; "localhost:8080" and "192.168.0.1" are addresses.
+    private static func looksLikeSite(_ url: URL) -> Bool {
+        guard url.user() == nil, let host = url.host()?.lowercased() else { return false }
+        if host == "localhost" { return true }
+        // An IPv6 address in its brackets.
+        if host.contains(":") { return true }
+        var labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        // A trailing dot is part of a full domain name.
+        if labels.count > 2, labels.last?.isEmpty == true { labels.removeLast() }
+        guard labels.count > 1, !labels.contains(where: \.isEmpty), let last = labels.last else { return false }
+        if last.allSatisfy(\.isNumber) { return labels.count == 4 && labels.allSatisfy { UInt8($0) != nil } }
+        return last.count > 1
     }
 }
 
@@ -2645,6 +2865,15 @@ extension BrowserTab {
 }
 
 extension URL {
+    /// What the bar names a page by: its host, or for a page with none the site that made it or its scheme, so it
+    /// never passes for an empty tab.
+    var displayHost: String {
+        if let host = host(), !host.isEmpty { return host }
+        let scheme = scheme?.lowercased() ?? ""
+        if scheme == "blob", let inner = URL(string: String(absoluteString.dropFirst("blob:".count)))?.host(), !inner.isEmpty { return inner }
+        return absoluteString.lowercased().hasPrefix("about:blank") ? "about:blank" : "\(scheme):"
+    }
+
     /// Roughly the registrable domain, without the Public Suffix List: the last two labels, three under a
     /// country's co or com level. Pages on hosts like github.io count as one site.
     var registrableDomain: String? {

@@ -66,11 +66,8 @@ struct SettingsView: View {
         }
         Section {
             LabeledContent("Version", value: Bundle.main.shortVersion)
-            Button("What's New") { showWhatsNew = true }
-            Button("Show Onboarding") {
-                onShowOnboarding()
-                dismiss()
-            }
+            whatsNewButton
+            onboardingButton
             Text("Fir is an independent app, not affiliated with Zen or Mozilla. Sync uses Mozilla application-services (MPL-2.0).")
                 .font(.footnote).foregroundStyle(.secondary)
         } header: {
@@ -78,10 +75,22 @@ struct SettingsView: View {
         }
     }
 
+    private var whatsNewButton: some View { Button("What's New") { showWhatsNew = true } }
+
+    private var onboardingButton: some View {
+        Button("Show Onboarding") {
+            onShowOnboarding()
+            dismiss()
+        }
+    }
+
     @ViewBuilder private var results: some View {
         let found = SettingsIndex.results(for: query, in: .init(signedIn: account.isSignedIn, sideColumn: hasSideColumn,
                                                                  blocksAds: ContentBlocker.shared.isEnabled))
-        if found.isEmpty {
+        // Buttons on the main list, not pages an entry could lead to.
+        let whatsNew = SettingsIndex.matches("What's New", query)
+        let onboarding = SettingsIndex.matches("Show Onboarding", query)
+        if found.isEmpty, !whatsNew, !onboarding {
             ContentUnavailableView.search(text: query)
         } else {
             ForEach(found) { entry in
@@ -96,6 +105,8 @@ struct SettingsView: View {
                     }
                 }
             }
+            if whatsNew { whatsNewButton }
+            if onboarding { onboardingButton }
         }
     }
 
@@ -475,6 +486,13 @@ private struct SyncSettingsView: View {
     var body: some View {
         List {
             if account.isSignedIn {
+                if account.needsSignIn {
+                    Section {
+                        Button("Sign In Again") { showSignIn = true }
+                    } footer: {
+                        Text("Mozilla signed this iPhone out, so nothing syncs. Your data here is kept. Signing in to another account removes it from this iPhone.")
+                    }
+                }
                 Section {
                     LabeledContent("Account", value: account.email ?? "-")
                     LabeledContent("Device Name") {
@@ -490,7 +508,7 @@ private struct SyncSettingsView: View {
                     LabeledContent("Status") {
                         if account.isSyncing {
                             ProgressView()
-                        } else if account.lastError != nil {
+                        } else if account.lastError != nil || account.needsSignIn {
                             Text("Failed").foregroundStyle(.red)
                         } else if let date = account.lastSynced {
                             Text("Synced \(date, format: .relative(presentation: .named))")
@@ -515,7 +533,7 @@ private struct SyncSettingsView: View {
                 }
                 Section {
                     Button("Sync Now") { Task { await account.sync() } }
-                        .disabled(account.isSyncing)
+                        .disabled(account.isSyncing || account.needsSignIn)
                     Button("Sign Out", role: .destructive) { confirmSignOut = true }
                         .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                             Button("Sign Out", role: .destructive) { Task { await account.signOut() } }
@@ -527,13 +545,18 @@ private struct SyncSettingsView: View {
                 Section {
                     Button("Sign In to Mozilla Account") { showSignIn = true }
                 } footer: {
-                    Text("Sign in with the account you use in Zen to get its tabs, history and workspaces here.")
+                    if account.keepsEarlierData {
+                        Text("Data from your last account is still on this iPhone. Signing in to another account removes it.")
+                    } else {
+                        Text("Sign in with the account you use in Zen to get its tabs, history and workspaces here.")
+                    }
                 }
             }
-            if let error = account.lastError {
+            // Signing in again is the answer to both, not their text.
+            if let error = account.lastError, !account.needsSignIn {
                 Section("Last Error") { Text(error).font(.footnote).foregroundStyle(.secondary) }
             }
-            if let error = account.spacesError {
+            if let error = account.spacesError, !account.needsSignIn {
                 Section("Workspaces Error") { Text(error).font(.footnote).foregroundStyle(.secondary) }
             }
         }

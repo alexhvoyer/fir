@@ -6,7 +6,7 @@ Fir's own code decides what a page, an add-on or a glance at the phone can reach
 ## Requirements
 
 ### Requirement: The address bar shows the committed page
-The address a tab shows SHALL take a URL change at once only when it is same-origin with the shown page; a cross-origin address SHALL wait until its navigation commits. Connection details SHALL describe the committed address. Every path that starts a load SHALL record the requested address, so a tab whose load never commits still keeps its address.
+The address a tab shows SHALL take a URL change at once only when it is same-origin with the shown page; a cross-origin address SHALL wait until its navigation commits. Connection details SHALL describe the committed address. Every path that starts a load SHALL record the requested address, so a tab whose load never commits still keeps its address. At a commit Fir SHALL take the address from the back-forward list's current item, because the web view already names the next load if the page asked for one. A host too long for the bar SHALL lose its beginning, never the end that names the owner. A page with no host SHALL be named by the site that made it (`blob:`) or by its scheme. An address typed over a window a page opened and has not filled SHALL open in a tab of its own.
 
 Rejected: showing the web view's raw URL as it changes, because a page could show another site's address over its own content.
 
@@ -22,8 +22,12 @@ Rejected: showing the web view's raw URL as it changes, because a page could sho
 - **WHEN** a page opens a new window (a link with a blank target, as in Google's AI overview sources) and its page has not committed yet
 - **THEN** the bar shows a spinner and "Loading…", not the address asked for and not the search prompt of a new tab
 
+#### Scenario: Long host
+- **WHEN** the page is on a host too long for the bar
+- **THEN** the bar cuts the start of the host and shows its end
+
 ### Requirement: The app lock covers everything
-When Lock Fir is on, Fir SHALL show its lock at launch and on every return, in its own window above all sheets and covers, and SHALL dismiss the keyboard before showing it. The cover SHALL appear at once when Fir leaves the foreground, so the app switcher never shows a page.
+When Lock Fir is on, Fir SHALL show its lock at launch and on every return, in its own window above all sheets and covers, and SHALL dismiss the keyboard before showing it. The cover SHALL appear at once when Fir leaves the foreground, so the app switcher never shows a page. While a lock is up, VoiceOver SHALL reach nothing behind it. A launch before the first unlock of the phone SHALL lock Fir once it can read whether Lock Fir is on.
 
 Rejected: the lock as a SwiftUI overlay on the browser, because it sat under sheets and an open Passwords sheet stayed usable behind a cancelled Face ID.
 
@@ -39,14 +43,14 @@ Turning off Lock Fir or Lock Private Tabs SHALL require Face ID or the passcode,
 - **THEN** the switch returns to on
 
 ### Requirement: Private tabs lock when left
-With Lock Private Tabs on and private tabs open, Fir SHALL lock them when the user selects a regular tab, when the user leaves the Private space with no private tab in front, and when Fir goes to the background (unless Lock Fir already covers it). Locking SHALL close Reader, the page sheet, the share sheet, Intelligence Search, search and private glances, dismiss the keyboard, pause private media and end private camera and microphone capture.
+With Lock Private Tabs on and private tabs open, Fir SHALL lock them whenever a regular tab comes in front of a private one, by any route, when the user leaves the Private space with no private tab in front, and when Fir goes to the background (unless Lock Fir already covers it). Locking SHALL close Reader, the page sheet, the share sheet, Intelligence Search, search and private glances, dismiss the keyboard, pause private media, end its full-screen and picture in picture video, and end private camera and microphone capture. Reader SHALL never open over the private lock. A private tab closed while Fir had its private tabs unlocked SHALL NOT come back through Undo once Fir has been left.
 
 #### Scenario: App goes to the background
 - **WHEN** private tabs are open and Fir goes to the background
 - **THEN** returning asks for Face ID before any private page shows, and the lock covers sheets
 
 ### Requirement: Private browsing is covered in the app switcher
-Whenever a private tab is selected or the overview or search shows the Private space, Fir SHALL cover the screen with Private Browsing as soon as it leaves the foreground, because iOS keeps the app switcher's snapshot on disk.
+Whenever a private tab is selected or the overview or search shows the Private space, Fir SHALL cover the screen with Private Browsing as soon as it leaves the foreground, because iOS keeps the app switcher's snapshot on disk. The cover SHALL stay until Fir is in front again, and SHALL be opaque without its blur: iOS saves that snapshot without it, and the page could be read through the material.
 
 #### Scenario: Overview on Private
 - **WHEN** a regular tab is selected, the overview shows Private, and the user leaves Fir
@@ -96,7 +100,7 @@ Rejected: naming the app in the question, because iOS does not tell an app which
 - **THEN** nothing is saved
 
 ### Requirement: Autofill fills only the origin it was offered for
-Fir SHALL offer and fill saved logins only in https frames, taking the origin from WebKit's frame information, never from the page. The fill SHALL check that the frame is still on that origin in the same JavaScript call that fills, because a frame keeps its identity when it navigates to another site. Autofill SHALL run in its own content world, so a page can neither call nor read it. Filling SHALL require Face ID or the passcode, and private tabs SHALL never save logins.
+Fir SHALL offer and fill saved logins only in https frames, taking the origin from WebKit's frame information, never from the page. The fill SHALL check that the frame is still on that origin in the same JavaScript call that fills, because a frame keeps its identity when it navigates to another site. Autofill SHALL run in its own content world, so a page can neither call nor read it. Filling SHALL require Face ID or the passcode, and private tabs SHALL never save logins. Fir SHALL ask to save a login only after the user's own tap or key in that frame, only for the tab in front or the top link sheet page, and within the page's dialog limit. Text a page's script types SHALL NOT count as the user's. On a change-password form it SHALL offer the new password, as an update of the saved login. Pages in the link sheet SHALL get the same offers as tabs.
 
 #### Scenario: Plain http sign-in page
 - **WHEN** the user focuses a sign-in field on an http page
@@ -105,6 +109,14 @@ Fir SHALL offer and fill saved logins only in https frames, taking the origin fr
 #### Scenario: Frame navigated away
 - **WHEN** a frame changes origin between the offer and the fill
 - **THEN** nothing is filled
+
+#### Scenario: Password changed
+- **WHEN** the user sends a form with the current password and the new one twice
+- **THEN** Fir offers to update the saved login to the new password
+
+#### Scenario: Script fills the form
+- **WHEN** a page's script types a login into its own form and sends it, with no tap or key from the user
+- **THEN** Fir does not ask to save it
 
 ### Requirement: One switch for Fir's own password offers
 Settings > Passwords SHALL have Save and Fill Passwords at the top, on by default and shown even while the page is locked, since it reveals nothing. Off, Fir SHALL neither offer saved logins nor ask to save new ones, and an offer already showing SHALL go. Password sync and the keyboard's system Passwords key (other managers filling through iOS AutoFill) SHALL be unaffected. iOS gives an app no way to save into Apple Passwords for arbitrary sites, so Fir does not offer it.
@@ -124,7 +136,7 @@ Settings > Passwords SHALL ask for Face ID or the passcode each time it opens, a
 - **THEN** the page is locked again
 
 ### Requirement: HTTPS-Only
-With HTTPS-Only on (the default), Fir SHALL load http addresses over https and ask before falling back to plain HTTP. A typed address without a scheme SHALL be built as http so the upgrade and its fallback run. Local addresses (localhost, `.local`, single-label names, private IPv4 ranges written as exactly four numbers, local IPv6) SHALL stay on HTTP. A form sent over http SHALL ask first and then send the original request, never resend it over https. A fallback allowed from a private tab or after a certificate failure SHALL last only for the session.
+With HTTPS-Only on (the default), Fir SHALL load http addresses over https and ask before falling back to plain HTTP. A typed address without a scheme SHALL be built as http so the upgrade and its fallback run. Local addresses (localhost, `.local`, single-label names, private IPv4 ranges written as exactly four numbers, local IPv6) SHALL stay on HTTP. A form sent over http SHALL ask first and then send the original request, never resend it over https. A fallback allowed from a private tab or after a certificate failure SHALL last only for the session. Fir SHALL say a site has no secure connection only when the upgraded load itself was sent back to http or failed, never because a page asked for the http address again or replaced that load with another. An upgraded load that the site redirects within itself, such as to its `www.` address, SHALL still count as its own; one redirected to another site SHALL NOT. Sites that keep sending each other back to http SHALL end in an error page without that question. The question SHALL count toward the page's dialog limit.
 
 #### Scenario: Public name that looks like an address
 - **WHEN** the user opens `10.1.2.3.example.com` over http
@@ -133,6 +145,22 @@ With HTTPS-Only on (the default), Fir SHALL load http addresses over https and a
 #### Scenario: Site without https
 - **WHEN** an upgraded site cannot be reached securely
 - **THEN** Fir explains that the connection is not secure and loads over HTTP only if the user continues
+
+#### Scenario: Upgraded page that sends to another http site
+- **WHEN** an upgraded page redirects to an http address on a second host, whose https page redirects back to http
+- **THEN** Fir asks about the second host once instead of loading the two addresses in a loop
+
+#### Scenario: Page names another site and moves on
+- **WHEN** a page asks for another site's http address and then at once for a page of its own that never answers
+- **THEN** Fir asks nothing about the other site
+
+#### Scenario: Secure page that lives under www and has no working https
+- **WHEN** an upgraded page redirects to its `www.` address, which fails to connect securely or redirects back to the first http address
+- **THEN** Fir asks once about the address the user opened
+
+#### Scenario: Two sites that send each other back to http
+- **WHEN** each of two sites redirects its https page to the other's http address
+- **THEN** Fir stops after a few rounds and says the page never opens
 
 ### Requirement: Add-ons install only from addons.mozilla.org
 Fir SHALL download add-on packages only over https from addons.mozilla.org, including the file address the store's API returns, because packages are not signature-checked. Unpacking SHALL reject absolute paths and `..` components, cap the total size, and require a stored entry's size to match the size it claims.
@@ -151,7 +179,7 @@ Private tabs SHALL get no extension controller, and add-ons SHALL never see them
 - **THEN** the popup shows no address and its site button does nothing
 
 ### Requirement: Data at rest
-The password database key SHALL be readable only on this device while it is unlocked, and keys saved by older builds SHALL move to that class. Fir's files SHALL use the "complete unless open" protection class, so saving still works while page audio plays with the phone locked. When Fir launches while the phone is locked and its saved session or archive cannot be read, it SHALL not save over them and SHALL restore them once data becomes available. Password and history stores SHALL retry an open that failed while locked.
+The password database key SHALL be readable only on this device while it is unlocked, and keys saved by older builds SHALL move to that class. Fir's files SHALL use the "complete unless open" protection class, so saving still works while page audio plays with the phone locked. When Fir launches while the phone is locked and its saved session or archive cannot be read, it SHALL not save over them and SHALL restore them once data becomes available. Password and history stores SHALL retry an open that failed while locked. A card picture SHALL NOT be written after its tab is closed.
 
 Rejected: keeping the session file at a weaker protection class to make locked launches simpler, because the open tabs would then be readable while the phone is locked.
 
@@ -233,7 +261,7 @@ Fir SHALL keep a tab's Back and Forward on disk only in the protected session fi
 - **THEN** those pages are not in the session file
 
 ### Requirement: Clearing history clears tab history on disk
-Clearing History SHALL remove the saved Back and Forward of every tab used within the cleared time, and deleting one page there of every tab whose list holds it. Turning Remember History off and signing out SHALL do so for all tabs. An open tab's earlier pages SHALL NOT be written again.
+Clearing History SHALL remove the saved Back and Forward of every tab used within the cleared time, and deleting a row there, which deletes every address of that site with that title, of every tab whose list holds one of them. Recently Closed SHALL lose what was cleared, and SHALL be emptied on sign-out. Turning Remember History off and signing out SHALL do so for all tabs. An open tab's earlier pages SHALL NOT be written again.
 
 #### Scenario: Clearing history
 - **WHEN** the user clears All History and Fir is relaunched
@@ -335,3 +363,25 @@ Fir SHALL use the microphone for itself only after the user asks for a voice sea
 #### Scenario: Link sheet open
 - **WHEN** the user asks for a voice search with a link sheet open
 - **THEN** the link sheet closes, and the listening field is in front
+
+### Requirement: Sign-out is finished
+A sign-out SHALL be finished even if Fir is closed: the wipe owed SHALL be kept on disk and done at the next launch before any sync, and no sign-in SHALL start before it ends. A store that cannot be wiped SHALL lose its files at the next launch, so a damaged one never blocks signing in, and Settings > Sync SHALL say that Fir needs to be opened again. A new install SHALL start signed out, though the keychain keeps the account of a deleted app. An update SHALL never sign out.
+
+#### Scenario: Fir closed during a sign-out
+- **WHEN** the user signs out while a sync runs and closes Fir at once
+- **THEN** the next launch removes passwords, history and bookmarks before anything syncs
+
+### Requirement: A sign-in Mozilla ended can be renewed
+When Mozilla ends this iPhone's sign-in, Fir SHALL stop syncing, keep local data and offer Sign In Again in Settings > Sync. Nothing SHALL sync until the account is confirmed to be the same one, by Mozilla's account ID and not by the email, which the user can change. For another account the local data SHALL be removed first. Settings > Sync SHALL say so before the sign-in, also when only the data is left and the sign-in itself is gone.
+
+#### Scenario: Device removed from the account
+- **WHEN** the user removes this iPhone in their Mozilla account and opens Settings > Sync
+- **THEN** Sign In Again is offered and nothing on the iPhone is removed
+
+#### Scenario: Same account with a new email
+- **WHEN** the user changes the email of their Mozilla account and signs in again
+- **THEN** nothing on the iPhone is removed
+
+#### Scenario: Another account
+- **WHEN** the user signs in again with a different account
+- **THEN** the first account's data is removed and none of it reaches the second

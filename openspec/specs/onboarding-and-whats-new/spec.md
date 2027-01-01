@@ -21,7 +21,7 @@ Fir SHALL show onboarding as a full-screen cover on the first launch of a fresh 
 - **THEN** Settings closes and onboarding shows again
 
 ### Requirement: Onboarding pages
-Onboarding SHALL show, in order: Welcome, sync ("Your tabs, everywhere"), gestures ("Swipe through tabs"), Intelligence Search (only where the device supports it), New tabs, Your tabs (tab overview), and Make it yours (settings). The sync page SHALL name both Zen and Firefox, so people without Zen know a Mozilla account from Firefox works, and SHALL carry the "independent app, not affiliated with Zen or Mozilla" line.
+Onboarding SHALL show, in order: Welcome, sync ("Your tabs, everywhere"), gestures ("Swipe through tabs"), Intelligence Search (only where the device supports it), New tabs, Your tabs (tab overview), and Make it yours (settings). The sync page SHALL name both Zen and Firefox, so people without Zen know a Mozilla account from Firefox works, and SHALL carry the "independent app, not affiliated with Zen or Mozilla" line. A page too tall for the screen SHALL scroll. With Reduce Motion the Intelligence Search page SHALL show its finished answer.
 
 #### Scenario: Signing in from the sync page
 - **WHEN** the user signs in with Mozilla from the sync page
@@ -69,7 +69,7 @@ Rejected: art trailing its page, because it pushed the art into the neighbouring
 - **THEN** the leaving page's art slides out faster than its page, and no art is cut by a vertical edge
 
 ### Requirement: Gesture demo
-The gestures page SHALL show a small phone the user can swipe: sideways on its bar to switch tabs, up to see them all, and a tap on a card to open it. Left alone, it SHALL play the gestures itself with a finger dot; once touched, it SHALL stop playing for good. Swiping the demo MUST NOT turn the onboarding page.
+The gestures page SHALL show a small phone the user can swipe: sideways on its bar to switch tabs, up to see them all, and a tap on a card to open it. Left alone, it SHALL play the gestures itself with a finger dot; once touched, it SHALL stop playing for good. Swiping the demo MUST NOT turn the onboarding page. A swipe the system takes away SHALL put the card back.
 
 #### Scenario: Taking over the demo
 - **WHEN** the user swipes the demo phone sideways

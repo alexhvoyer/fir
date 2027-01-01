@@ -32,6 +32,10 @@ import Testing
         #expect(titles("lock fir", signedOut) == ["Lock Fir"])
     }
 
+    @Test func aCurlyApostropheMatches() {
+        #expect(SettingsIndex.matches("What's New", "what\u{2019}s"))
+    }
+
     @Test func blankQueryFindsNothing() {
         #expect(SettingsIndex.results(for: "   ", in: signedOut).isEmpty)
     }
@@ -42,6 +46,15 @@ import Testing
         #expect(titles("full-width", signedOut).isEmpty)
         let noBlocking = SettingsIndex.Context(signedIn: false, sideColumn: false, blocksAds: false)
         #expect(titles("cookie pop-ups", noBlocking).isEmpty)
+    }
+
+    @Test func everyPageIsFoundByItsName() {
+        let pages: [SettingsView.Page] = [.general, .search, .appearance, .sync, .workspaces, .tabs, .history, .passwords,
+                                          .downloads, .privacy, .extensions]
+        for page in pages {
+            let title = String(localized: page.title)
+            #expect(SettingsIndex.results(for: title, in: signedIn).contains { $0.page == page && String(localized: $0.title) == title })
+        }
     }
 
     @Test func entriesAreUnique() {

@@ -63,18 +63,19 @@ enum SessionStore {
         UIImage(contentsOfFile: snapshotFile(id).path)
     }
 
-    static func saveSnapshot(_ data: Data, for id: UUID) {
-        let file = snapshotFile(id)
-        Task.detached(priority: .utility) {
-            // Re-encode as JPEG to keep the cache small whatever format the export used.
-            guard let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.7) else { return }
+    /// Serial: a picture still being written when its tab closed came back after the delete, and stayed for good.
+    private static let snapshotQueue = DispatchQueue(label: "Fir.snapshots", qos: .utility)
+
+    static func saveSnapshot(_ image: UIImage, for id: UUID) {
+        snapshotQueue.async {
+            guard let jpeg = image.jpegData(compressionQuality: 0.7) else { return }
             try? FileManager.default.createDirectory(at: snapshotsURL, withIntermediateDirectories: true)
-            try? jpeg.write(to: file, options: .atomic)
+            try? jpeg.write(to: snapshotFile(id), options: .atomic)
         }
     }
 
     static func deleteSnapshot(for id: UUID) {
-        try? FileManager.default.removeItem(at: snapshotFile(id))
+        snapshotQueue.async { try? FileManager.default.removeItem(at: snapshotFile(id)) }
     }
 
     private static func snapshotFile(_ id: UUID) -> URL {

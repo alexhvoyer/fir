@@ -12,6 +12,8 @@ struct StartPage: View {
     let onOpenPin: (LocalPin) -> Void
     /// A Zen essential, with its tile's frame: back to its tab if one is open, else opened and tied to it.
     let onOpenTile: (String, URL, CGRect) -> Void
+    /// One of the page's own sheets is up, or has gone.
+    let onCovered: ((Bool) -> Void)?
     /// A whole page has room for frequent sites beside Zen's pins.
     let fillsPage: Bool
     /// Where a copy is drawn scrolled to. The live page reports each move, and whether it has come to rest.
@@ -27,10 +29,14 @@ struct StartPage: View {
     @Environment(AccountService.self) private var account
     @Environment(BrowserModel.self) private var browser
     /// The last history read, so the next opening of the sheet draws it at once.
-    private static var cache: (topSites: [HistoryStore.Entry], recent: [HistoryStore.Entry])?
-    @State private var topSites = Self.cache?.topSites ?? []
-    @State private var recent = Self.cache?.recent ?? []
-    @State private var loaded = Self.cache != nil
+    private static var cache: (deletions: Int, topSites: [HistoryStore.Entry], recent: [HistoryStore.Entry])?
+    /// Nil once anything was deleted since: a cleared page must not show again.
+    private static var validCache: (deletions: Int, topSites: [HistoryStore.Entry], recent: [HistoryStore.Entry])? {
+        cache?.deletions == HistoryDeletions.shared.count ? cache : nil
+    }
+    @State private var topSites = Self.validCache?.topSites ?? []
+    @State private var recent = Self.validCache?.recent ?? []
+    @State private var loaded = Self.validCache != nil
     @State private var showSignIn = false
     @AppStorage(SettingsKey.signInCardHidden) private var signInCardHidden = false
     @AppStorage(SettingsKey.startPageBookmarks) private var showsBookmarks = true
@@ -41,13 +47,14 @@ struct StartPage: View {
 
     init(spaceID: String?, onPullUp: @escaping () -> Void, onOpen: @escaping (URL) -> Void,
          onOpenPin: @escaping (LocalPin) -> Void, onOpenTile: @escaping (String, URL, CGRect) -> Void,
-         fillsPage: Bool = false, offset: CGFloat = 0,
+         onCovered: ((Bool) -> Void)? = nil, fillsPage: Bool = false, offset: CGFloat = 0,
          onScrolled: ((CGFloat, Bool) -> Void)? = nil, isCopy: Bool = false, isCovered: Bool = false) {
         self.spaceID = spaceID
         self.onPullUp = onPullUp
         self.onOpen = onOpen
         self.onOpenPin = onOpenPin
         self.onOpenTile = onOpenTile
+        self.onCovered = onCovered
         self.fillsPage = fillsPage
         self.offset = offset
         self.onScrolled = onScrolled
@@ -63,6 +70,7 @@ struct StartPage: View {
 
     var body: some View {
         scrolling
+        .onChange(of: showSignIn || showsAllBookmarks || editsRows) { onCovered?($1) }
         .sheet(isPresented: $showSignIn) { SignInView() }
         .sheet(isPresented: $showsAllBookmarks) {
             NavigationStack {
@@ -96,21 +104,24 @@ struct StartPage: View {
             }
             .presentationDetents([.medium])
         }
-        .task(id: spaceID) {
-            defer { loaded = true }
-            guard !isPrivate else { return }
-            (topSites, recent) = await Task.detached(priority: .userInitiated) {
-                // One row per title and site: repeated searches differ only in tracking parameters.
-                var seen = Set<String>()
-                let recent = (HistoryStore.shared?.recent(limit: 40) ?? []).filter {
-                    !$0.title.isEmpty && seen.insert("\($0.url.host() ?? "")|\($0.title)").inserted
-                }
+        .task(id: HistorySource(spaceID: spaceID, deletions: HistoryDeletions.shared.count)) {
+            guard !isPrivate else { return loaded = true }
+            let deletions = HistoryDeletions.shared.count
+            let (sites, visited) = await Task.detached(priority: .userInitiated) {
+                let recent = (HistoryStore.shared?.recent(limit: 40) ?? []).filter { !$0.title.isEmpty }
                 return (HistoryStore.shared?.topSites() ?? [], Array(recent.prefix(6)))
             }.value
-            Self.cache = (topSites, recent)
+            // Read before a deletion, it would bring the deleted pages back.
+            guard !Task.isCancelled else { return }
+            (topSites, recent, loaded) = (sites, visited, true)
+            Self.cache = (deletions, sites, visited)
         }
     }
 
+    private struct HistorySource: Equatable {
+        let spaceID: String?
+        let deletions: Int
+    }
 
     @ViewBuilder private var scrolling: some View {
         if isCopy {
@@ -230,7 +241,7 @@ struct StartPage: View {
         let loose = space.tabs.compactMap { tab in tab.url.map { (tab.title, $0) } }
         if !loose.isEmpty {
             let ids = space.tabs.filter { $0.url != nil }.map(\.id)
-            section("Pinned") { rows(loose, unpin: { index in Task { await account.removeFromZen(ids[index]) } }, onSelect: onOpen) }
+            section("Pinned") { rows(loose, unpin: { index in Task { if !(await account.removeFromZen(ids[index])) { ActionFeedback.failed() } } }, onSelect: onOpen) }
         }
         ForEach(space.folders) { folder in
             let tabs = folder.tabs.compactMap { tab in tab.url.map { (tab.title, $0) } }

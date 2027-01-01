@@ -48,6 +48,12 @@ struct LinkSheet: View {
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) { header }
+            // On the keyboard, as over a tab's page.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                PasswordFillBar(autofill: .shared, webView: page.tab.webView)
+                    .animation(.snappy, value: PasswordAutofill.shared.offer?.host)
+            }
+            .modifier(SavePasswordAlert(inFront: browser.sheetPages.last?.tab === page.tab))
             .presentationDetents(rising ? [Self.peek, Self.resting] : [Self.resting, .large], selection: $detent)
             // No dimming at the peek, as before the page came in: the dimming then grows with the sheet instead of snapping on.
             .presentationBackgroundInteraction(rising ? .enabled(upThrough: Self.peek) : .automatic)
@@ -120,9 +126,10 @@ struct LinkSheet: View {
                         .foregroundStyle(.secondary)
                 }
                 // The committed address only, as the address bar shows it.
-                Text(page.tab.pageURL?.host() ?? "")
+                Text(page.tab.pageURL?.displayHost ?? "")
                     .lineLimit(1)
-                    .truncationMode(.middle)
+                    // Its end says whose site it is.
+                    .truncationMode(.head)
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -178,7 +185,7 @@ struct LinkSheet: View {
                     }
                 }
                 Button("Copy Link", systemImage: "doc.on.doc") { ActionFeedback.copy(url) }
-                ShareLink(item: url)
+                Button("Share", systemImage: "square.and.arrow.up") { PageShare.present(url, of: page.tab) }
             }
             if let image = page.tab.linkImage {
                 Button("Save Image", systemImage: "square.and.arrow.down") { save(image) }
@@ -462,20 +469,15 @@ enum ImageSaver {
             let port = referer.port.map { ":\($0)" } ?? ""
             request.setValue("\(referer.scheme ?? "https")://\(page)\(port)/", forHTTPHeaderField: "Referer")
         }
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
-        guard let (bytes, response) = try? await session.bytes(for: request) else { return nil }
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }
-        guard response.expectedContentLength <= limit else { return nil }
-        var data = Data()
-        do {
-            for try await byte in bytes {
-                data.append(byte)
-                if data.count > limit { return nil }
-            }
-        } catch {
-            return nil
+        let receiver = LimitedDownload(limit: limit)
+        let session = URLSession(configuration: config, delegate: receiver, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let answer = try? await withCheckedThrowingContinuation { continuation in
+            receiver.continuation = continuation
+            session.dataTask(with: request).resume()
         }
+        guard let (data, response) = answer else { return nil }
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }
         return data
     }
 

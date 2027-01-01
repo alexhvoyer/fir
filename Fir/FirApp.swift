@@ -54,7 +54,9 @@ struct FirApp: App {
                     // window covers sheets; this covers the browser before the window exists.
                     if lockCovers || privateCovers { LockScreen(lock: lock, title: coverTitle) }
                 }
-                .onChange(of: lockCovers || privateCovers, initial: true) {
+                .onChange(of: [lockCovers || privateCovers, scenePhase == .active], initial: true) {
+                    // A private search is dropped in the background: uncovered there, it could still get into the picture.
+                    guard lockCovers || privateCovers || scenePhase == .active else { return }
                     LockWindow.show(lockCovers || privateCovers, lock: lock, tint: accent.color, title: coverTitle)
                 }
                 .fullScreenCover(isPresented: Binding(get: { !onboardingDone }, set: { onboardingDone = !$0 })) {
@@ -75,7 +77,8 @@ struct FirApp: App {
                 .task { await account.start() }
                 .onAppear {
                     QuickAction.requests.handler = { browser.searchRequested = $0 == .newPrivateTab ? .privateTab : .newTab }
-                    SystemSearch.requests.handler = { browser.openLink($0) }
+                    // A tab, not the link sheet: a search is the user's own, and a swipe down lost it.
+                    SystemSearch.requests.handler = { browser.openLinkAsTab($0) }
                     NewTabRequest.requests.handler = {
                         switch $0 {
                         case .search: browser.searchRequested = .tab
@@ -106,18 +109,23 @@ struct FirApp: App {
                 .onChange(of: account.zenWorkspaces?.tileIDs, initial: true) {
                     if let ids = account.zenWorkspaces?.tileIDs { browser.zenTileIDs = ids }
                 }
+                .onChange(of: account.zenRecordIDs, initial: true) {
+                    if let ids = account.zenRecordIDs { browser.zenRecordIDs = ids }
+                }
                 .onChange(of: account.zenWorkspaces?.spaces.map(\.id), initial: true) {
                     browser.zenSpaceIDs = Set(account.zenWorkspaces?.spaces.map(\.id) ?? [])
                 }
                 // Sign-out promises that history leaves this iPhone.
                 .onChange(of: account.isSignedIn) { if !account.isSignedIn { browser.forgetTabHistory(since: nil) } }
+                // A wipe finished at launch, or by signing in to another account, changes no sign-in state.
+                .onChange(of: account.wipes) { browser.forgetTabHistory(since: nil) }
                 // Tabs sent from Zen open here, the last one in front.
                 .onChange(of: account.receivedTabs, initial: true) {
                     guard !account.receivedTabs.isEmpty else { return }
                     let urls = account.receivedTabs
                     account.receivedTabs = []
                     for url in urls.dropLast() { browser.openInBackground(url, in: browser.defaultSpace ?? (browser.selected.isPrivate ? nil : browser.selected.spaceID)) }
-                    if let last = urls.last { browser.openLink(last) }
+                    if let last = urls.last { browser.openLinkAsTab(last) }
                 }
                 // The page in front continues on the Mac, as in Safari.
                 .userActivity(NSUserActivityTypeBrowsingWeb, element: handoffURL) { url, activity in
@@ -126,6 +134,8 @@ struct FirApp: App {
                 // The search widget opens firbrowser://search; web links come from other apps.
                 // Data protection can lift after the app is already active: a locked launch restores then.
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+                    // A launch before the first unlock may have read the settings as empty, Lock Fir as off.
+                    if browser.restorePending { lock.lock() }
                     browser.restoreIfPending()
                     Task { await Bookmarks.shared.reload() }
                 }
@@ -150,8 +160,12 @@ struct FirApp: App {
                 browser.pausePrivateMedia()
                 browser.stopMediaCapture(of: browser.livePages)
                 // The app lock already asks on return; a second Face ID prompt for private tabs would race it.
-                if !AppLock.isEnabled { browser.lockPrivate() }
+                if !AppLock.isEnabled {
+                    browser.lockPrivate()
+                    browser.dropPrivateUndo()
+                }
             case .active:
+                if browser.restorePending { lock.lock() }
                 Task { await lock.unlock() }
                 browser.restoreIfPending()
                 browser.sweepIdleTabs()

@@ -17622,6 +17622,46 @@
         }
       }
     },
+    "Data from your last account is still on this iPhone. Signing in to another account removes it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten deines letzten Kontos sind noch auf diesem iPhone. Wenn du dich bei einem anderen Konto anmeldest, werden sie entfernt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los datos de tu última cuenta siguen en este iPhone. Si inicias sesión en otra cuenta, se eliminarán."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données de votre dernier compte sont encore sur cet iPhone. Si vous vous connectez à un autre compte, elles seront supprimées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dati del tuo ultimo account sono ancora su questo iPhone. Se accedi a un altro account, verranno rimossi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dados da sua última conta ainda estão neste iPhone. Iniciar sessão em outra conta os remove."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные вашего прошлого аккаунта ещё на этом iPhone. При входе в другой аккаунт они будут удалены."
+          }
+        }
+      }
+    },
     "Sign in with the account you use in Zen to get its tabs, history and workspaces here." : {
       "localizations" : {
         "de" : {
@@ -19739,6 +19779,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обдумываю вопрос"
+          }
+        }
+      }
+    },
+    "This page keeps sending Fir back and forth and never opens." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Seite leitet Fir immer wieder hin und her und öffnet sich nie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta página redirige a Fir de un lado a otro y nunca se abre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette page renvoie Fir d'une adresse à l'autre sans jamais s'ouvrir."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa pagina rimanda Fir avanti e indietro e non si apre mai."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta página fica redirecionando o Fir de um lado para o outro e nunca abre."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта страница перенаправляет Fir по кругу и не открывается."
           }
         }
       }
@@ -23228,6 +23308,206 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "🥄 Влейте яйцо из пиалы [2]"
+          }
+        }
+      }
+    },
+    "This page keeps crashing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Seite stürzt immer wieder ab."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta página se cierra una y otra vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette page plante à répétition."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa pagina continua a bloccarsi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta página continua falhando."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта страница постоянно закрывается из-за сбоя."
+          }
+        }
+      }
+    },
+    "Finishing the last sign-out…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzte Abmeldung wird abgeschlossen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminando el último cierre de sesión…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fin de la dernière déconnexion…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completamento dell'ultima disconnessione…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concluindo a última saída…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завершается предыдущий выход…"
+          }
+        }
+      }
+    },
+    "Couldn't remove the last account's data. Close Fir and open it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Daten des letzten Kontos konnten nicht entfernt werden. Schließe Fir und öffne es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron eliminar los datos de la cuenta anterior. Cierra Fir y vuelve a abrirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de supprimer les données du compte précédent. Fermez Fir, puis rouvrez-le."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile rimuovere i dati dell'account precedente. Chiudi Fir e riaprilo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível remover os dados da conta anterior. Feche o Fir e abra-o novamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось удалить данные прежнего аккаунта. Закройте Fir и откройте снова."
+          }
+        }
+      }
+    },
+    "Sign In Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut anmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reconnecter"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accedi di nuovo"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar Sessão Novamente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войти снова"
+          }
+        }
+      }
+    },
+    "Mozilla signed this iPhone out, so nothing syncs. Your data here is kept. Signing in to another account removes it from this iPhone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mozilla hat dieses iPhone abgemeldet, deshalb wird nichts synchronisiert. Deine Daten hier bleiben erhalten. Wenn du dich bei einem anderen Konto anmeldest, werden sie von diesem iPhone entfernt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mozilla cerró la sesión de este iPhone, así que no se sincroniza nada. Tus datos se conservan aquí. Si inicias sesión en otra cuenta, se eliminarán de este iPhone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mozilla a déconnecté cet iPhone : rien n'est synchronisé. Vos données restent ici. Si vous vous connectez à un autre compte, elles seront supprimées de cet iPhone."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mozilla ha disconnesso questo iPhone, quindi non viene sincronizzato nulla. I tuoi dati restano qui. Se accedi a un altro account, verranno rimossi da questo iPhone."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Mozilla encerrou a sessão deste iPhone, então nada é sincronizado. Seus dados aqui são mantidos. Iniciar sessão em outra conta os remove deste iPhone."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mozilla завершила сеанс на этом iPhone, поэтому ничего не синхронизируется. Ваши данные здесь сохранены. При входе в другой аккаунт они будут удалены с этого iPhone."
           }
         }
       }

@@ -15,22 +15,25 @@ struct SignInView: View {
                 if let url {
                     SignInWebView(url: url) { code, state in
                         Task {
-                            await account.finishSignIn(code: code, state: state)
-                            dismiss()
+                            if await account.finishSignIn(code: code, state: state) { return dismiss() }
+                            self.url = nil
+                            failed = true
                         }
                     }
                 } else if failed {
                     ContentUnavailableView {
                         Label("Couldn't Reach Mozilla", systemImage: "wifi.exclamationmark")
                     } description: {
-                        Text("Check the connection and try again.")
+                        // An unfinished sign-out holds this one up, whatever the connection.
+                        if account.wipeOwed, let error = account.lastError { Text(error) } else { Text("Check the connection and try again.") }
                     } actions: {
                         Button("Try Again") { Task { await load() } }
                             .buttonStyle(.glassProminent)
                             .modifier(ProminentLabel())
                     }
                 } else {
-                    ProgressView()
+                    // Signing in waits for a sign-out's sync to end, which can take long.
+                    ProgressView { if account.wipeOwed { Text("Finishing the last sign-out…") } }
                 }
             }
             .navigationTitle("Mozilla Account")

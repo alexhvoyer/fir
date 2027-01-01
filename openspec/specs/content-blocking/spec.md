@@ -13,14 +13,14 @@ Fir SHALL offer a catalog of filter lists in groups (ads, trackers, cookies, ann
 - **THEN** EasyList, EasyPrivacy, the cookie list and the regional lists covering Russian are on
 
 ### Requirement: Weekly refresh with cached rules first
-Fir SHALL apply the compiled rules it already has at launch, then fetch the chosen lists again once they are more than a week old. Changes to the lists SHALL apply from the next page load. When some lists fail to update, the Filter Lists footer SHALL say so.
+Fir SHALL apply the compiled rules it already has at launch, then fetch the chosen lists again once they are more than a week old. Changes to the lists SHALL apply from the next page load. Fir SHALL keep each list's last download, so a switch in Filter Lists needs no network, and SHALL use it for a list that can't be fetched. A group whose chosen list never arrived SHALL be tried again as pages load, at most once a minute. Rules made by an earlier version of the converter SHALL keep blocking until the new ones are ready. When a catalog list fails to update or to take effect, the Filter Lists footer SHALL say so; an added list says so in its own row.
 
 #### Scenario: Stale lists at launch
 - **WHEN** Fir launches and the lists were last fetched over a week ago
 - **THEN** pages are blocked with the cached rules while the lists download again
 
 ### Requirement: Blocking per site
-The page menu SHALL offer Block Ads & Trackers for the current site. Turning it off SHALL reload that site without blocking, and other sites SHALL keep blocking.
+The page menu SHALL offer Block Ads & Trackers for the current site. Turning it off SHALL reload that site without blocking, and other sites SHALL keep blocking. A tab opened by a page SHALL have rules of its own, so neither page's switch changes the other.
 
 #### Scenario: Allow ads on one site
 - **WHEN** the user turns off Block Ads & Trackers for a site in the page menu
@@ -58,14 +58,18 @@ Fir SHALL treat every fetched list as untrusted input. Downloads SHALL be capped
 - **THEN** the list is not compiled from it and its row shows that a web page or an error came back
 
 ### Requirement: Only rules WebKit can run safely
-The converter SHALL emit only three rule actions: block, hide an element (`css-display-none`), and ignore earlier rules for exceptions. It SHALL skip what WebKit cannot express rather than approximate it: uBlock scriptlets, procedural and extended selectors, regular-expression filters and unsupported options. When element hiding fails to compile, the list SHALL compile again with its network rules alone.
+The converter SHALL emit only three rule actions: block, hide an element (`css-display-none`), and ignore earlier rules for exceptions. It SHALL skip what WebKit cannot express rather than approximate it: uBlock scriptlets, procedural and extended selectors, regular-expression filters and unsupported options. When element hiding fails to compile, the list SHALL compile again with its network rules alone. A filter that names no resource type SHALL NOT block the page itself, so a tapped link that goes through a click tracker opens. An exception for pages (`$document`, `$elemhide`) SHALL cover only pages whose own address matches it. Styles for an element (`.ad { ... }`) SHALL be skipped.
 
 #### Scenario: uBlock-only syntax
 - **WHEN** an added list contains uBlock scriptlets or procedural filters
 - **THEN** those lines are skipped and the rest of the list blocks
 
+#### Scenario: Link through a click tracker
+- **WHEN** the user taps a link whose address is on a tracker host the lists block
+- **THEN** the link opens, while pictures and scripts from that host stay blocked on other pages
+
 ### Requirement: A failing added list turns off
-An added list that has never compiled SHALL be switched off after its failure, so it is not downloaded again at every launch. If Fir closes while building an added list, that list SHALL be off at the next launch, with a note to turn it on to try again.
+An added list that has never compiled SHALL be switched off after its failure, so it is not downloaded again at every launch. If Fir closes while compiling an added list, not while downloading it, that list SHALL be off at the next launch, with a note to turn it on to try again.
 
 #### Scenario: Fir closed during a build
 - **WHEN** Fir is closed while compiling an added list and is launched again

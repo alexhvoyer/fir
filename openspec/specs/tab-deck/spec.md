@@ -6,7 +6,7 @@ The card deck is Fir's default tab overview: the page shrinks onto its card, car
 ## Requirements
 
 ### Requirement: Deck layout and gestures
-Fir SHALL show a workspace's tabs as a deck of page-shaped cards: the focused card in front, later cards sliding in from the right over it, earlier cards tucked on the left. A Zen folder SHALL show as one stack that fans out into its cards when tapped. Swiping up and pulling down SHALL act on the card under the finger, any card on screen, not only the front one.
+Fir SHALL show a workspace's tabs as a deck of page-shaped cards: the focused card in front, later cards sliding in from the right over it, earlier cards tucked on the left. A Zen folder SHALL show as one stack that fans out into its cards when tapped. Swiping up and pulling down SHALL act on the card under the finger, any card on screen, not only the front one. A drag the system takes away SHALL put the card back in place. Closing a card that is not in front SHALL leave the front card where it is.
 
 A swipe up SHALL let the user feel the point where letting go closes the card, by haptics alone (owner, 2026-12-19).
 
@@ -81,7 +81,7 @@ When the user opens a card that is not in front, Fir SHALL keep the deck where i
 - **THEN** the page grows out of that card and the front card does not snap aside first
 
 ### Requirement: Saved picture over a reloading tab
-When a tab reloads after a launch or after its web content process ended, Fir SHALL show the tab's saved picture over it until the page has painted (shortly after the load finishes, at most about 4 seconds), then fade it out. The picture SHALL let touches through, and the user's first drag on the page SHALL remove it at once.
+When a tab reloads after a launch or after its web content process ended, Fir SHALL show the tab's saved picture over it until the page has painted (shortly after the load finishes, at most about 4 seconds), then fade it out. The picture SHALL let touches through, and the user's first drag on the page SHALL remove it at once. When the page in front loses its web content process, its saved picture SHALL cover it while it reloads, or the site's icon when the picture is of another page. A page that keeps crashing SHALL show an error with Try Again.
 
 Rejected: treating the first content-size change after commit as painted, because the picture then faded into a page's grey loading skeleton with images popping in. Rejected: making the picture take touches.
 

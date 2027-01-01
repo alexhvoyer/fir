@@ -4,14 +4,19 @@ import Foundation
 /// Covers the common subset: host and path patterns with type, party and domain options, site
 /// exceptions, and element hiding. Rules WebKit can't express are skipped, not approximated.
 enum FilterListConverter {
+    /// Bumped when the same lists convert to other rules, so rules compiled earlier are built again.
+    static let version = 2
+
     struct Output {
-        var network: [[String: Any]] = []
         var hiding: [[String: Any]] = []
+        var hidingExceptions: [[String: Any]] = []
+        var network: [[String: Any]] = []
         var exceptions: [[String: Any]] = []
 
-        /// Exceptions last: `ignore-previous-rules` only undoes rules listed before it.
+        /// `ignore-previous-rules` undoes every rule listed before it, so what only undoes hiding comes before
+        /// the network rules.
         func rules(includeHiding: Bool) -> [[String: Any]] {
-            network + (includeHiding ? hiding : []) + exceptions
+            (includeHiding ? hiding + hidingExceptions : []) + network + exceptions
         }
     }
 
@@ -40,8 +45,8 @@ enum FilterListConverter {
                     }
                 } else if line.contains("#@#") || line.contains("#?#") || line.contains("#$#") || line.contains("#%#") {
                     continue
-                } else if let rule = networkRule(line) {
-                    if rule.isException { output.exceptions.append(rule.json) } else { output.network.append(rule.json) }
+                } else {
+                    addNetworkRules(line, to: &output)
                 }
             }
         }
@@ -66,9 +71,10 @@ enum FilterListConverter {
     private static func isPlainSelector(_ selector: String) -> Bool {
         let extended = [":-abp-", ":has", ":contains", ":xpath", ":matches-", ":upward", ":remove", ":style",
                         ":nth-ancestor", ":min-text", ":watch-attr", "[-ext-", ":others", ":if"]
-        // uBlock's scriptlets and HTML filters aren't CSS either, and sink the selectors they share a rule with.
+        // Nor are uBlock's scriptlets, HTML filters and styles (`.ad { height: 0 }`): each sinks the selectors it
+        // shares a rule with.
         return !selector.isEmpty && isASCII(selector) && !selector.hasPrefix("+js(") && !selector.hasPrefix("^")
-            && !extended.contains { selector.contains($0) }
+            && !selector.contains("{") && !extended.contains { selector.contains($0) }
     }
 
     private static func isASCII(_ text: String) -> Bool {
@@ -78,9 +84,13 @@ enum FilterListConverter {
     private static let resourceTypes: [String: String] = [
         "script": "script", "image": "image", "stylesheet": "style-sheet", "font": "font", "media": "media",
         "xmlhttprequest": "raw", "websocket": "raw", "ping": "ping", "other": "other", "popup": "popup",
+        "subdocument": "child-document",
     ]
+    /// All but the page itself: a filter blocks what pages load, and blocked tapped links that pass a click tracker.
+    private static let defaultTypes = ["child-document", "csp-report", "font", "image", "media", "other", "ping", "popup",
+                                       "raw", "script", "style-sheet", "svg-document"]
 
-    private static func networkRule(_ line: String) -> (json: [String: Any], isException: Bool)? {
+    private static func addNetworkRules(_ line: String, to output: inout Output) {
         var text = Substring(line)
         let isException = text.hasPrefix("@@")
         if isException { text = text.dropFirst(2) }
@@ -90,53 +100,53 @@ enum FilterListConverter {
             text = text[..<dollar]
         }
         // Regex filters use syntax WebKit's url-filter doesn't support.
-        if text.hasPrefix("/") && text.hasSuffix("/") && text.count > 2 { return nil }
+        if text.hasPrefix("/") && text.hasSuffix("/") && text.count > 2 { return }
 
         var trigger: [String: Any] = [:]
-        var types: [String] = []
-        var childFrame = false
-        var siteException = false
+        var types: Set<String> = []
+        var allowsPage = false, showsHidden = false, includesPage = false
         for option in options {
             let option = option.lowercased()
             switch option {
             case "third-party", "3p": trigger["load-type"] = ["third-party"]
             case "~third-party", "1p", "first-party": trigger["load-type"] = ["first-party"]
-            case "subdocument": childFrame = true
-            case "document", "elemhide", "ehide":
-                // Blocking whole pages isn't wanted; as an exception it allowlists a site.
-                guard isException else { return nil }
-                siteException = true
-            case "match-case", "important", "all": continue
+            case "document": allowsPage = true
+            case "elemhide", "ehide": showsHidden = true
+            // Lists of malicious sites name the page itself this way.
+            case "all": includesPage = true
+            case "match-case", "important": continue
             default:
                 if option.hasPrefix("domain=") {
                     let domains = option.dropFirst("domain=".count).split(separator: "|")
                     let positive = domains.filter { !$0.hasPrefix("~") }.map { "*\($0)" }
                     let negative = domains.filter { $0.hasPrefix("~") }.map { "*\($0.dropFirst())" }
-                    guard (positive + negative).allSatisfy(isASCII) else { return nil }
+                    guard (positive + negative).allSatisfy(isASCII) else { return }
                     // WebKit takes one of the two lists per rule.
                     if !positive.isEmpty { trigger["if-domain"] = positive } else if !negative.isEmpty { trigger["unless-domain"] = negative }
                 } else if let type = resourceTypes[option] {
-                    types.append(type)
+                    types.insert(type)
                 } else {
                     // Negated types, redirects, CSP and other options WebKit can't express.
-                    return nil
+                    return
                 }
             }
         }
+        guard let filter = urlFilter(String(text)) else { return }
 
-        if siteException {
-            // `@@||site^$document`: leave the whole site alone.
-            guard text.hasPrefix("||"), let host = text.dropFirst(2).split(whereSeparator: { "^/*".contains($0) }).first,
-                  isASCII(String(host)) else { return nil }
-            return (["trigger": ["url-filter": ".*", "if-domain": ["*\(host.lowercased())"]], "action": ["type": "ignore-previous-rules"]], true)
+        if allowsPage || showsHidden {
+            // Blocking whole pages isn't wanted; an exception leaves alone the pages whose own address matches.
+            // WebKit takes one condition per rule, so none can also name domains.
+            guard isException else { return }
+            if trigger["if-domain"] == nil, trigger["unless-domain"] == nil {
+                let rule: [String: Any] = ["trigger": ["url-filter": ".*", "if-top-url": [filter]], "action": ["type": "ignore-previous-rules"]]
+                if allowsPage { output.exceptions.append(rule) } else { output.hidingExceptions.append(rule) }
+            }
+            if types.isEmpty { return }
         }
-        guard let filter = urlFilter(String(text)) else { return nil }
         trigger["url-filter"] = filter
-        if childFrame {
-            if types.isEmpty { types = ["document"]; trigger["load-context"] = ["child-frame"] }
-        }
-        if !types.isEmpty { trigger["resource-type"] = Array(Set(types)).sorted() }
-        return (["trigger": trigger, "action": ["type": isException ? "ignore-previous-rules" : "block"]], isException)
+        trigger["resource-type"] = (types.isEmpty ? defaultTypes : types.sorted()) + (includesPage ? ["top-document"] : [])
+        let rule: [String: Any] = ["trigger": trigger, "action": ["type": isException ? "ignore-previous-rules" : "block"]]
+        if isException { output.exceptions.append(rule) } else { output.network.append(rule) }
     }
 
     /// ABP pattern to WebKit's regex subset (no alternation): `||` anchors a host, `^` a separator.

@@ -15,17 +15,26 @@ final class RemoteTabsSync: @unchecked Sendable {
         store.registerWithSyncManager()
     }
 
-    /// After sign-out: nothing of this account stays here, or merges into the next one. In this order,
-    /// so disconnecting also drops anything the wipes queued for upload.
-    func wipeLocalData() async {
+    /// Nothing of this account stays here or merges into the next one; false if some did. In this order, so
+    /// disconnecting also drops anything the wipes queued for upload.
+    func wipeLocalData() async -> Bool {
         await Task.detached { [syncManager] in
-            PasswordStore.shared?.wipeLocal()
-            HistoryStore.shared?.wipeLocal()
-            HistoryStore.shared?.wipeBookmarks()
+            let passwordsGone = StoreFiles.wiped("logins.db", by: PasswordStore.shared?.wipeLocal())
+            let historyGone = StoreFiles.wiped("places.db", by: HistoryStore.shared.map(Self.wipe))
             syncManager.disconnect()
             UserDefaults.standard.removeObject(forKey: Self.persistedStateKey)
+            return passwordsGone && historyGone
         }.value
     }
+
+    private static func wipe(_ store: HistoryStore) -> Bool {
+        let started = Date.now
+        store.wipeLocal()
+        store.wipeBookmarks()
+        // The store reports no errors, so look. A page may have been visited since.
+        return store.isWiped(before: started)
+    }
+
 
     /// Engines left out are skipped on this device only; declining them would turn them off account-wide.
     @MainActor

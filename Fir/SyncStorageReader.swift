@@ -35,11 +35,20 @@ struct SyncStorageReader {
         case hmacMismatch
         case decryptFailed
         case rejected(String)
+        /// An upload failed after it was sent: the server may have none of the records, some or all.
+        case unconfirmed(any Error)
         /// Changed on the server since it was read.
         case conflict
     }
 
     let auth: SyncAuthInfo
+
+    /// The most records the server takes in one request, by its default settings.
+    static let batchSize = 100
+
+    static func batches<Record>(_ records: [Record]) -> [[Record]] {
+        stride(from: 0, to: records.count, by: batchSize).map { Array(records[$0..<min($0 + batchSize, records.count)]) }
+    }
 
     /// Encrypts each record's cleartext (it must hold its "id") and adds or replaces it in `collection`.
     func upload(_ cleartexts: [[String: Any]], to collection: String) async throws {
@@ -50,6 +59,16 @@ struct SyncStorageReader {
             guard let id = record["id"] as? String else { throw ReaderError.rejected("record without id") }
             return ["id": id, "payload": try encrypt(record, with: bundle)]
         }
+        for batch in Self.batches(bsos) {
+            do {
+                try await post(batch, to: collection, base: base, token: token)
+            } catch {
+                throw ReaderError.unconfirmed(error)
+            }
+        }
+    }
+
+    private func post(_ bsos: [[String: String]], to collection: String, base: URL, token: Token) async throws {
         let url = base.appending(path: "storage/\(collection)")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"

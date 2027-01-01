@@ -1,5 +1,42 @@
 import SwiftUI
 
+/// Changes made here to Zen's records, laid over whatever was fetched. One stays after it lands too: a read
+/// that began before it still has the old record.
+struct ZenEdits {
+    typealias Change = ([String: Any]) -> [String: Any]
+    private struct Edit {
+        let id = UUID()
+        let record: String
+        let change: Change
+        var landed = false
+    }
+    private var edits: [Edit] = []
+
+    var landed: Set<UUID> { Set(edits.filter(\.landed).map(\.id)) }
+
+    mutating func add(_ change: @escaping Change, to record: String) -> UUID {
+        let edit = Edit(record: record, change: change)
+        edits.append(edit)
+        return edit.id
+    }
+
+    mutating func land(_ id: UUID) {
+        if let index = edits.firstIndex(where: { $0.id == id }) { edits[index].landed = true }
+    }
+
+    mutating func drop(_ ids: Set<UUID>) { edits.removeAll { ids.contains($0.id) } }
+
+    func applied(to records: [[String: Any]]) -> [[String: Any]] {
+        var records = records
+        for edit in edits {
+            guard let index = records.firstIndex(where: { $0["id"] as? String == edit.record }),
+                  let data = records[index]["data"] as? [String: Any] else { continue }
+            records[index]["data"] = edit.change(data)
+        }
+        return records
+    }
+}
+
 /// Zen's synced sidebar, decoded from the "spaces" collection (see zen-browser/desktop
 /// src/zen/sync/ZenSpacesSyncModel.sys.mjs). Zen syncs pinned and folder tabs only.
 struct ZenWorkspaces {
@@ -29,6 +66,8 @@ struct ZenWorkspaces {
     }
 
     let spaces: [Space]
+    /// Every record, placed in a workspace or not.
+    let recordIDs: Set<String>
     /// Each workspace's folders in Zen's order, for the deck's stacks; comparable, so a change can be noticed.
     var foldersBySpace: [String: [Folder]] {
         Dictionary(uniqueKeysWithValues: spaces.filter { !$0.folders.isEmpty }.map { ($0.id, $0.folders) })
@@ -48,6 +87,12 @@ struct ZenWorkspaces {
 
     static let defaultContainer = "default"
 
+    /// A faulty record can name an id twice, and ids key dictionaries and views.
+    private static func unique<Item>(_ items: [Item], by id: (Item) -> String) -> [Item] {
+        var seen = Set<String>()
+        return items.filter { seen.insert(id($0)).inserted }
+    }
+
     init(records: [[String: Any]]) {
         var byId: [String: (kind: String, data: [String: Any])] = [:]
         for record in records where record["deleted"] as? Bool != true {
@@ -55,6 +100,7 @@ struct ZenWorkspaces {
                   let data = record["data"] as? [String: Any] else { continue }
             byId[id] = (kind, data)
         }
+        recordIDs = Set(byId.keys)
 
         func tab(_ id: String) -> Tab? {
             guard let entry = byId[id], entry.kind == "tab" else { return nil }
@@ -83,7 +129,7 @@ struct ZenWorkspaces {
 
         let layout = byId["layout"]?.data
         // Zen's order, then any workspace it hasn't placed yet, such as one just added on this iPhone.
-        let listed = layout?["spaces"] as? [String] ?? []
+        let listed = Self.unique(layout?["spaces"] as? [String] ?? []) { $0 }
         let order = listed + byId.filter { $0.value.kind == "space" && !listed.contains($0.key) }.map(\.key).sorted()
 
         spaces = order.compactMap { uuid in
@@ -92,7 +138,7 @@ struct ZenWorkspaces {
             var folders: [Folder] = []
             // `children` gives the order but Zen leaves it empty for pinned tabs, so also
             // collect top-level items that point at this space through workspaceUuid.
-            let ordered = data["children"] as? [String] ?? []
+            let ordered = Self.unique(data["children"] as? [String] ?? []) { $0 }
             let pointing = byId
                 .filter { id, entry in
                     entry.data["workspaceUuid"] as? String == uuid
@@ -108,7 +154,7 @@ struct ZenWorkspaces {
                 if byId[child]?.kind == "folder" {
                     let name = byId[child]?.data["name"] as? String ?? String(localized: "Folder")
                     // A tab another device put in the folder names it before the folder's list catches up.
-                    let listed = tabs(under: child)
+                    let listed = Self.unique(tabs(under: child), by: \.id)
                     let joined = byId
                         .filter { $0.value.kind == "tab" && $0.value.data["folderId"] as? String == child }
                         .map(\.key).sorted().compactMap(tab)
@@ -123,14 +169,14 @@ struct ZenWorkspaces {
                 name: (data["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Space"),
                 icon: Self.emojiIcon(data["icon"]),
                 color: Self.themeColor(data["theme"]),
-                tabs: looseTabs,
+                tabs: Self.unique(looseTabs, by: \.id),
                 folders: folders,
                 container: data["containerGuid"] as? String ?? Self.defaultContainer
             )
         }
 
         let essentialIds = layout?["essentials"] as? [String: [String]] ?? [:]
-        essentialsByContainer = essentialIds.mapValues { $0.compactMap(tab) }
+        essentialsByContainer = essentialIds.mapValues { Self.unique($0) { $0 }.compactMap(tab) }
     }
 
     /// Zen stores either an emoji or a chrome:// icon path; only the emoji is usable here.

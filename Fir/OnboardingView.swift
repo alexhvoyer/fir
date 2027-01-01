@@ -495,10 +495,11 @@ private struct IntelligenceSearchDemo: View {
                 .blur(radius: 44)
                 .opacity(0.45)
         }
-        .task {
+        .task(id: reduceMotion) {
+            guard !reduceMotion else { return stage = Self.sites.count + 1 }
             while !Task.isCancelled {
                 for next in 0...(Self.sites.count + 1) {
-                    withAnimation(reduceMotion ? nil : .smooth) { stage = next }
+                    withAnimation(.smooth) { stage = next }
                     let pause: Duration = next > Self.sites.count ? .seconds(3.5) : .seconds(1)
                     try? await Task.sleep(for: pause)
                     guard !Task.isCancelled else { return }
@@ -515,6 +516,14 @@ private struct OnboardingPage<Art: View, Footer: View>: View {
     @ViewBuilder var footer: Footer
 
     var body: some View {
+        // Scrolls only when too tall, as on a phone on its side or with large text: a ScrollView clips the art's glow.
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content.frame(maxWidth: .infinity) }
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 28) {
             Spacer(minLength: 0)
             art.modifier(Parallax())

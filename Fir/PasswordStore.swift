@@ -19,6 +19,7 @@ final class PasswordStore: @unchecked Sendable {
         let dir = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         )
+        StoreFiles.deleteIfOwed("logins.db")
         let path = dir.appendingPathComponent("logins.db").path
         let key: String
         if let saved = try Keychain.read() {
@@ -44,8 +45,9 @@ final class PasswordStore: @unchecked Sendable {
         return all.filter { $0.origin == origin }.sorted { $0.timeLastUsed > $1.timeLastUsed }
     }
 
-    func wipeLocal() {
-        try? store.wipeLocal()
+    /// False when the logins are still there.
+    func wipeLocal() -> Bool {
+        (try? store.wipeLocal()) != nil
     }
 
     func touch(_ login: Login) {

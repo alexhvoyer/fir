@@ -7,6 +7,8 @@ struct HistoryView: View {
     @Environment(AccountService.self) private var account
     @State private var entries: [HistoryStore.Entry] = []
     @State private var query = ""
+    /// The search `entries` answers; the field can be ahead of it.
+    @State private var shownQuery = ""
     @State private var confirmClear = false
 
     var body: some View {
@@ -24,12 +26,18 @@ struct HistoryView: View {
             }
         }
         .overlay {
-            if entries.isEmpty { ContentUnavailableView("No History", systemImage: "clock") }
+            if entries.isEmpty {
+                if shownQuery.isEmpty {
+                    ContentUnavailableView("No History", systemImage: "clock")
+                } else {
+                    ContentUnavailableView.search(text: shownQuery)
+                }
+            }
         }
         .searchable(text: $query)
         .navigationTitle("History")
         .toolbar {
-            Button("Clear", role: .destructive) { confirmClear = true }.disabled(entries.isEmpty)
+            Button("Clear", role: .destructive) { confirmClear = true }.disabled(entries.isEmpty && shownQuery.isEmpty)
         }
         .confirmationDialog("Clear History", isPresented: $confirmClear, titleVisibility: .visible) {
             ForEach(ClearSpan.allCases, id: \.self) { span in
@@ -38,9 +46,15 @@ struct HistoryView: View {
         } message: {
             Text(account.isSignedIn ? "With history sync on, this can also clear it in Zen." : "")
         }
-        // Reloads after a sync, which may bring in Zen's visits.
-        .task(id: account.lastSynced) { await reload() }
-        .task(id: query) { await reload() }
+        // One task for every cause, so a later load cancels the earlier one.
+        .task(id: Source(query: query, synced: account.lastSynced, deletions: HistoryDeletions.shared.count)) { await reload() }
+    }
+
+    /// What the list is read from; a sync may bring in Zen's visits.
+    private struct Source: Equatable {
+        let query: String
+        let synced: Date?
+        let deletions: Int
     }
 
     private var days: [(day: Date, entries: [HistoryStore.Entry])] {
@@ -73,17 +87,11 @@ struct HistoryView: View {
 
     private func reload() async {
         let text = query.trimmingCharacters(in: .whitespaces)
-        entries = await Task.detached(priority: .userInitiated) {
-            // Search result pages differ only in tracking parameters; one row per title and site is enough.
-            var seen = Set<String>()
-            let recent = (HistoryStore.shared?.recent() ?? []).filter {
-                $0.title.isEmpty || seen.insert("\($0.url.host() ?? "")|\($0.title)").inserted
-            }
-            guard !text.isEmpty else { return recent }
-            return recent.filter {
-                $0.title.localizedCaseInsensitiveContains(text) || $0.url.absoluteString.localizedCaseInsensitiveContains(text)
-            }
-        }.value
+        let search = Task.detached(priority: .userInitiated) { HistoryStore.shared?.recent(matching: text) ?? [] }
+        let found = await withTaskCancellationHandler { await search.value } onCancel: { search.cancel() }
+        // A later load has started; this answer is out of date.
+        guard !Task.isCancelled else { return }
+        (entries, shownQuery) = (found, text)
     }
 
     private func open(_ entry: HistoryStore.Entry) {
@@ -93,19 +101,19 @@ struct HistoryView: View {
 
     private func delete(_ entry: HistoryStore.Entry) {
         entries.removeAll { $0.url == entry.url }
-        browser.forgetTabHistory(of: entry.url)
-        Task.detached(priority: .utility) { HistoryStore.shared?.delete(entry.url) }
+        let text = shownQuery
+        Task {
+            let urls = await Task.detached(priority: .userInitiated) { HistoryStore.shared?.delete(entry, matching: text) }.value
+            browser.forgetTabHistory(of: urls ?? [entry.url])
+        }
     }
 
     private func clear(_ span: ClearSpan) {
         CameraClearance.shared.forget()
         let start = span.start
         browser.forgetTabHistory(since: start)
-        Task {
-            await Task.detached(priority: .userInitiated) {
-                if let start { HistoryStore.shared?.deleteVisits(since: start) } else { HistoryStore.shared?.deleteAll() }
-            }.value
-            await reload()
+        Task.detached(priority: .userInitiated) {
+            if let start { HistoryStore.shared?.deleteVisits(since: start) } else { HistoryStore.shared?.deleteAll() }
         }
     }
 }

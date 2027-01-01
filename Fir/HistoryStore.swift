@@ -1,5 +1,13 @@
 import Foundation
 import MozillaAppServices
+import Observation
+
+/// Counts deletions from history, so lists already drawn from it are read again.
+@MainActor @Observable
+final class HistoryDeletions {
+    static let shared = HistoryDeletions()
+    fileprivate(set) var count = 0
+}
 
 /// Browsing history and bookmarks in Mozilla's Places database; the Sync "history" and "bookmarks"
 /// engines share them with Zen.
@@ -7,21 +15,23 @@ import MozillaAppServices
 final class HistoryStore: @unchecked Sendable {
     /// The database can't be read while the phone is locked, so the open waits for it.
     static var shared: HistoryStore? { opener.value }
-    private static let opener = StoreOpener { try HistoryStore() }
-
-    private let api: PlacesAPI
-
-    private init() throws {
+    private static let opener = StoreOpener<HistoryStore> {
         let dir = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         )
-        api = try PlacesAPI(path: dir.appendingPathComponent("places.db").path)
-        api.registerWithSyncManager()
+        StoreFiles.deleteIfOwed("places.db")
+        let store = try HistoryStore(path: dir.appendingPathComponent("places.db").path)
+        store.api.registerWithSyncManager()
+        return store
     }
 
-    func wipeLocal() {
-        try? api.getWriter().deleteEverythingHistory()
+    private let api: PlacesAPI
+
+    init(path: String) throws {
+        api = try PlacesAPI(path: path)
     }
+
+    func wipeLocal() { deleteAll() }
 
     func recordVisit(_ url: URL, title: String?) {
         guard url.scheme == "https" || url.scheme == "http" else { return }
@@ -33,16 +43,32 @@ final class HistoryStore: @unchecked Sendable {
         ))
     }
 
-    /// Most recent first, one row per page: Places keeps every visit, the list wants pages.
-    func recent(limit: Int = 300) -> [Entry] {
-        let infos = (try? api.openReader().getVisitPageWithBound(
-            bound: Self.now, offset: 0, count: Int64(limit * 3), excludedTypes: 0
-        ).infos) ?? []
+    /// Most recent first, one row per page: Places keeps every visit, the list wants pages. Pages that share a
+    /// `rowKey` share a row. Only a search goes back past the newest visits.
+    func recent(limit: Int = 300, matching text: String = "") -> [Entry] {
         var seen = Set<String>()
-        return infos
-            .filter { Self.shownTypes.contains($0.visitType) && !$0.isHidden && seen.insert($0.url).inserted }
-            .prefix(limit)
-            .compactMap(Entry.init)
+        var rows: [Entry] = []
+        forEachVisitBatch(of: limit * 3) { infos in
+            for info in infos where Self.shownTypes.contains(info.visitType) && !info.isHidden && seen.insert(info.url).inserted {
+                guard let entry = Entry(info), text.isEmpty || entry.matches(text) else { continue }
+                if let key = entry.rowKey, !seen.insert(key).inserted { continue }
+                rows.append(entry)
+                if rows.count == limit { return false }
+            }
+            return !text.isEmpty
+        }
+        return rows
+    }
+
+    /// All visits, newest first, until `body` returns false or the task is cancelled.
+    private func forEachVisitBatch(of size: Int, _ body: ([HistoryVisitInfo]) -> Bool) {
+        guard let reader = try? api.openReader() else { return }
+        var (bound, offset) = (Self.now, Int64(0))
+        while !Task.isCancelled,
+              let batch = try? reader.getVisitPageWithBound(bound: bound, offset: offset, count: Int64(size), excludedTypes: 0),
+              !batch.infos.isEmpty, body(batch.infos) {
+            (bound, offset) = (batch.bound, batch.offset)
+        }
     }
 
     /// Matches by title and address, ranked by how often and recently a page was visited.
@@ -87,17 +113,36 @@ final class HistoryStore: @unchecked Sendable {
         return Completion(text: shown, url: url, title: title)
     }
 
-    func delete(_ url: URL) {
-        try? api.getWriter().deleteVisitsFor(url: url.absoluteString)
+    /// Deletes every address that shares the entry's row, however old: one left would bring the row back.
+    /// Found by a search, only those it matches: the row stood for no others. Returns the addresses.
+    func delete(_ entry: Entry, matching text: String = "") -> [URL] {
+        var urls: Set<URL> = [entry.url]
+        if let key = entry.rowKey {
+            forEachVisitBatch(of: 1000) { infos in
+                for info in infos where info.title == entry.title {
+                    if let other = Entry(info), other.rowKey == key, text.isEmpty || other.matches(text) { urls.insert(other.url) }
+                }
+                return true
+            }
+        }
+        for url in urls { try? api.getWriter().deleteVisitsFor(url: url.absoluteString) }
+        noteDeletion()
+        return Array(urls)
     }
 
     /// Visits from `start` until now, for clearing the last few minutes or today.
     func deleteVisits(since start: Date) {
         try? api.getWriter().deleteVisitsBetween(start: PlacesTimestamp(start.timeIntervalSince1970 * 1000), end: Self.now)
+        noteDeletion()
     }
 
     func deleteAll() {
         try? api.getWriter().deleteEverythingHistory()
+        noteDeletion()
+    }
+
+    private func noteDeletion() {
+        Task { @MainActor in HistoryDeletions.shared.count += 1 }
     }
 
     // MARK: - Bookmarks
@@ -122,6 +167,15 @@ final class HistoryStore: @unchecked Sendable {
         _ = try? api.getWriter().deleteBookmarkNode(guid: guid)
     }
 
+    /// Whether a wipe left nothing from before `started`; false too when the database can't be read.
+    func isWiped(before started: Date) -> Bool {
+        guard let folders = bookmarkTree(), folders.count == Self.bookmarkRoots.count,
+              folders.allSatisfy({ ($0.children ?? []).isEmpty }),
+              let visits = try? api.openReader().getVisitPageWithBound(bound: Self.now, offset: 0, count: 100, excludedTypes: 0)
+        else { return false }
+        return visits.infos.allSatisfy { Double($0.timestamp) >= (started.timeIntervalSince1970 * 1000).rounded(.down) }
+    }
+
     /// For sign-out: everything under the top folders, which themselves can't be deleted.
     func wipeBookmarks() {
         guard let reader = try? api.openReader() else { return }
@@ -139,6 +193,13 @@ final class HistoryStore: @unchecked Sendable {
         let date: Date?
         /// Visited on another synced device, such as Zen on the Mac.
         let isRemote: Bool
+
+        /// Search result pages differ only in tracking parameters; one row per title and site is enough.
+        var rowKey: String? { title.isEmpty ? nil : "\(url.host() ?? "")|\(title)" }
+
+        func matches(_ text: String) -> Bool {
+            title.localizedCaseInsensitiveContains(text) || url.absoluteString.localizedCaseInsensitiveContains(text)
+        }
 
         init(url: URL, title: String, date: Date?, isRemote: Bool) {
             self.url = url

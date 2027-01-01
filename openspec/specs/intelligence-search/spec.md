@@ -40,7 +40,7 @@ Rejected: a paid search API, because it needs a server to hold the key.
 - **THEN** the results page opens in a tab and the Intelligence Search sheet appears over it
 
 ### Requirement: Result pages load off screen in isolation
-Fir SHALL load result pages off screen in a non-persistent website data store with none of the user's cookies, follow only https navigations, open no other apps, download nothing, and give up on a page after a time limit. It SHALL read up to three pages, loading them side by side and moving to the next result when one fails, trying at most six results. It SHALL skip a page whose text is too short to answer from, and a second page from a site already read. Sources SHALL keep the search engine's ranking whatever loads first.
+Fir SHALL load result pages off screen in a non-persistent website data store with none of the user's cookies, follow only https navigations, open no other apps, download nothing, and give up on a page after a time limit, also when the page never answers, and stop at once when the sheet closes. It SHALL read up to three pages, loading them side by side and moving to the next result when one fails, trying at most six results. It SHALL skip a page whose text is too short to answer from, and a second page from a site already read. Sources SHALL keep the search engine's ranking whatever loads first.
 
 #### Scenario: One result fails
 - **WHEN** one of the first three results cannot be loaded or has too little text

@@ -44,6 +44,11 @@ enum PageDialog {
         }
     }
 
+    /// Closes an open question, unanswered: it would show a private page's words above the lock, and take an answer.
+    static func dismiss() {
+        (topViewController() as? DialogController)?.dismiss(animated: false)
+    }
+
     static func topViewController() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         var top = scene?.keyWindow?.rootViewController

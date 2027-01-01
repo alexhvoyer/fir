@@ -578,15 +578,33 @@ struct ZenFolderEditor {
     let account: AccountService
     let browser: BrowserModel
 
+    /// Adds a pin or an essential under an id the tab already has. Undone here before it landed, it goes from Zen
+    /// too, after the upload, which would otherwise bring it back.
+    /// `putBack`: Zen kept it after all, so its mark returns.
+    private func upload(_ url: URL, of tab: BrowserTab, id: String, in space: ZenWorkspaces.Space?, essential: Bool,
+                        kept: @escaping () -> Bool, putBack: @escaping () -> Void) async -> Bool? {
+        let added = await account.addToZen(url, title: tab.title, in: space, essential: essential, id: id) != nil
+        guard kept() else {
+            if added, !(await account.removeFromZen(id)) {
+                putBack()
+                ActionFeedback.failed()
+            }
+            return nil
+        }
+        return added
+    }
+
     /// Puts the page in a Zen folder, in Zen too. A pin it already had there moves into the folder.
-    func addToFolder(_ tab: BrowserTab, folder: String, in space: ZenWorkspaces.Space) {
-        guard let url = tab.url else { return }
+    /// `saved`: what the folder held before, for a tab put back that has since gone on to another page.
+    func addToFolder(_ tab: BrowserTab, folder: String, in space: ZenWorkspaces.Space, saved: ZenWorkspaces.Tab? = nil) {
+        guard let url = saved?.url ?? tab.url else { return }
+        let title = saved?.title ?? tab.title
         let id = AccountService.newRecordID()
         let oldPin = tab.zenPinID
         withAnimation(.snappy) { tab.joinZenFolder(as: id) }
         browser.save()
         Task {
-            if await account.addToZen(url, title: tab.title, in: space, essential: false, id: id, folderID: folder) != nil {
+            if await account.addToZen(url, title: title, in: space, essential: false, id: id, folderID: folder) != nil {
                 if let oldPin { await account.removeFromZen(oldPin) }
             } else {
                 restorePin(tab, to: oldPin)
@@ -651,6 +669,7 @@ struct ZenFolderEditor {
         let moving = browser.tabs(in: nil).filter { $0.localFolderID == folder && $0.url != nil }
         guard !moving.isEmpty, let (detached, index) = browser.detachLocalFolder(folder) else { return }
         let ids = moving.map { _ in AccountService.newRecordID() }
+        let pinned = moving.map(\.isPinned)
         withAnimation(.snappy) {
             for (tab, id) in zip(moving, ids) {
                 tab.localFolderID = nil
@@ -663,12 +682,18 @@ struct ZenFolderEditor {
         let records = zip(moving, ids).compactMap { tab, id in tab.url.map { (id, $0, tab.title) } }
         Task {
             if !(await account.createZenFolder(id: AccountService.newRecordID(), named: detached.name, in: space, tabs: records)) {
-                for tab in moving {
-                    restorePin(tab, to: nil)
+                // All of them before anything is saved: saving drops a folder that has no tabs yet.
+                for (tab, wasPinned) in zip(moving, pinned) {
+                    tab.leaveZenFolder()
+                    tab.isPinned = wasPinned
                     tab.move(to: nil)
                     tab.localFolderID = detached.id
                 }
-                browser.restoreLocalFolder(detached, at: index)
+                withAnimation(.snappy) {
+                    browser.restoreLocalFolder(detached, at: index)
+                    if browser.space == space.id, browser.defaultSpace == nil { browser.space = nil }
+                }
+                ActionFeedback.failed()
             }
             await account.sync()
         }
@@ -679,18 +704,48 @@ struct ZenFolderEditor {
     func togglePin(_ tab: BrowserTab) {
         let pin = !tab.isPinned
         withAnimation(.snappy) { browser.setPinned(pin, tab) }
-        ActionFeedback.show(pin ? .pinned : .unpinned)
-        Task {
-            if pin, let url = tab.url, let space = zenSpace(of: tab) {
-                tab.zenPinID = await account.addToZen(url, title: tab.title, in: space, essential: false)
-            } else if !pin, let id = tab.zenPinID {
-                // Kept on failure, so the tab still knows its Zen pin and a later unpin can retry.
-                if await account.removeFromZen(id) { tab.zenPinID = nil }
-            } else {
-                return
-            }
+        if pin, let url = tab.url, let space = zenSpace(of: tab) {
+            // Zen may still have it, from an unpin that never got there.
+            if let id = tab.zenPinID, account.zenWorkspaces?.tileIDs.contains(id) == true { return ActionFeedback.show(.pinned) }
+            // Before the upload, so an unpin meanwhile knows what to remove.
+            let id = AccountService.newRecordID()
+            tab.zenPinID = id
             browser.save()
-            await account.sync()
+            Task {
+                switch await upload(url, of: tab, id: id, in: space, essential: false, kept: { tab.zenPinID == id }, putBack: {
+                    guard tab.zenPinID == nil, !tab.isPinned else { return }
+                    tab.zenPinID = id
+                    withAnimation(.snappy) { browser.setPinned(true, tab) }
+                }) {
+                case true?: ActionFeedback.show(.pinned)
+                case false?:
+                    tab.zenPinID = nil
+                    withAnimation(.snappy) { browser.setPinned(false, tab) }
+                    ActionFeedback.failed()
+                case nil: break
+                }
+                browser.save()
+                await account.sync()
+            }
+        } else if !pin, let id = tab.zenPinID {
+            tab.zenPinID = nil
+            browser.save()
+            Task {
+                if await account.removeFromZen(id) {
+                    ActionFeedback.show(.unpinned)
+                } else {
+                    // Zen still has it, if it ever did. Not over a pin made since.
+                    if tab.zenPinID == nil, !tab.isPinned, !account.neverAdded.contains(id) {
+                        tab.zenPinID = id
+                        withAnimation(.snappy) { browser.setPinned(true, tab) }
+                    }
+                    ActionFeedback.failed()
+                }
+                browser.save()
+                await account.sync()
+            }
+        } else {
+            ActionFeedback.show(pin ? .pinned : .unpinned)
         }
     }
 
@@ -701,20 +756,37 @@ struct ZenFolderEditor {
 
     /// Adds the page to Zen's Essentials of the workspace's container, or takes it off again.
     func toggleEssential(_ tab: BrowserTab) {
-        Task {
-            if let id = tab.zenEssentialID {
+        if let id = tab.zenEssentialID {
+            tab.zenEssentialID = nil
+            browser.save()
+            Task {
                 if await account.removeFromZen(id) {
-                    tab.zenEssentialID = nil
                     ActionFeedback.show(.removedFromEssentials)
                 } else {
+                    if tab.zenEssentialID == nil, !account.neverAdded.contains(id) { tab.zenEssentialID = id }
                     ActionFeedback.failed()
                 }
-            } else if let url = tab.url, offersEssentials(tab) {
-                tab.zenEssentialID = await account.addToZen(url, title: tab.title, in: zenSpace(of: tab), essential: true)
-                if tab.zenEssentialID == nil { ActionFeedback.failed() } else { ActionFeedback.show(.addedToEssentials) }
+                browser.save()
+                await account.sync()
             }
+        } else if let url = tab.url, offersEssentials(tab) {
+            // Before the upload: a second tap meanwhile takes it off again instead of adding another.
+            let id = AccountService.newRecordID()
+            tab.zenEssentialID = id
             browser.save()
-            await account.sync()
+            Task {
+                switch await upload(url, of: tab, id: id, in: zenSpace(of: tab), essential: true, kept: { tab.zenEssentialID == id }, putBack: {
+                    if tab.zenEssentialID == nil { tab.zenEssentialID = id }
+                }) {
+                case true?: ActionFeedback.show(.addedToEssentials)
+                case false?:
+                    tab.zenEssentialID = nil
+                    ActionFeedback.failed()
+                case nil: break
+                }
+                browser.save()
+                await account.sync()
+            }
         }
     }
 
@@ -726,11 +798,40 @@ struct ZenFolderEditor {
     /// Closes a folder's tab for good: out of the folder in Zen too, not just unloaded.
     func closeAndRemoveFromFolder(_ tab: BrowserTab) {
         guard let id = tab.zenPinID else { return }
+        let folder = browser.folder(of: tab)?.id
+        let saved = zenSpace(of: tab)?.folders.first { $0.id == folder }?.tabs.first { $0.id == id }
         restorePin(tab, to: nil)
         withAnimation(.smooth(duration: 0.35)) { browser.close(tab, inPlace: true) }
-        Task {
-            await account.removeFromZen(id)
-            await account.sync()
+        let removal = Task {
+            let removed = await account.removeFromZen(id)
+            if !removed { ActionFeedback.failed() }
+            // Not waited for: Undo needs only the answer.
+            Task { await account.sync() }
+            return removed
+        }
+        if let folder { rejoinOnUndo(tab, as: id, saved: saved, folder: folder, after: removal) }
+    }
+
+    /// Undo puts a closed tab back in its folder, in Zen too where it had gone from it.
+    private func rejoinOnUndo(_ tab: BrowserTab, as id: String, saved: ZenWorkspaces.Tab?, folder: String,
+                              after removal: Task<Bool, Never>) {
+        browser.onUndoClose(of: tab) {
+            Task {
+                let removed = await removal.value
+                // Closed again meanwhile, it stays closed; the next Undo does this.
+                guard browser.tabs.contains(where: { $0 === tab }) else {
+                    return rejoinOnUndo(tab, as: id, saved: saved, folder: folder, after: removal)
+                }
+                // The folder may have been deleted since, or the tab pinned.
+                guard tab.zenPinID == nil, let space = zenSpace(of: tab),
+                      let home = space.folders.first(where: { $0.id == folder }) else { return }
+                // Without `saved` it was added moments before, so the folder doesn't list it, though Zen has it.
+                if !removed, saved == nil || home.tabs.contains(where: { $0.id == id }) {
+                    withAnimation(.snappy) { _ = browser.rejoinZenFolder(tab, as: id) }
+                } else {
+                    addToFolder(tab, folder: folder, in: space, saved: saved)
+                }
+            }
         }
     }
 
@@ -739,7 +840,7 @@ struct ZenFolderEditor {
         guard let zen = account.zenWorkspaces?.spaces.first(where: { $0.id == space })?.folders
             .first(where: { $0.id == folder.id }) else { return }
         Task {
-            await account.removeFromZen([zen.id] + Set(zen.tabs.map(\.id) + zen.recordIDs))
+            if !(await account.removeFromZen([zen.id] + Set(zen.tabs.map(\.id) + zen.recordIDs))) { ActionFeedback.failed() }
             await account.sync()
         }
     }

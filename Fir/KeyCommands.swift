@@ -20,7 +20,8 @@ struct KeyCommands: Commands {
             Button("New Private Tab") { if !appBlocked { browser.searchRequested = .privateTab } }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(locked)
-            Button("Open Location") { onPage { browser.searchRequested = .address } }
+            // Over Settings or an open search it takes their place; under a link sheet it would open unseen.
+            Button("Open Location") { if !pageBlocked, browser.sheetPages.isEmpty { browser.searchRequested = .address } }
                 .keyboardShortcut("l")
                 .disabled(pageLocked)
             Button("Close Tab") { onPage { browser.close(browser.selected) } }
@@ -51,8 +52,10 @@ struct KeyCommands: Commands {
         }
     }
 
+    /// Nothing happens to a page behind Settings, a link sheet or an alert: the shortcut was meant for what is in front.
     private func onPage(_ action: () -> Void) {
-        if !pageBlocked { action() }
+        let covered = PageDialog.topViewController()?.presentingViewController != nil
+        if !pageBlocked, !covered, !browser.isSearching { action() }
     }
 
     /// The neighbour in the same workspace, round from the last to the first, as Safari does.

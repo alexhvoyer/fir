@@ -144,7 +144,7 @@ final class VoiceSearch {
     static var isRefused: Bool { AVAudioApplication.shared.recordPermission == .denied }
 
     /// Waits for the unlock, then asks for the microphone; false when Fir was left. Asked with the search open,
-    /// the prompt would bring up Lock Fir, which closes the search.
+    /// the prompt would bring up Lock Fir over it.
     static func clearTheWay() async -> Bool {
         guard await inFront() else { return false }
         guard AVAudioApplication.shared.recordPermission == .undetermined else { return true }

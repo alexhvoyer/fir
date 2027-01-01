@@ -40,7 +40,7 @@ Rejected: sliding in a stand-in capsule and creating the tab on landing, because
 - **THEN** no tab is added
 
 ### Requirement: Start page in a blank tab
-In Start Page style a blank tab SHALL show the full start page, including Frequently Visited even when signed in to Zen (the search sheet hides that row when Zen workspaces are present). A site picked on it SHALL load in that blank tab. Picking a pin or tile whose tab is already open SHALL go to that tab, and the blank tab SHALL be discarded with nothing to undo. A private tab's start page SHALL show no history or frequent sites, only a one-line Private Browsing note. Cards and transitions SHALL draw the start page laid out at screen size, scaled down, at the tab's own scroll position, so card and page match.
+In Start Page style a blank tab SHALL show the full start page, including Frequently Visited even when signed in to Zen (the search sheet hides that row when Zen workspaces are present). A site picked on it SHALL load in that blank tab. Picking a pin or tile whose tab is already open SHALL go to that tab, and the blank tab SHALL be discarded with nothing to undo. A private tab's start page SHALL show no history or frequent sites, only a one-line Private Browsing note. Cards and transitions SHALL draw the start page laid out at screen size, scaled down, at the tab's own scroll position, so card and page match. Deleting or clearing history, sign-out included, SHALL update Frequently Visited and Recently Visited on an open start page at once.
 
 Rejected: restoring the copy's scroll position with `ScrollPosition` or `scrollTo(y:)`, because SwiftUI dropped a position set before first layout; copies draw their content shifted instead.
 
@@ -159,7 +159,7 @@ Rejected: sliding the sheet when the page and app shades differ, and giving the 
 - **THEN** the sheet grows out of the bar's glass and melts back into it with no black capsule
 
 ### Requirement: Search engines are one list with keywords
-Settings > Search SHALL hold one list of engines: built-in DuckDuckGo (d), Google (g), Bing (b) and Wikipedia (wiki) with keywords on, Startpage (sp), Kagi (k) and YouTube (yt) with keywords off, plus engines the user adds as `%s` addresses. Any engine in the list SHALL be selectable as the default. Built-in engines SHALL keep only the user's keyword and on/off choice and take their name and address from the app, so Wikipedia follows the system language. Deleting the default engine SHALL make DuckDuckGo the default. A custom address saved before the list existed SHALL appear in it.
+Settings > Search SHALL hold one list of engines: built-in DuckDuckGo (d), Google (g), Bing (b) and Wikipedia (wiki) with keywords on, Startpage (sp), Kagi (k) and YouTube (yt) with keywords off, plus engines the user adds as `%s` addresses. Any engine in the list SHALL be selectable as the default. Built-in engines SHALL keep only the user's keyword and on/off choice and take their name and address from the app, so Wikipedia follows the system language. Deleting the default engine SHALL make DuckDuckGo the default. A custom address saved before the list existed SHALL appear in it. A plus sign in the query SHALL reach the engine as a plus sign.
 
 Rejected: two lists (default engines and keyword engines), because they overlapped; the owner chose one list.
 Rejected: persisting built-in engines' templates, because fixes and the system language would not reach saved lists.
@@ -201,7 +201,7 @@ Rejected: letting the sheet leave first and then growing the page, because the p
 - **THEN** the pin's tab slides in and the blank tab is closed
 
 ### Requirement: Search panel over the keyboard
-On an upright iPhone, Search Sheet style SHALL show search as a panel that rises with the keyboard, not as a sheet. The field SHALL sit right above the keyboard. Above it, the panel SHALL hold what the search sheet showed: the start page rows when the field is empty, and results as the user types, scrolling within one fixed height that never grows. Over a page, the page SHALL step back behind the panel, dimmed, as behind the search sheet. The panel SHALL close on Cancel, a tap on the dimmed page, a drag down on the field, a drag down on its content from the content's top (a drag down elsewhere scrolls the content), putting the keyboard away, and on opening a result or tile. On closing, the panel SHALL go down with the keyboard. iPad and an iPhone on its side SHALL keep the search sheet. On the phone, the panel SHALL appear without the main-thread stall that the sheet causes, measured with FrameMeter against the sheet on the same build.
+On an upright iPhone, Search Sheet style SHALL show search as a panel that rises with the keyboard, not as a sheet. The field SHALL sit right above the keyboard. Above it, the panel SHALL hold what the search sheet showed: the start page rows when the field is empty, and results as the user types, scrolling within one fixed height that never grows. Over a page, the page SHALL step back behind the panel, dimmed, as behind the search sheet. The panel SHALL close on Cancel, a tap on the dimmed page, a drag down on the field, a drag down on its content from the content's top (a drag down elsewhere scrolls the content), putting the keyboard away, and on opening a result or tile. On closing, the panel SHALL go down with the keyboard. iPad and an iPhone on its side SHALL keep the search sheet. On the phone, the panel SHALL appear without the main-thread stall that the sheet causes, measured with FrameMeter against the sheet on the same build. Edit, Show All and Sign In inside the search SHALL open over it, and closing them SHALL return to it.
 
 Rejected: keeping the sheet and speeding it up, because keyboard prewarming and a lazy results list did not help (2026-11-04), and the 2026-11-10 phone pass found the remaining time in the sheet presentation and the keyboard.
 Rejected: growing the panel to the full screen on a pull up, because it could not then be swiped down closed (owner, 2026-12-18). Leaving the page in place was dropped the same day: the owner wanted the recede back.
@@ -272,3 +272,10 @@ The language SHALL be the keyboard's, also when the keyboard is switched before 
 #### Scenario: Microphone refused
 - **WHEN** the user has refused Fir the microphone
 - **THEN** Fir says how to allow it, with a button to Settings and one that opens the search sheet for typing
+
+### Requirement: Completed addresses can be refused
+While the user types, Fir SHALL complete the address of a visited site in the field. Deleting a letter or typing a space SHALL drop the completion until the user types on, so Return searches what was typed. `localhost`, with a port or not, IP addresses and names such as `example.com` SHALL open as addresses; other text with a dot, such as `3.14`, `hello...` or an email address, SHALL be searched.
+
+#### Scenario: Searching a site's first letters
+- **WHEN** the user visited a news site, types "news" and a space, and taps Go
+- **THEN** Fir searches for "news"

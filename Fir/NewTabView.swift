@@ -66,6 +66,14 @@ struct NewTabView: View {
     @State private var keyboardUp = false
     /// Where the bar's row starts on screen, past any side inset, for lining the field up with the page bar.
     @State private var inlineBarX: CGFloat = 0
+    /// The fallbacks for a closing whose keyboard says nothing.
+    @State private var closing: Task<Void, Never>?
+    /// A sheet from the start page is up: it takes the field's focus, which is no reason to end the search.
+    @State private var startPageCovered = false
+    /// Drops when a drag of the panel by its field ends or the system takes it away.
+    @GestureState private var fieldDragged = false
+    /// The user took a letter back or typed a space: the completion is refused until they type on.
+    @State private var completionRefused = false
     /// How far a finger has pulled the panel down; the keyboard stays until it lets go.
     @State private var panelDrag: CGFloat = 0
     /// Risen on arrival, except at launch, not on the keyboard's show notice: a hardware keyboard shows none.
@@ -149,9 +157,17 @@ struct NewTabView: View {
         // Any way of closing drops the keyboard first.
         .onChange(of: focused) { if !focused { stopVoice() } }
         .onDisappear { stopVoice() }
+        // The cover took the keyboard, or kept it from coming. In a sheet, results are left as they were.
+        .onChange(of: LockWindow.isShown) {
+            if !covered, !leaving, layout != .sheet || query.isEmpty { focused = true }
+        }
         // The words would still open in the regular tab they were asked for.
         .onChange(of: isPrivate) { if isPrivate { stopVoice() } }
-        .onChange(of: query) { _, text in
+        .onChange(of: query) { old, text in
+            // Typing over the page's own address is no deletion, though "h" is also how it began.
+            completionRefused = text.hasSuffix(" ")
+                || (text.count < old.count && old.hasPrefix(text) && (text.count == old.count - 1 || old != browser.selected.url?.absoluteString))
+            if completionRefused { autofill = nil }
             // Typed over: the user has taken it from here.
             if voice.isOn, text != voice.text { voice.stop() }
             if text.isEmpty, !voice.isOn { keywordsOff = false }
@@ -191,7 +207,16 @@ struct NewTabView: View {
                     if !LockWindow.isShown { focused = true }
                 }
                 // A keyboard put away ends the search, as in Safari.
-                .onChange(of: focused) { if !focused { close() } }
+                .onChange(of: focused) { if !focused, !covered { close() } }
+                .onChange(of: covered) {
+                    guard !covered else { return }
+                    Task {
+                        // The leaving sheet would take the focus with it.
+                        try? await Task.sleep(for: .milliseconds(400))
+                        if !covered, !leaving { focused = true }
+                    }
+                }
+                .onDisappear { closing?.cancel() }
                 // A tile on a blank tab's start page opened something: the field rides down. Another tab: at once.
                 .onChange(of: browser.selected.url) { old, _ in if old == nil { close() } }
                 .onChange(of: browser.selectedID) { dismiss() }
@@ -311,9 +336,14 @@ struct NewTabView: View {
         // priority, or the field and Cancel kept the touch; taps still reach them. Global: measured in the
         // moving row, the drag cancelled itself out.
         .highPriorityGesture(DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .updating($fieldDragged) { _, dragged, _ in dragged = true }
             .onChanged { panelDrag = max(0, $0.translation.height) }
             .onEnded { endPanelDrag($0.translation.height, predicted: $0.predictedEndTranslation.height) })
+        // Taken away by the system, the drag never reaches onEnded, and the panel hung part-way down.
+        .onChange(of: fieldDragged) { if !fieldDragged, panelDrag != 0 { endPanelDrag(0, predicted: 0) } }
     }
+
+    private var covered: Bool { startPageCovered || showSignIn || LockWindow.isShown }
 
     private func endPanelDrag(_ translation: CGFloat, predicted: CGFloat) {
         if translation > 110 || predicted > 260 { close() }
@@ -379,11 +409,11 @@ struct NewTabView: View {
 
     /// The bar's host label, drawn where the bar has it.
     @ViewBuilder private var landingHost: some View {
-        if editsPage, let host = browser.selected.url?.host(), let bar = browser.barHostFrame {
+        if editsPage, let host = browser.selected.url?.displayHost, let bar = browser.barHostFrame {
             GeometryReader { field in
                 HStack(spacing: 6) {
                     if isPrivate { PrivateMark() }
-                    Text(host).minimumScaleFactor(0.8)
+                    Text(host).minimumScaleFactor(0.8).truncationMode(.head)
                     if isPrivate { PrivateMark().hidden() }
                 }
                 .lineLimit(1)
@@ -413,9 +443,13 @@ struct NewTabView: View {
         focused = false
         // A hardware keyboard shows none, so no hiding is reported. With one riding down, slowed animations
         // outlasted 600 ms and the bar came back under the moving field.
-        Task {
+        closing = Task {
             try? await Task.sleep(for: .milliseconds(600))
-            if leaving, !keyboardHiding { dismiss() }
+            guard !Task.isCancelled else { return }
+            if !keyboardHiding { return dismiss() }
+            // Interrupted on its way down, a keyboard may never report it is gone, and the search kept taking the taps.
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { dismiss() }
         }
     }
 
@@ -439,7 +473,7 @@ struct NewTabView: View {
                 }
                 open(url)
                 browser.tie(browser.selected, toTile: id)
-            })
+            }, onCovered: { startPageCovered = $0 })
             // Over the start page itself, the sheet would repeat it.
             .shown(showsStartPage && !coversStartPage)
         }
@@ -447,6 +481,7 @@ struct NewTabView: View {
 
     /// A request while this sheet was closing brings it back; it starts as a new one would.
     private func reset() {
+        if mode == .edit { openedOn = browser.selected.url }
         query = mode == .edit ? browser.selected.url?.absoluteString ?? "" : ""
         expanded = false
         rising = false
@@ -622,7 +657,7 @@ struct NewTabView: View {
             }.value
             // A later keystroke has started its own lookup; this answer is out of date.
             guard !Task.isCancelled else { return }
-            (historyMatches, autofill) = (matches, completion)
+            (historyMatches, autofill) = (matches, completionRefused ? nil : completion)
         } else {
             (historyMatches, autofill) = ([], nil)
         }
@@ -741,7 +776,9 @@ struct NewTabView: View {
                     // Like Safari, the current address starts selected, so typing replaces it. SwiftUI's
                     // TextSelection didn't apply on first focus; the UIKit field's range does.
                     .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) {
-                        guard mode == .edit, let field = $0.object as? UITextField else { return }
+                        // Back from under a cover, an edited address stays as it was typed.
+                        guard mode == .edit, query.isEmpty || query == openedOn?.absoluteString,
+                              let field = $0.object as? UITextField else { return }
                         Task { field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument) }
                     }
                     // Zero spacing in the bar would run the text into Clear or Paste.
@@ -1091,13 +1128,12 @@ private struct SheetKeyboard: UIViewControllerRepresentable {
             isDismissing = false
             isDragged = false
             droppedByDrag = false
-            // Under the app lock the keyboard would sit above it and type into the hidden field.
-            guard !LockWindow.isShown else { return }
             // One run-loop pass after the sheet starts: in the same pass, sheet and keyboard layout held
             // the main thread for 110 ms; split, each costs about half. The keyboard still rises with the sheet.
             let field = Self.field(in: sheet.view)
             self.field = field
-            DispatchQueue.main.async { field?.becomeFirstResponder() }
+            // Under the app lock the keyboard would sit above it and type into the hidden field.
+            if !LockWindow.isShown { DispatchQueue.main.async { field?.becomeFirstResponder() } }
             holdField()
             guard observers.isEmpty else { return }
             let touch = SheetTouch(target: self, action: #selector(touched))

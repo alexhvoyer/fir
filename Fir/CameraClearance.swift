@@ -27,7 +27,7 @@ final class CameraClearance: NSObject, WKScriptMessageHandlerWithReply {
     private static let world = WKContentWorld.world(name: "FirCameraClearance")
     private static let handlerName = "firCameraClearance"
 
-    /// Called once per web view configuration; popups share their opener's and must not add it again.
+    /// Called once per web view.
     func attach(_ webView: WKWebView) {
         let controller = webView.configuration.userContentController
         controller.addScriptMessageHandler(self, contentWorld: Self.world, name: Self.handlerName)

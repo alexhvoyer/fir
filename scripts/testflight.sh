@@ -23,6 +23,11 @@ rm -rf build/Fir.xcarchive build/export
 xcodebuild archive -project Fir.xcodeproj -scheme Fir -configuration Release \
     -destination generic/platform=iOS -archivePath build/Fir.xcarchive \
     -allowProvisioningUpdates "$@" CURRENT_PROJECT_VERSION="$build"
+# xcodebuild can exit 0 after an upload App Store Connect refused: only this line says it arrived.
 xcodebuild -exportArchive -archivePath build/Fir.xcarchive -exportPath build/export \
-    -exportOptionsPlist scripts/ExportOptions.plist -allowProvisioningUpdates "$@"
+    -exportOptionsPlist scripts/ExportOptions.plist -allowProvisioningUpdates "$@" 2>&1 | tee build/export.log
+if ! grep -q "Upload succeeded" build/export.log; then
+    echo "Build $build was not uploaded: see build/export.log." >&2
+    exit 1
+fi
 echo "Uploaded build $build. It shows in App Store Connect > TestFlight after processing."

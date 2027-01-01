@@ -197,3 +197,10 @@ A regular tab SHALL keep its Back and Forward list when Fir is relaunched, also 
 #### Scenario: News page the next day
 - **WHEN** a tab was left on a news site's front page and is opened after a relaunch the next day
 - **THEN** it shows today's page, not yesterday's copy
+
+### Requirement: Page translation covers long text
+Translate Page SHALL translate a long block of text whole, in parts split after sentences, and SHALL replace it only once all its parts are in.
+
+#### Scenario: Long paragraph
+- **WHEN** the user translates a page whose paragraph is longer than one request allows
+- **THEN** the whole paragraph is translated

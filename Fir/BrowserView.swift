@@ -8,7 +8,6 @@ import Translation
 /// elements mid-animation and jump when it settled.
 struct BrowserView: View {
     @Environment(BrowserModel.self) private var browser
-    @Environment(AccountService.self) private var account
     @Environment(\.horizontalSizeClass) private var widthClass
     /// The camera column's width beside the page; zero without one.
     @State private var railWidth: CGFloat = 0
@@ -45,6 +44,8 @@ struct BrowserView: View {
     @State private var veil: PageVeil?
     /// Whether a transition is running; the live page is hidden then, even without a snapshot.
     @State private var transitioning = false
+    /// The transition's page when it had nothing of its own to show yet: called off, its picture goes back over it.
+    @State private var awaitsPaint: BrowserTab.ID?
     /// The Zen workspace Close All clears once the page has closed into the deck.
     @State private var clearingSpace: String?
     /// The tab a committed swipe is sliding in, until it is in front.
@@ -64,6 +65,7 @@ struct BrowserView: View {
     /// Where sheets grow out of: the bar's menu button and address capsule.
     @Namespace private var sheetSource
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(SettingsKey.tabLayout) private var tabLayout = TabLayout.deck
     /// A swipe past the last tab slid the new-tab page in; it slides back if the search is cancelled.
     @State private var swipedToNewTab = false
@@ -82,6 +84,10 @@ struct BrowserView: View {
     @State private var transitionID = 0
     /// A released swipe is carrying the neighbour in: its capsule opens while it arrives.
     @State private var arriving = false
+    /// The tab in front as a neighbour began to slide in, to tell another tab coming in front meanwhile.
+    @State private var landingFrom: BrowserTab.ID?
+    /// Bumped as a page starts back to the overview: a card pulled down to open it goes back in place first.
+    @State private var returns = 0
     /// Counts bar swipes that switched tabs, for their haptic tick.
     @State private var swipeCommits = 0
     @AppStorage(SettingsKey.onboardingDone) private var onboardingDone = false
@@ -170,21 +176,7 @@ struct BrowserView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardShown = false
         }
-        .alert(savePromptTitle, isPresented: Binding(
-            get: { PasswordAutofill.shared.savePrompt != nil },
-            set: { if !$0 { PasswordAutofill.shared.savePrompt = nil } }
-        ), presenting: PasswordAutofill.shared.savePrompt) { prompt in
-            Button(prompt.existing == nil ? "Save" : "Update") {
-                Task {
-                    await PasswordAutofill.shared.save(prompt)
-                    await account.sync()
-                }
-            }
-            Button("Not Now", role: .cancel) {}
-        } message: { prompt in
-            let site = prompt.username.isEmpty ? String(localized: "For this site.") : String(localized: "For \(prompt.username).")
-            Text(account.isSignedIn ? site + " " + String(localized: "It syncs to Zen.") : site)
-        }
+        .modifier(SavePasswordAlert(inFront: browser.sheetPages.isEmpty))
         .sheet(isPresented: $showDownloads) { NavigationStack { DownloadsView() } }
         .haptic(.selection, trigger: swipeCommits)
     }
@@ -209,12 +201,6 @@ struct BrowserView: View {
         }
     }
 
-    private var savePromptTitle: String {
-        guard let prompt = PasswordAutofill.shared.savePrompt else { return "" }
-        let host = PasswordStore.host(prompt.origin)
-        return prompt.existing == nil ? String(localized: "Save password for \(host)?")
-            : String(localized: "Update password for \(host)?")
-    }
 
     private func content(safeInsets: EdgeInsets) -> some View {
         ZStack {
@@ -231,6 +217,7 @@ struct BrowserView: View {
                 underColumn: fullWidthPages && railWidth > 0,
                 sheetSource: sheetSource,
                 holdsPosition: opening,
+                returns: returns,
                 onBar: {
                     deckBar = $0
                     // A workspace's first tab brings the deck a More button: its drop popped into the opening bar.
@@ -286,6 +273,15 @@ struct BrowserView: View {
             )
             // Here, not on the body: one more modifier there was too much for the type checker.
             .onChange(of: browser.tabSwitch?.tab.id) { takeTabSwitch() }
+            // Its page died in front and loads again: its picture stands in meanwhile, as after a launch.
+            .onChange(of: browser.selected.hasPainted) {
+                let tab = browser.selected
+                guard !tab.hasPainted, pageShown, !transitioning, veil == nil, let image = tab.snapshot else { return }
+                // One of the page before would stand under this page's address: the site's icon instead.
+                reveal(tab, showing: tab.snapshotURL == tab.pageURL ? image : nil)
+            }
+            // VoiceOver read the page on under the lock. A plain false here would undo what the opacity below hides.
+            .accessibilityHidden(!pageShown || browser.selected.isPrivate && browser.privateLocked)
             .overlay {
                 if browser.selected.isPrivate, browser.privateLocked {
                     PrivateLockedPage(offersLeave: true)
@@ -299,6 +295,8 @@ struct BrowserView: View {
             .allowsHitTesting(pageShown)
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            // Turned or resized under the search sheet, the stepped-back picture no longer fits the screen.
+            if $0.size != screen.size { ScreenRecess.dropNow() }
             screen = $0
             rise.commit = Self.liftCommit / max(1, screen.height * Self.liftReach)
         }
@@ -339,6 +337,7 @@ struct BrowserView: View {
         }
         .haptic(.impact(weight: .light), trigger: search) { old, new in old == nil && new != nil }
         .onChange(of: search) { old, new in
+            browser.isSearching = new != nil
             if old == nil, new != nil, searchLayout == .sheet { recede() }
             guard search == nil else { return }
             unrecede()
@@ -346,7 +345,8 @@ struct BrowserView: View {
             if pageShown { browser.space = browser.selected.spaceID }
             guard swipedToNewTab else { return }
             swipedToNewTab = false
-            withAnimation(cardMorph) { swipeX = 0 } completion: { endTransition() }
+            let id = transitionID
+            withAnimation(cardMorph) { swipeX = 0 } completion: { if id == transitionID { settleBack() } }
         }
         .onAppear {
             if !Self.firstFrameShown {
@@ -361,11 +361,13 @@ struct BrowserView: View {
             if !browser.selected.hasPainted, let image = browser.selected.snapshot { reveal(browser.selected, showing: image) }
         }
         .onChange(of: browser.searchRequested, initial: true) { takeSearchRequest() }
-        .onChange(of: whatsNewPending) { takeSearchRequest() }
+        .onChange(of: requestsWait) { takeSearchRequest() }
         // Coming back is no request to listen.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             dropVoiceRequest()
             if browser.searchRequested == .voice { browser.searchRequested = nil }
+            // Private tabs lock now, and what was typed for one must not be there without Face ID. Fir's own lock covers it.
+            if BrowserModel.locksPrivateTabs, !AppLock.isEnabled, search == .newTab(space: BrowserModel.privateSpace) { search = nil }
         }
         .alert("Fir Can't Use the Microphone", isPresented: $microphoneRefused) {
             Button("Open Settings") {
@@ -385,6 +387,8 @@ struct BrowserView: View {
         // A restored tab's snapshot is held over it until it paints; another tab must not show under it.
         .onChange(of: browser.selectedID) {
             veil = nil
+            // Another tab came in front while a swipe still landed its own: a popup, a link, a key command.
+            if landing != nil, browser.selectedID != landingFrom { return showPageAtOnce() }
             guard pageShown, !transitioning else { return }
             browser.settleOverviewOrder()
             // Picked without a transition (iPad tab strip, a key command): its picture stands in until it paints.
@@ -411,8 +415,13 @@ struct BrowserView: View {
         browser.voiceRequested = false
     }
 
+    /// What a search request may have to wait for.
+    private var requestsWait: Bool { whatsNewPending || scenePhase != .active }
+
     private func takeSearchRequest() {
         guard !whatsNewPending, let request = browser.searchRequested else { return }
+        // Private is covered until Fir is in front: asked for from outside, the cover flashed over the page.
+        guard request != .privateTab || !requestsWait else { return }
         browser.searchRequested = nil
         dropVoiceRequest()
         dismissSheets()
@@ -558,13 +567,17 @@ struct BrowserView: View {
         clearingSpace = nil
         guard !transitioning else { return }
         transitionID += 1
+        let standing = veil.flatMap { $0.fading ? nil : $0 }
+        // A page already painted counts too: its process can die under the gesture, and it would come back blank.
+        awaitsPaint = standing == nil && !browser.selected.hasPainted ? nil : browser.selectedID
         veil = nil
         browser.selected.stopScrolling()
         // A start page caught mid-glide: the copy shows where it is now, and the page stops there.
         if browser.selected.url == nil { browser.selected.startPageOffset = browser.selected.liveStartPageOffset }
         ZoomFromSource.landLeavingSheet(in: browser)
         coverView = browser.selected.liveSnapshot()
-        cover = browser.selected.snapshot
+        // The icon stood in because the saved picture is of another page.
+        cover = standing != nil && standing?.image == nil ? nil : browser.selected.snapshot
         // Always: a video, a dismissed sheet or an inner scroll changes the page without moving its scroll
         // view. A page still loading keeps its saved image.
         if browser.selected.snapshot == nil || browser.selected.hasPainted { browser.selected.refreshSnapshot() }
@@ -584,6 +597,13 @@ struct BrowserView: View {
         pageBehind = nil
         // The overview's order moves only under the page.
         if pageShown { browser.settleOverviewOrder() }
+    }
+
+    /// A gesture called off leaves the screen as it was: a page still behind its picture goes back there, one
+    /// already readable while it loads stays bare.
+    private func settleBack() {
+        let tab = browser.selected
+        if awaitsPaint == tab.id, !tab.hasPainted { reveal(tab, showing: cover) } else { endTransition() }
     }
 
     // MARK: - Deck transitions
@@ -658,7 +678,7 @@ struct BrowserView: View {
             let id = transitionID
             withAnimation(settle) { progress = 0; follow = .zero } completion: {
                 guard id == transitionID else { return }
-                endTransition()
+                settleBack()
             }
         }
     }
@@ -675,6 +695,7 @@ struct BrowserView: View {
         cover = browser.selected.snapshot
         // Drawn over the image: a card tapped during a shrink would grow with the old page's picture.
         coverView = nil
+        awaitsPaint = browser.selectedID
         transitioning = true
         anchor = a
         progress = 1
@@ -842,6 +863,15 @@ struct BrowserView: View {
         transitionID += 1
         swipedToNewTab = false
         swipeX = 0
+        // A swipe still landing would put its tab in front of this one.
+        landing = nil
+        arriving = false
+        onLanding?()
+        onLanding = nil
+        if let incomingTab {
+            self.incomingTab = nil
+            browser.dropBlank(incomingTab)
+        }
         endTransition()
         progress = 0
         pageShown = true
@@ -859,7 +889,8 @@ struct BrowserView: View {
     private func closePage() {
         FrameMeter.mark("close page")
         LeavingMenu.hide(atOnce: true)
-        let landed = landing != nil
+        let landed = landing != nil || opening
+        returns += 1
         land()
         beginTransition()
         transitionID += 1
@@ -871,7 +902,7 @@ struct BrowserView: View {
             growingFromTile = false
         }
         Task {
-            // The deck centres on the tab that has just landed first, as in `openPage`.
+            // The deck first centres on a tab just landed, or takes back a card pulled down to open it.
             if landed { await Task.yield() }
             withAnimation(cardMorph) {
                 anchor = a
@@ -921,6 +952,7 @@ struct BrowserView: View {
             browser.selectedID = landing.id
             cover = landing.snapshot
             coverView = nil
+            awaitsPaint = landing.id
             swipeX = 0
             arriving = false
             incomingTab = nil
@@ -965,7 +997,7 @@ struct BrowserView: View {
         }
         let id = transitionID
         guard let neighbour = swipeNeighbour, committed else {
-            withAnimation(settle) { swipeX = 0 } completion: { if id == transitionID { endTransition() } }
+            withAnimation(settle) { swipeX = 0 } completion: { if id == transitionID { settleBack() } }
             return
         }
         swipeCommits += 1
@@ -976,6 +1008,7 @@ struct BrowserView: View {
     private func slideHome(_ neighbour: BrowserTab, to target: CGFloat) {
         let id = transitionID
         landing = neighbour
+        landingFrom = browser.selectedID
         withAnimation(swipeCommit) {
             swipeX = target
             arriving = true
@@ -992,6 +1025,37 @@ struct BrowserView: View {
     }
 }
 
+
+/// Asks to save a login just used. On the page in front, tab or link sheet: from under a sheet it can't come up.
+struct SavePasswordAlert: ViewModifier {
+    let inFront: Bool
+    @Environment(AccountService.self) private var account
+
+    private var title: String {
+        guard let prompt = PasswordAutofill.shared.savePrompt else { return "" }
+        let host = PasswordStore.host(prompt.origin)
+        return prompt.existing == nil ? String(localized: "Save password for \(host)?")
+            : String(localized: "Update password for \(host)?")
+    }
+
+    func body(content: Content) -> some View {
+        content.alert(title, isPresented: Binding(
+            get: { inFront && PasswordAutofill.shared.savePrompt != nil },
+            set: { if !$0, inFront { PasswordAutofill.shared.savePrompt = nil } }
+        ), presenting: PasswordAutofill.shared.savePrompt) { prompt in
+            Button(prompt.existing == nil ? "Save" : "Update") {
+                Task {
+                    await PasswordAutofill.shared.save(prompt)
+                    await account.sync()
+                }
+            }
+            Button("Not Now", role: .cancel) {}
+        } message: { prompt in
+            let site = prompt.username.isEmpty ? String(localized: "For this site.") : String(localized: "For \(prompt.username).")
+            Text(account.isSignedIn ? site + " " + String(localized: "It syncs to Zen.") : site)
+        }
+    }
+}
 
 /// Where the overview's cards are. Observed, not view state: they move on every frame of a drag, and only a
 /// transition draws by them.
@@ -2217,6 +2281,7 @@ private struct PageView: View {
         // These sheets sit above the locked page's cover and would keep showing the private tab.
         .onChange(of: browser.privateLocked) {
             guard browser.privateLocked, tab.isPrivate else { return }
+            PageDialog.dismiss()
             // Keys would still reach the hidden page: a hardware keyboard's typing, scrolling and Find.
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             reader = nil
@@ -2255,11 +2320,11 @@ private struct PageView: View {
             }
             .modifier(ZoomFromSource(id: "address", namespace: sheetSource))
         }
-        .onChange(of: tab.readerRequest) {
-            guard tab.readerRequest != nil else { return }
+        .onChange(of: readerDue) {
+            guard readerDue != nil else { return }
             // Once per load: left set, every switch back to this tab opened Reader again.
             tab.readerRequest = nil
-            Task { reader = await ReaderArticle.extract(from: tab.webView) }
+            openReader(on: tab)
         }
         .fullScreenCover(item: $reader) { article in
             ReaderView(article: article) { browser.selected.load($0) }
@@ -2345,10 +2410,7 @@ private struct PageView: View {
         case .essential:
             folderEditor.toggleEssential(tab)
         case .reader:
-            Task {
-                reader = await ReaderArticle.extract(from: tab.webView)
-                readerUnavailable = reader == nil
-            }
+            openReader(on: tab, asked: true)
         case .translate(let target):
             Task { await startTranslation(of: tab, to: target) }
         case .showOriginal:
@@ -2362,6 +2424,29 @@ private struct PageView: View {
             Task { sendResult = await account.send(url, title: tab.title, to: device) ? .sent(device.displayName) : .failed }
         case .openExtension(let id):
             ExtensionManager.shared.performAction(id, for: tab)
+        }
+    }
+
+    private func isLocked(_ tab: BrowserTab) -> Bool { tab.isPrivate && browser.privateLocked }
+
+    /// A site's Always Use Reader waits for the unlock: Reader covers the lock.
+    private var readerDue: URL? { isLocked(browser.selected) ? nil : browser.selected.readerRequest }
+
+    /// Reading a long article out takes a while: meanwhile the user may have left the tab, or its lock come up.
+    private func openReader(on tab: BrowserTab, asked: Bool = false) {
+        // Not the address: a page may rewrite its own while it is read.
+        let commit = tab.lastCommit
+        Task {
+            let article = await ReaderArticle.extract(from: tab.webView)
+            guard browser.selected === tab, !isLocked(tab) else {
+                // Opens once the tab is back in front, unless it has gone on to another page.
+                if !asked, tab.lastCommit == commit { tab.readerRequest = tab.pageURL }
+                return
+            }
+            // Read out of a page that has since gone on to another.
+            guard asked || tab.lastCommit == commit else { return }
+            reader = article
+            if asked { readerUnavailable = article == nil }
         }
     }
 
@@ -2940,7 +3025,9 @@ private struct PageView: View {
                 // A blank tab's mark sits in the icon slot, where the search field has it.
                 if tab.isPrivate, tab.url != nil { PrivateMark() }
                 // A page's new window shows no address before its first commit, so it says it is loading.
-                Text(tab.url?.host() ?? (tab.openerID == nil ? String(localized: "Search or enter address") : String(localized: "Loading…")))
+                Text(tab.url?.displayHost ?? (tab.openerID == nil ? String(localized: "Search or enter address") : String(localized: "Loading…")))
+                    // A long host keeps its end, the part that says whose site it is.
+                    .truncationMode(tab.url == nil ? .tail : .head)
                     // A blank tab's prompt at full size, as the search field draws it: it shrank a little and jumped at the swap.
                     .minimumScaleFactor(tab.url == nil ? 1 : 0.8)
                     // A blank tab's prompt in the search field's placeholder colour: the bar's grey was a shade off.
@@ -2985,7 +3072,7 @@ private struct PageView: View {
                 .onTapGesture { if !justLongPressed { search = .edit } }
                 .accessibilityElement()
                 .accessibilityLabel("Address")
-                .accessibilityValue(tab.url?.host() ?? "")
+                .accessibilityValue(tab.url?.displayHost ?? "")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("address")
                 // Keyed on the tab too: a new tab reuses this view, and an unchanged frame reported nothing for it.
@@ -3091,10 +3178,7 @@ private struct PageView: View {
         }
         if tab.isReaderable {
             Button("Reader", systemImage: "doc.plaintext") {
-                Task {
-                    reader = await ReaderArticle.extract(from: tab.webView)
-                    readerUnavailable = reader == nil
-                }
+                openReader(on: tab, asked: true)
             }
             .labelStyle(.iconOnly)
             .foregroundStyle(.primary)
@@ -3504,6 +3588,8 @@ private struct WebHost: UIViewRepresentable {
     func updateUIView(_ container: UIView, context: Context) {
         let selected = browser.selected.webView
         container.backgroundColor = browser.selected.pageBackground ?? .white
+        // Under the lock, said to UIKit too: a web page's elements come from its own process, past SwiftUI's hiding.
+        container.accessibilityElementsHidden = browser.selected.isPrivate && browser.privateLocked
         let live = Set(browser.tabs.compactMap { $0.existingWebView.map(ObjectIdentifier.init) })
         for case let webView as WKWebView in container.subviews where !live.contains(ObjectIdentifier(webView)) {
             webView.removeFromSuperview()

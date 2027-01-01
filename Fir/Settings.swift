@@ -33,7 +33,7 @@ enum SearchEngine: String, CaseIterable, Identifiable {
         }
         var components = URLComponents(string: base)!
         components.queryItems = [URLQueryItem(name: "q", value: query)]
-        return components.url
+        return components.urlKeepingPlus
     }
 
     /// The engine from the list chosen as the default, when it isn't one of the cases above.
@@ -72,7 +72,7 @@ enum SearchEngine: String, CaseIterable, Identifiable {
         }
         guard var components = URLComponents(string: base), !base.isEmpty else { return nil }
         components.queryItems = [URLQueryItem(name: param, value: query)] + extra
-        return components.url
+        return components.urlKeepingPlus
     }
 
     /// What's typed leaves no cache on disk, and no cookie ties private queries to regular ones.
@@ -92,6 +92,15 @@ enum SearchEngine: String, CaseIterable, Identifiable {
               (json[0] as? String)?.lowercased() == query.lowercased()
         else { return [] }
         return list
+    }
+}
+
+private extension URLComponents {
+    /// `queryItems` leaves a plus as it is, and engines read that as a space: "c++" searched for "c".
+    var urlKeepingPlus: URL? {
+        var components = self
+        components.percentEncodedQuery = percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return components.url
     }
 }
 
@@ -133,7 +142,7 @@ struct SearchSite: Codable, Identifiable, Hashable {
         default:
             return nil
         }
-        return components.url
+        return components.urlKeepingPlus
     }
 
     func suggestions(for query: String) async -> [String] {
