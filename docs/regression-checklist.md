@@ -439,6 +439,20 @@ timing, sync.
 - `sim` Control Center lists Search, New Tab and New Private Tab. Search opens the search sheet in both New Tab
   styles; New Tab opens the start page in Start Page style and the search sheet in Search Sheet style.
 - `phone` The same controls on the Lock Screen, with a control placed before an update still working.
+- `sim` The small and medium widgets have Search, New Private Tab and Voice Search. Each opens its own search from a
+  closed Fir and from one in the background, and a tap beside the buttons opens search. The Lock Screen circle searches.
+- `sim` The widget in light, dark and tinted looks, and in German: the word Search fits, the symbols stand out.
+- `phone` Voice Search on the widget: the words appear in the field while you speak, and a pause opens the search. Try
+  English and Russian keyboards, and switching the keyboard before the first word.
+- `phone` While it listens: typing, Stop, Cancel and saying nothing each end it, open nothing, and the orange
+  microphone dot goes out. Music that was playing goes on.
+- `sim` Voice Search tapped with What's New still up, then Home and back: closing What's New starts no listening.
+- `sim` Voice Search with a link sheet left open: the sheet goes and the listening field shows, never under it.
+- `sim` Voice Search with the microphone refused: an alert offers Settings, or typing in the search sheet. On an iPad
+  with the search sheet left open too.
+- `sim` Voice Search with nothing said, then a search keyword typed (`wiki fir`): its chip appears.
+- `phone` **(security)** Voice Search with Lock Fir on: Fir listens only after the unlock. Leaving Fir while it listens
+  puts the microphone out, and coming back does not start it again.
 - `sim` Share sheet in Safari: Fir shows the page title and host. Open in Fir opens the link in a new tab in front.
 - `sim` Share sheet signed out: Send to Device asks to sign in to Fir. Signed in: the account's devices are listed.
 - `phone` Send to Device from the share sheet: the tab opens on the chosen device and the sheet closes with a tick.

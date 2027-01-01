@@ -1404,6 +1404,8 @@ final class BrowserModel {
     /// Set from outside the view tree (the widget's link, a quick action, a control); the root view
     /// opens a new tab or its search and clears it.
     var searchRequested: SearchRequest?
+    /// Set with the search that should listen; the search takes it.
+    var voiceRequested = false
     /// Set as the search sheet leaves; its question's sheet can only rise once that one has gone.
     var intelligenceRequest: IntelligenceSearchRequest?
     /// Raised to draw a zoomed sheet's source anew: UIKit hides the view the sheet grew out of until the
@@ -1448,7 +1450,7 @@ final class BrowserModel {
     var livePages: [BrowserTab] { tabs + sheetPages.map(\.tab) }
     func isSheetPage(_ tab: BrowserTab) -> Bool { sheetPages.contains { $0.tab === tab } }
     /// `address` edits the current tab's address, as Command-L does in Safari; `newTab` follows the New Tab style.
-    enum SearchRequest { case tab, privateTab, address, newTab }
+    enum SearchRequest { case tab, privateTab, address, newTab, voice }
     /// Counts links opened from other apps; the root view closes search on each so the page shows.
     private(set) var linksOpened = 0
     /// An open tab picked on a start page or in search; the root view slides the page over to it and clears this.

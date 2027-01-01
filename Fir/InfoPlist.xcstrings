@@ -148,43 +148,43 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Record video for websites, and use the microphone on sites you allow."
+            "value" : "Search by voice, record video for websites, and use the microphone on sites you allow."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Видео для сайтов и микрофон на сайтах, которым вы это разрешите."
+            "value" : "Голосовой поиск, видео для сайтов и микрофон на сайтах, которым вы это разрешите."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registra video per i siti web e usa il microfono sui siti che autorizzi."
+            "value" : "Cerca a voce, registra video per i siti web e usa il microfono sui siti che autorizzi."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grabar vídeo para sitios web y usar el micrófono en los sitios que permitas."
+            "value" : "Buscar por voz, grabar vídeo para sitios web y usar el micrófono en los sitios que permitas."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gravar vídeos para sites e usar o microfone nos sites que você permitir."
+            "value" : "Buscar por voz, gravar vídeos para sites e usar o microfone nos sites que você permitir."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nimmt Videos für Websites auf und verwendet das Mikrofon auf Websites, die Sie erlauben."
+            "value" : "Sucht per Sprache, nimmt Videos für Websites auf und verwendet das Mikrofon auf Websites, die Sie erlauben."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrer des vidéos pour les sites web et utiliser le micro sur les sites que vous autorisez."
+            "value" : "Chercher à la voix, enregistrer des vidéos pour les sites web et utiliser le micro sur les sites que vous autorisez."
           }
         }
       }

@@ -1,13 +1,13 @@
 import AppIntents
 
-/// What the controls ask for.
+/// What the controls and the widget ask for.
 enum NewTabRequest {
-    enum Kind { case search, tab, privateTab }
+    enum Kind { case search, tab, privateTab, voice }
 
     @MainActor static let requests = PendingRequest<Kind>()
 }
 
-/// In both targets: the control names the intent, and the app runs it.
+/// In both targets: the control or widget names the intent, and the app runs it.
 struct SearchIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Search"
     static let openAppWhenRun = true
@@ -34,6 +34,16 @@ struct NewPrivateTabIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult {
         NewTabRequest.requests.send(.privateTab)
+        return .result()
+    }
+}
+
+struct VoiceSearchIntent: AppIntent {
+    static let title: LocalizedStringResource = "Voice Search"
+    static let openAppWhenRun = true
+
+    @MainActor func perform() async throws -> some IntentResult {
+        NewTabRequest.requests.send(.voice)
         return .result()
     }
 }

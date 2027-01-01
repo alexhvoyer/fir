@@ -81,6 +81,7 @@ struct FirApp: App {
                         case .search: browser.searchRequested = .tab
                         case .tab: browser.searchRequested = .newTab
                         case .privateTab: browser.searchRequested = .privateTab
+                        case .voice: browser.searchRequested = .voice
                         }
                     }
                 }

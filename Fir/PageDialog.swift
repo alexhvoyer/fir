@@ -44,7 +44,7 @@ enum PageDialog {
         }
     }
 
-    fileprivate static func topViewController() -> UIViewController? {
+    static func topViewController() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         var top = scene?.keyWindow?.rootViewController
         while let presented = top?.presentedViewController, !presented.isBeingDismissed { top = presented }

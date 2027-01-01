@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import MozillaAppServices
 import UIKit.UIGestureRecognizerSubclass
@@ -38,6 +39,9 @@ struct NewTabView: View {
     @AppStorage(SettingsKey.intelligenceSearch) private var intelligenceSearchEnabled = true
     @AppStorage(SettingsKey.newTabStyle) private var newTabStyle = NewTabStyle.sheet
     @State private var query = ""
+    @State private var voice = VoiceSearch()
+    /// Listening starts once the field is being edited: the keyboard's language is known then.
+    @State private var voicePending = false
     /// The engine a typed keyword picked; the keyword leaves the text, as Chrome's search chip does.
     @State private var chip: SearchSite?
     /// Set when the chip is removed, so "b 52" can be searched as typed until the field is cleared.
@@ -128,8 +132,29 @@ struct NewTabView: View {
             Task { await account.sync() }
         }
         .task(id: query) { await loadSuggestions() }
+        .onChange(of: browser.voiceRequested, initial: true) { takeVoiceRequest() }
+        .onChange(of: voice.text) { if voice.isOn { query = voice.text } }
+        // Nothing heard: what is typed next may start with a keyword.
+        .onChange(of: voice.isOn) { if !voice.isOn, query.isEmpty { keywordsOff = false } }
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) {
+            voice.field = $0.object as? UITextField
+            if voicePending { startVoice() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UITextInputMode.currentInputModeDidChangeNotification)) { _ in
+            voice.keyboardChanged()
+        }
+        // Page audio may go on in the background, so the microphone would too.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in stopVoice() }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in voice.stop() }
+        // Any way of closing drops the keyboard first.
+        .onChange(of: focused) { if !focused { stopVoice() } }
+        .onDisappear { stopVoice() }
+        // The words would still open in the regular tab they were asked for.
+        .onChange(of: isPrivate) { if isPrivate { stopVoice() } }
         .onChange(of: query) { _, text in
-            if text.isEmpty { keywordsOff = false }
+            // Typed over: the user has taken it from here.
+            if voice.isOn, text != voice.text { voice.stop() }
+            if text.isEmpty, !voice.isOn { keywordsOff = false }
             guard chip == nil, !keywordsOff, let (site, rest) = sites.keyword(in: text) else { return }
             chip = site
             query = rest
@@ -534,6 +559,46 @@ struct NewTabView: View {
             .listRowBackground(Color.clear)
     }
 
+    private func takeVoiceRequest() {
+        // The sheet of an address being edited may still be leaving.
+        guard browser.voiceRequested, mode != .edit else { return }
+        browser.voiceRequested = false
+        voicePending = true
+        if focused { startVoice() } else { focused = true }
+    }
+
+    private func stopVoice() {
+        voicePending = false
+        voice.stop()
+    }
+
+    private func startVoice() {
+        voicePending = false
+        guard UIApplication.shared.applicationState == .active, !LockWindow.isShown,
+              // Never under another sheet, where nobody sees it listen.
+              let field = voice.field, let top = PageDialog.topViewController(), field.isDescendant(of: top.view)
+        else { return }
+        // Spoken words are a search as heard, not a keyword and its query.
+        (query, chip, keywordsOff) = ("", nil, true)
+        voice.start {
+            // The last words can come with the end, before `onChange` has put them in the field.
+            query = voice.text
+            if autofill?.text.lowercased().hasPrefix(query.lowercased()) != true { autofill = nil }
+            open(target)
+        }
+    }
+
+    /// What the empty field says while it listens, or why it can't.
+    private var fieldPrompt: Text? {
+        if let chip { return Text("Search \(chip.title)") }
+        return switch voice.phase {
+        case .preparing: Text("Getting ready…")
+        case .listening, .finishing: Text("Listening…")
+        case .failed(let reason): Text(reason)
+        case .off: nil
+        }
+    }
+
     /// Restarting on every keystroke cancels the previous fetch; the pause debounces typing.
     /// The last answers stay until new ones replace them, as in Safari: cleared on each keystroke, the
     /// suggestions vanished until the network answered and everything below jumped up and back.
@@ -637,7 +702,11 @@ struct NewTabView: View {
                     .transition(reduceMotion ? .opacity : .modifier(active: Pop(on: false), identity: Pop(on: true)))
                 } else {
                     Group {
-                        if isPrivate {
+                        if voice.isOn {
+                            Image(systemName: "waveform")
+                                .symbolEffect(.variableColor.iterative, isActive: voice.phase == .listening && !reduceMotion)
+                                .foregroundStyle(.tint)
+                        } else if isPrivate {
                             PrivateMark()
                         } else {
                             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -652,7 +721,7 @@ struct NewTabView: View {
                 }
             }
             Group {
-                TextField("Search or enter address", text: $query, prompt: chip.map { Text("Search \($0.title)") })
+                TextField("Search or enter address", text: $query, prompt: fieldPrompt)
                     .focused($focused)
                     .overlay(alignment: .leading) {
                         if let autofill, autofill.text.count >= query.count, chip == nil {
@@ -677,7 +746,11 @@ struct NewTabView: View {
                     }
                     // Zero spacing in the bar would run the text into Clear or Paste.
                     .padding(.trailing, inline ? 8 : 0)
-                if !query.isEmpty {
+                if voice.isOn {
+                    Button("Stop Listening", systemImage: "stop.circle.fill") { voice.stop() }
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(.tint)
+                } else if !query.isEmpty {
                     Button("Clear", systemImage: "xmark.circle.fill") { (query, chip) = ("", nil) }
                         .labelStyle(.iconOnly)
                         .foregroundStyle(.secondary)

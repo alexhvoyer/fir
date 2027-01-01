@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// Home and Lock Screen widgets that open Fir straight into search.
+/// Home and Lock Screen widgets that open Fir straight into search, a private tab or voice search.
 @main
 struct FirWidgets: WidgetBundle {
     var body: some Widget {
@@ -20,7 +20,7 @@ struct SearchWidget: Widget {
             SearchWidgetView()
         }
         .configurationDisplayName("Search")
-        .description("Start a search in Fir.")
+        .description("Search, open a private tab or search by voice in Fir.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
     }
 }
@@ -51,33 +51,74 @@ struct SearchWidgetView: View {
                 VStack(alignment: .leading) {
                     SprigMark().frame(width: 34, height: 34)
                     Spacer()
-                    searchCapsule(label: "Search or enter address")
+                    HStack(spacing: 8) {
+                        search
+                        privateTab.frame(width: 44)
+                        voice.frame(width: 44)
+                    }
                 }
             default:
-                VStack(alignment: .leading) {
-                    SprigMark().frame(width: 40, height: 40)
-                    Spacer()
-                    searchCapsule(label: "Search")
+                VStack(alignment: .leading, spacing: 8) {
+                    SprigMark().frame(width: 34, height: 34)
+                    Spacer(minLength: 0)
+                    search
+                    HStack(spacing: 8) {
+                        privateTab
+                        voice
+                    }
                 }
             }
         }
+        // Beside the buttons, and on the Lock Screen, a tap searches.
         .widgetURL(URL(string: "firbrowser://search"))
         .containerBackground(for: .widget) {
             Palette.field
         }
     }
 
-    private func searchCapsule(label: LocalizedStringKey) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-            Text(label).lineLimit(1)
-            Spacer(minLength: 0)
+    private var search: some View {
+        Button(intent: SearchIntent()) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                Text("Search").lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            // The system's grey, as in a search field: .secondary here would be a pale pine.
+            .foregroundStyle(Color.secondary)
+            .padding(.horizontal, 14)
+            .modifier(Capsuled())
         }
-        .font(.subheadline.weight(.medium))
-        // System styles: the field is snow in light mode, where white text vanished.
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 14)
-        .frame(height: 40)
-        .background(.fill.secondary, in: .capsule)
+        .buttonStyle(.plain)
+    }
+
+    private var privateTab: some View {
+        Button(intent: NewPrivateTabIntent()) {
+            Image(systemName: "eyes").modifier(Capsuled())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("New Private Tab")
+    }
+
+    private var voice: some View {
+        Button(intent: VoiceSearchIntent()) {
+            Image(systemName: "microphone").modifier(Capsuled())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Voice Search")
+    }
+}
+
+/// One look for the three: a filled capsule as wide as its place.
+private struct Capsuled: ViewModifier {
+    @Environment(\.widgetFamily) private var family
+
+    func body(content: Content) -> some View {
+        content
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Palette.pine)
+            .frame(maxWidth: .infinity)
+            .frame(height: family == .systemSmall ? 38 : 44)
+            .background(.fill.secondary, in: .capsule)
+            .contentShape(.capsule)
     }
 }

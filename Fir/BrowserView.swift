@@ -91,6 +91,9 @@ struct BrowserView: View {
     @State private var showWhatsNew = WhatsNew.isDue
     /// Stays true until the sheet is fully gone: another one asked for while it leaves would be lost.
     @State private var whatsNewPending = WhatsNew.isDue
+    /// A voice search waiting for the unlock and the microphone prompt.
+    @State private var voiceRequest: Task<Void, Never>?
+    @State private var microphoneRefused = false
 
     /// A tab without a page is on screen, nothing over it: search opens, as there is nothing else to do.
     /// Not while Undo is offered, which the sheet would cover, nor in a page's popup: its page is coming,
@@ -359,8 +362,22 @@ struct BrowserView: View {
         }
         .onChange(of: browser.searchRequested, initial: true) { takeSearchRequest() }
         .onChange(of: whatsNewPending) { takeSearchRequest() }
+        // Coming back is no request to listen.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            dropVoiceRequest()
+            if browser.searchRequested == .voice { browser.searchRequested = nil }
+        }
+        .alert("Fir Can't Use the Microphone", isPresented: $microphoneRefused) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            Button("Type Instead", role: .cancel) { openSearch(.tab) }
+        } message: {
+            Text("To search by voice, allow the microphone in Settings.")
+        }
         // From the deck too: the new tab's page shows, not just its card.
         .onChange(of: browser.linksOpened) {
+            dropVoiceRequest()
             dismissSheets()
             search = nil
             showPageAtOnce()
@@ -389,11 +406,36 @@ struct BrowserView: View {
         }
     }
 
+    private func dropVoiceRequest() {
+        voiceRequest?.cancel()
+        browser.voiceRequested = false
+    }
+
     private func takeSearchRequest() {
         guard !whatsNewPending, let request = browser.searchRequested else { return }
         browser.searchRequested = nil
+        dropVoiceRequest()
         dismissSheets()
-        openSearch(request)
+        // A search would open under the link sheet, listening unseen.
+        if request != .address { browser.closeSheetPages() }
+        guard request == .voice else { return openSearch(request) }
+        guard onboardingDone else { return }
+        voiceRequest = Task {
+            let refusedBefore = VoiceSearch.isRefused
+            guard await VoiceSearch.clearTheWay(), !Task.isCancelled else { return }
+            if refusedBefore {
+                // An alert can't come up from under an open sheet.
+                if search != nil {
+                    search = nil
+                    try? await Task.sleep(for: .milliseconds(600))
+                    guard !Task.isCancelled else { return }
+                }
+                return microphoneRefused = true
+            }
+            // Refused just now: they know why, so the search opens for typing.
+            browser.voiceRequested = !VoiceSearch.isRefused
+            openSearch(.voice)
+        }
     }
 
     /// A link or search from outside the app goes in front, not behind whatever sheet was left open.

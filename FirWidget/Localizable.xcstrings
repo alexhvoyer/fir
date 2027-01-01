@@ -509,42 +509,42 @@
         }
       }
     },
-    "Search or enter address" : {
+    "Search, open a private tab or search by voice in Fir." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suchen oder Adresse eingeben"
+            "value" : "In Fir suchen, einen privaten Tab öffnen oder per Sprache suchen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buscar o introducir dirección"
+            "value" : "Busca, abre una pestaña privada o busca por voz en Fir."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rechercher ou saisir une adresse"
+            "value" : "Recherchez, ouvrez un onglet privé ou cherchez à la voix dans Fir."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cerca o inserisci indirizzo"
+            "value" : "Cerca, apri un pannello privato o cerca a voce in Fir."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buscar ou digitar endereço"
+            "value" : "Busque, abra uma aba privada ou busque por voz no Fir."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поиск или адрес"
+            "value" : "Поиск, частная вкладка и голосовой поиск в Fir."
           }
         }
       }
@@ -625,6 +625,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Начать поиск в Fir."
+          }
+        }
+      }
+    },
+    "Voice Search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachsuche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Búsqueda por voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche vocale"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricerca vocale"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca por voz"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Голосовой поиск"
           }
         }
       }
